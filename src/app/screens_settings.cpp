@@ -63,6 +63,15 @@ const char *kSettingIcons[] = {
 };
 }  // namespace
 
+gfx::Rect App::settings_row_rect(int index) const {
+    const float w = ui_.virtual_width();
+    const int column = index / 10;
+    const int row = index % 10;
+    const float panel_x = column == 0 ? 56.0f : w * 0.5f + 28.0f;
+    const float panel_w = w * 0.5f - 84.0f;
+    return {panel_x + 12.0f, 256.0f + row * 60.0f, panel_w - 24.0f, 54.0f};
+}
+
 void App::draw_settings_hud() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
@@ -86,34 +95,36 @@ void App::draw_settings_hud() {
     ui_.text(style(ui_.font_semibold(), 8.5f, kDim), "EXPERIENCE · DATA", right_panel.x + 20,
              panel_top + 16);
 
-    const float top = panel_top + 42;
-    const float row_h = 54;
+    // One highlight for the whole list, gliding between rows and panels
+    // (updated in App::update) instead of a fill that jumps.
+    const Rect focus(settings_focus_rect_[0], settings_focus_rect_[1],
+                     settings_focus_rect_[2], settings_focus_rect_[3]);
+    ui_.rounded_rect(focus, 14, hex(0x15494A, 0.62f));
+    ui_.rounded_rect({focus.x, focus.y + 9, 3.0f, focus.h - 18}, 1.5f, kAccent);
+    if (settings_flash_ > 0.01f) {
+        ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
+    }
+
     for (int i = 0; i < SetCount; ++i) {
-        const int column = i / 10;
-        const int row = i % 10;
-        const Rect panel = column == 0 ? left_panel : right_panel;
-        const float x = panel.x + 12;
-        const float y = top + row * row_h;
-        const Rect rect(x, y, panel.w - 24, row_h - 6);
+        const Rect rect = settings_row_rect(i);
         const bool active = i == settings_focus_;
-        if (active) {
-            ui_.rounded_rect(rect, 12, hex(0x123B3C, 0.66f));
-            ui_.rounded_rect({rect.x, rect.y + 10, 2.5f, rect.h - 20}, 1.25f, kAccent);
-        }
-        ui_.icon(kSettingIcons[i], rect.x + 22, rect.y + rect.h * 0.5f, 17,
+        ui_.icon(kSettingIcons[i], rect.x + 24, rect.y + rect.h * 0.5f, 18,
                  active ? kAccent : kMuted);
-        ui_.text(style(ui_.font_medium(), 13.5f, active ? kText : with_alpha(kText, 0.84f)),
-                 kSettingLabels[i], rect.x + 42, rect.y + 7);
-        ui_.text(style(ui_.font_ui(), 9.5f, active ? with_alpha(kMuted, 0.95f) : kDim),
-                 kSettingDescriptions[i], rect.x + 42, rect.y + 27);
+        ui_.text(style(ui_.font_medium(), 15, active ? kText : with_alpha(kText, 0.86f)),
+                 kSettingLabels[i], rect.x + 50, rect.y + 7);
+        ui_.text(style(ui_.font_ui(), 10, active ? with_alpha(kMuted, 0.95f) : kDim),
+                 kSettingDescriptions[i], rect.x + 50, rect.y + 31);
         const std::string value = setting_value(static_cast<SettingId>(i));
-        ui_.text(style(ui_.font_ui(), 12, active ? with_alpha(kAccent, 0.98f) : kMuted),
-                 ellipsize(ui_.font_ui(), 12, value, 200), rect.x + 330, rect.y + 10);
+        const float value_size = 13.5f;
+        const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 210);
+        ui_.text(style(ui_.font_ui(), value_size, active ? with_alpha(kAccent, 1.0f) : kMuted, 2),
+                 shown, rect.x + rect.w - 58, rect.y + 15);
         if (i == SetHome || i == SetRefresh || i == SetHelp || i == SetCredits) {
-            ui_.icon("chevron-right", rect.x + rect.w - 18, rect.y + rect.h * 0.5f, 13, kDim);
+            ui_.icon("chevron-right", rect.x + rect.w - 18, rect.y + rect.h * 0.5f, 14,
+                     active ? kAccent : kDim);
         } else {
-            ui_.icon("chevron-left", rect.x + rect.w - 44, rect.y + rect.h * 0.5f, 12, kDim);
-            ui_.icon("chevron-right", rect.x + rect.w - 18, rect.y + rect.h * 0.5f, 12,
+            ui_.icon("chevron-left", rect.x + rect.w - 42, rect.y + rect.h * 0.5f, 13, kDim);
+            ui_.icon("chevron-right", rect.x + rect.w - 18, rect.y + rect.h * 0.5f, 13,
                      active ? kAccent : kDim);
         }
         add_hit(rect, [this, i] {
@@ -122,17 +133,23 @@ void App::draw_settings_hud() {
         });
     }
 
-    const float footer = h - 60;
-    draw_prompt(64, footer, "cross", "Change");
-    draw_prompt(192, footer, "dpad", "Navigate");
-    draw_prompt(326, footer, "l1", "Adjust");
-    draw_prompt(444, footer, "circle", "Back");
-    draw_prompt(560, footer, "triangle", "Controls");
+    const float footer = h - 62;
+    struct Prompt {
+        const char *glyph;
+        const char *label;
+    };
+    const Prompt prompts[] = {{"cross", "Change"},   {"dpad", "Navigate"}, {"l1", "Adjust"},
+                              {"circle", "Back"},   {"triangle", "Controls"}};
+    float prompt_x = 64;
+    for (const auto &item : prompts) {
+        draw_prompt(prompt_x, footer, item.glyph, item.label);
+        prompt_x += prompt_width(item.glyph, item.label) + 28;
+    }
     const std::string status = online_ ? (hub_.status().weather_live ? "LIVE · data current" : "SYNCING · first data")
                                        : "OFFLINE · cached tiles only";
-    ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2), status, w - 64, footer + 2);
-    ui_.text(style(ui_.font_ui(), 8.5f, kDim, 2),
-             "NIMBUS 01.000.000 · PPSA42716", w - 64, footer + 20);
+    ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
+    ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
+             "NIMBUS 01.000.003 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {

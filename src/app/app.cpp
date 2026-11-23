@@ -69,6 +69,7 @@ bool App::init(const AppOptions &options) {
     if (!options.style.empty()) {
         if (options.style == "atlas") settings_.map_style = 1;
         else if (options.style == "streets") settings_.map_style = 2;
+        else if (options.style == "globe") settings_.map_style = 3;
         else settings_.map_style = 0;
     }
     if (options.layer_override != -2) settings_.weather_layer = options.layer_override;
@@ -147,7 +148,7 @@ void App::shutdown() {
 }
 
 void App::apply_settings() {
-    settings_.map_style = std::max(0, std::min(2, settings_.map_style));
+    settings_.map_style = std::max(0, std::min(3, settings_.map_style));
     settings_.weather_layer = std::max(-1, std::min(2, settings_.weather_layer));
     settings_.quality = std::max(0, std::min(2, settings_.quality));
     settings_.ambient_seconds = std::max(0, std::min(3600, settings_.ambient_seconds));
@@ -173,6 +174,26 @@ void App::update(const platform::Input &input, double dt) {
     const float ui_scale = std::max(0.35f, static_cast<float>(window_h_) / 1080.0f);
     const int virtual_w = static_cast<int>(window_w_ / ui_scale + 0.5f);
     camera_.update(virtual_w, 1080);
+
+    // One highlight for the settings list, gliding between rows and panels
+    // instead of jumping: the eye follows it.
+    settings_flash_ = std::max(0.0f, settings_flash_ - static_cast<float>(dt) * 4.0f);
+    if (screen_ == ScreenSettings) {
+        const gfx::Rect target = settings_row_rect(settings_focus_);
+        if (!settings_focus_ready_) {
+            settings_focus_rect_[0] = target.x;
+            settings_focus_rect_[1] = target.y;
+            settings_focus_rect_[2] = target.w;
+            settings_focus_rect_[3] = target.h;
+            settings_focus_ready_ = true;
+        } else {
+            const float k = std::min(1.0f, static_cast<float>(dt) * 16.0f);
+            settings_focus_rect_[0] += (target.x - settings_focus_rect_[0]) * k;
+            settings_focus_rect_[1] += (target.y - settings_focus_rect_[1]) * k;
+            settings_focus_rect_[2] += (target.w - settings_focus_rect_[2]) * k;
+            settings_focus_rect_[3] += (target.h - settings_focus_rect_[3]) * k;
+        }
+    }
 
     wall_time_ = options_.utc.empty() ? platform::wall_seconds() : parse_utc(options_.utc);
     if (wall_time_ <= 0) wall_time_ = platform::wall_seconds();
@@ -442,13 +463,13 @@ void App::handle_globe(const platform::Input &input, double dt) {
         toast(layer_name(settings_.weather_layer));
     }
     if (input.pressed & platform::BtnUp) {
-        settings_.map_style = (settings_.map_style + 2) % 3;
+        settings_.map_style = (settings_.map_style + 3) % 4;
         settings_dirty_ = true;
         apply_settings();
         toast(map_style_name(settings_.map_style));
     }
     if (input.pressed & platform::BtnDown) {
-        settings_.map_style = (settings_.map_style + 1) % 3;
+        settings_.map_style = (settings_.map_style + 1) % 4;
         settings_dirty_ = true;
         apply_settings();
         toast(map_style_name(settings_.map_style));
@@ -603,7 +624,8 @@ std::string App::map_style_name(int style) const {
         case 0: return "Satellite";
         case 1: return "Atlas";
         case 2: return "Streets";
-        default: return "Satellite";
+        case 3: return "Globe";
+        default: return "Globe";
     }
 }
 
@@ -917,7 +939,7 @@ void App::handle_settings(const platform::Input &input) {
 void App::cycle_setting(SettingId id, int direction) {
     switch (id) {
         case SetStyle:
-            settings_.map_style = (settings_.map_style + direction + 3) % 3;
+            settings_.map_style = (settings_.map_style + direction + 4) % 4;
             break;
         case SetTemp: settings_.celsius = !settings_.celsius; break;
         case SetWindUnit: settings_.wind_kmh = !settings_.wind_kmh; break;
@@ -950,6 +972,7 @@ void App::cycle_setting(SettingId id, int direction) {
         default: break;
     }
     settings_dirty_ = true;
+    settings_flash_ = 1.0f;
     apply_settings();
 }
 

@@ -58,3 +58,7 @@ Nimbus fetches, without bundling:
 Nimbus is an independent homebrew project. It is not affiliated with, endorsed
 by, or supported by Sony Interactive Entertainment, Esri, EOX, Open-Meteo,
 CelesTrak, OpenSky, adsb.lol, NASA, NOAA or OpenStreetMap.
+
+## Interface reference
+
+- **ps5-homebrew-ui** — https://github.com/LedyBacer/ps5-homebrew-ui (GPL-3.0-or-later). Design reference and component vocabulary for console interfaces; no source file is linked into this title yet.

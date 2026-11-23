@@ -125,6 +125,10 @@ private:
     void draw_satellite_detail(const gfx::Rect &rect);
     void draw_attribution();
     void draw_brand(float x, float y, float scale);
+    gfx::Rect settings_row_rect(int index) const;
+    float settings_focus_rect_[4] = {0, 0, 0, 0};
+    bool settings_focus_ready_ = false;
+    float settings_flash_ = 0.0f;
     float prompt_width(const char *glyph, const std::string &label) const;
     float draw_prompt(float x, float y, const char *glyph, const std::string &label);
     void draw_screen_title(const std::string &eyebrow, const std::string &title,

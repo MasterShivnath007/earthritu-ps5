@@ -33,6 +33,7 @@ const char *layer_ext(int layer) {
 }
 
 int base_layer(MapStyle style, int z) {
+    if (style == MapStyle::Globe) return -1;  // bundled texture only, no requests
     // Satellite tiles come from Esri's World Imagery at every zoom: one host
     // for the whole view, no per-host pacing, and it answers far faster than
     // the EOX cloudless mosaic that used to serve the lower zooms.
@@ -42,6 +43,7 @@ int base_layer(MapStyle style, int z) {
 }
 
 int overlay_layer(MapStyle style, int z) {
+    if (style == MapStyle::Globe) return -1;
     if (style == MapStyle::Streets) return -1;
     // Boundary labels are unreadable on a whole-globe view, and skipping them
     // there halves the number of requests the first frame has to wait for.
@@ -354,6 +356,9 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     visible_nodes_.clear();
     visible_set_.clear();
     stats_ = TileStats{};
+    // The Globe style draws the bundled day/night texture: nothing to fetch,
+    // so it is on screen the moment the app opens.
+    if (style_ == MapStyle::Globe) return requests;
     if (camera.height > 2.5e6) return requests;
 
     const GroundBox box = screen_ground_box(camera);

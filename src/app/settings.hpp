@@ -5,7 +5,7 @@
 namespace nimbus {
 
 struct Settings {
-    int version = 1;
+    int version = 2;
     std::string home_name = "New Delhi";
     std::string home_country = "India";
     double home_lat = 28.6139;
@@ -15,7 +15,7 @@ struct Settings {
     bool wind_kmh = true;
     bool distance_km = true;
     bool clock_24h = true;
-    int map_style = 0;          // 0 satellite, 1 atlas, 2 streets
+    int map_style = 3;          // 0 satellite, 1 atlas, 2 streets, 3 globe (no tiles)
     int weather_layer = -1;     // 0 temperature, 1 humidity, 2 pressure, -1 none
     bool wind_layer = true;
     bool borders = true;

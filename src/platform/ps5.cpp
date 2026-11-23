@@ -256,7 +256,23 @@ void poll(Input &input) {
     if (b & kBtnL3) buttons |= BtnL3;
     if (b & kBtnR3) buttons |= BtnR3;
     input.buttons = buttons;
-    input.pressed = buttons & ~g_previous_buttons;
+    // Held directions repeat: edge-only navigation feels unresponsive when
+    // moving through a long list.
+    static double next_repeat = 0;
+    const double now = std::chrono::duration<double>(
+                           std::chrono::steady_clock::now().time_since_epoch())
+                           .count();
+    constexpr uint32_t nav = kBtnUp | kBtnDown | kBtnLeft | kBtnRight | kBtnL1 | kBtnR1;
+    uint32_t pressed = buttons & ~g_previous_buttons;
+    if (pressed & nav) {
+        next_repeat = now + 0.36;
+    } else if (!(buttons & nav)) {
+        next_repeat = 0;
+    } else if (now >= next_repeat) {
+        pressed |= buttons & nav;
+        next_repeat = now + 0.11;
+    }
+    input.pressed = pressed;
     g_previous_buttons = buttons;
     input.any_input = input.pressed != 0 || std::fabs(input.lx) > 0.1f ||
                       std::fabs(input.ly) > 0.1f || std::fabs(input.rx) > 0.1f ||

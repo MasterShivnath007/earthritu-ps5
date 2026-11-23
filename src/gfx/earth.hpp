@@ -16,7 +16,7 @@
 
 namespace nimbus::gfx {
 
-enum class MapStyle : int { Satellite = 0, Atlas = 1, Streets = 2 };
+enum class MapStyle : int { Satellite = 0, Atlas = 1, Streets = 2, Globe = 3 };
 
 struct TileRequest {
     uint64_t token = 0;

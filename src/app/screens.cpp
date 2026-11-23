@@ -139,22 +139,23 @@ void App::draw_screen_title(const std::string &eyebrow, const std::string &title
 }
 
 void App::draw_map_style_pill() {
-    const Rect rect(44, 112, 300, 36);
-    ui_.panel(rect, 18, hex(0x0A151F, 0.82f), kBorder);
+    const Rect rect(44, 108, 356, 46);
+    ui_.panel(rect, 23, hex(0x0A151F, 0.86f), kBorder);
     const char *icon = settings_.map_style == 0 ? "satellite" : settings_.map_style == 1 ? "layers" : "globe";
-    ui_.icon(icon, rect.x + 20, rect.y + 18, 15, kAccent);
-    TextStyle label = style(ui_.font_semibold(), 10.5f, kText);
-    label.letter_spacing = 0.8f;
-    ui_.text(label, map_style_name(settings_.map_style), rect.x + 36, rect.y + 10);
+    ui_.icon(icon, rect.x + 22, rect.y + 23, 17, kAccent);
+    TextStyle label = style(ui_.font_semibold(), 12.0f, kText);
+    label.letter_spacing = 0.6f;
+    ui_.text(label, map_style_name(settings_.map_style), rect.x + 44, rect.y + 13);
     char altitude[48];
     if (camera_.height >= 100000.0) std::snprintf(altitude, sizeof(altitude), "%.0f km", camera_.height / 1000.0);
     else if (camera_.height >= 1000.0) std::snprintf(altitude, sizeof(altitude), "%.1f km", camera_.height / 1000.0);
     else std::snprintf(altitude, sizeof(altitude), "%.0f m", camera_.height);
-    TextStyle alt = style(ui_.font_ui(), 10, kMuted);
-    ui_.text(alt, altitude, rect.x + 152, rect.y + 11);
-    ui_.icon("chevron-down", rect.x + rect.w - 19, rect.y + 18, 13, kDim);
+    TextStyle alt = style(ui_.font_ui(), 11.0f, kMuted);
+    ui_.text(alt, altitude, rect.x + 196, rect.y + 14);
+    ui_.text(style(ui_.font_ui(), 9.5f, kDim), "▲▼ style", rect.x + 280, rect.y + 15);
+    ui_.icon("chevron-down", rect.x + rect.w - 20, rect.y + 23, 14, kDim);
     add_hit(rect, [this] {
-        settings_.map_style = (settings_.map_style + 1) % 3;
+        settings_.map_style = (settings_.map_style + 1) % 4;
         settings_dirty_ = true;
         apply_settings();
         toast(map_style_name(settings_.map_style));
@@ -197,7 +198,7 @@ void App::draw_weather_card(const Rect &rect) {
     ui_.text(badge_text, at_home ? "HOME" : "FOCUS", badge.x, badge.y + 8);
 
     if (!point.valid) {
-        ui_.spinner(rect.x + rect.w - 38, rect.y + 42, 9, frame_phase_ * 2.5f, kAccent);
+        ui_.spinner(rect.x + rect.w - 34, y + 92, 9, frame_phase_ * 2.5f, kAccent);
         TextStyle loading = style(ui_.font_ui(), 12, kMuted);
         ui_.text(loading, hub_.status().point_loading ? "Connecting to Open-Meteo…" : "Weather unavailable",
                  x, y + 68);
@@ -528,11 +529,7 @@ void App::draw_center_reticle() {
     TextStyle name_style = style(ui_.font_semibold(), 11, kText, 1);
     name_style.max_width = pill.w;
     ui_.text(name_style, label, pill.x, pill.y + 6);
-    if (!camera_.flying) {
-        TextStyle hint = style(ui_.font_ui(), 9.5f, kMuted, 1);
-        hint.max_width = pill.w;
-        ui_.text(hint, "PRESS CROSS TO FLY HERE", pill.x, pill.y + 31);
-    } else {
+    if (camera_.flying) {
         const float progress = static_cast<float>(clamp(camera_.fly_t, 0.0, 1.0));
         ui_.rounded_rect({pill.x + 16, pill.y + pill.h + 7, (pill.w - 32) * progress, 2}, 1, kWarm);
     }
@@ -680,9 +677,9 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
             ui_.line(x + 1, centre + 6, x + 27, centre + 6, 1.4f, line);
         }
     } else if (key == "dpad") {
-        ui_.rounded_rect({x + 3, centre - 5, 22, 10}, 3, hex(0xFFFFFF, 0.16f));
-        ui_.rounded_rect({x + 9, centre - 11, 10, 22}, 3, hex(0xFFFFFF, 0.16f));
-        ui_.circle(x + 14, centre, 3.0f, hex(0xFFFFFF, 0.55f));
+        ui_.rounded_rect({x + 3, centre - 5, 22, 10}, 3, hex(0xFFFFFF, 0.30f));
+        ui_.rounded_rect({x + 9, centre - 11, 10, 22}, 3, hex(0xFFFFFF, 0.30f));
+        ui_.circle(x + 14, centre, 3.0f, hex(0xFFFFFF, 0.75f));
     } else {
         const float key_width = (key == "options" || key == "touchpad") ? 60.0f : 40.0f;
         const Rect pill(x, centre - 13, key_width, 26);

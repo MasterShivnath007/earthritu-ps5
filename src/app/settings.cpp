@@ -27,7 +27,12 @@ bool Settings::load(const std::string &data_dir) {
     wind_kmh = json.get("wind_kmh").as_bool(wind_kmh);
     distance_km = json.get("distance_km").as_bool(distance_km);
     clock_24h = json.get("clock_24h").as_bool(clock_24h);
+    const int loaded_version = json.get("version").as_int(1);
     map_style = json.get("map_style").as_int(map_style);
+    // Version 2 starts on the tile-free globe: the satellite mosaic is a
+    // deliberate choice, not something the first launch waits for.
+    if (loaded_version < 2) map_style = 3;
+    version = 2;
     weather_layer = json.get("weather_layer").as_int(weather_layer);
     wind_layer = json.get("wind_layer").as_bool(wind_layer);
     borders = json.get("borders").as_bool(borders);

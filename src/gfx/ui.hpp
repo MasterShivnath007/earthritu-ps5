@@ -146,7 +146,7 @@ private:
     int virtual_width_ = 1920;
     int virtual_height_ = 1080;
     float scale_ = 1.0f;
-    float text_scale_ = 1.3f;
+    float text_scale_ = 1.5f;
     int font_ui_ = -1;
     int font_medium_ = -1;
     int font_semibold_ = -1;
