@@ -3,10 +3,10 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <pthread.h>
 #include <queue>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -76,6 +76,7 @@ private:
     };
 
     void worker_main();
+    static void *worker_entry(void *self);
     FetchResult perform(const FetchRequest &request) const;
     std::string cache_path(const std::string &key) const;
     bool read_file(const std::string &path, std::vector<uint8_t> &out) const;
@@ -87,7 +88,7 @@ private:
     std::condition_variable done_;
     std::priority_queue<Job, std::vector<Job>, Compare> queue_;
     std::vector<FetchResult> results_;
-    std::vector<std::thread> workers_;
+    std::vector<pthread_t> workers_;
     std::unordered_set<std::string> active_urls_;
     bool stopping_ = false;
     bool online_ = true;

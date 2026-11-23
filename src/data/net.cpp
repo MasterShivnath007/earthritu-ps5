@@ -154,9 +154,10 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
             body.reserve(known == 0 && expected > 0 && expected < 12 * 1024 * 1024
                              ? static_cast<size_t>(expected)
                              : 65536);
-            uint8_t buffer[65536];
+            std::vector<uint8_t> buffer(64 * 1024);
             for (;;) {
-                const int got = sceHttpReadData(request, buffer, sizeof(buffer));
+                const int got = sceHttpReadData(request, buffer.data(),
+                                                static_cast<int>(buffer.size()));
                 if (got == 0) break;
                 if (got < 0) {
                     error = "sceHttpReadData failed";
@@ -242,10 +243,28 @@ bool NetClient::init(std::string data_dir, std::string ca_path, int workers) {
     }
 #endif
     stopping_ = false;
+    // The console gives a thread started with default attributes only a
+    // 64 KiB stack.  A tile download holds a 64 KiB read buffer on top of the
+    // HTTP frames, which overflowed it and killed the title with SIGSEGV, so
+    // every worker gets a real stack.
+    pthread_attr_t attributes;
+    const bool have_attributes = pthread_attr_init(&attributes) == 0;
+    if (have_attributes)
+        pthread_attr_setstacksize(&attributes, 2u * 1024u * 1024u);
     for (int i = 0; i < worker_count_; ++i) {
-        workers_.emplace_back([this] { worker_main(); });
+        pthread_t thread{};
+        if (pthread_create(&thread, have_attributes ? &attributes : nullptr,
+                           &NetClient::worker_entry, this) == 0)
+            workers_.push_back(thread);
     }
+    if (have_attributes)
+        pthread_attr_destroy(&attributes);
     return true;
+}
+
+void *NetClient::worker_entry(void *self) {
+    static_cast<NetClient *>(self)->worker_main();
+    return nullptr;
 }
 
 void NetClient::shutdown() {
@@ -255,9 +274,8 @@ void NetClient::shutdown() {
         stopping_ = true;
     }
     wake_.notify_all();
-    for (auto &thread : workers_) {
-        if (thread.joinable()) thread.join();
-    }
+    for (pthread_t thread : workers_)
+        pthread_join(thread, nullptr);
     workers_.clear();
 #ifndef NIMBUS_PS5
     curl_global_cleanup();

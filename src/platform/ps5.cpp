@@ -140,6 +140,20 @@ bool init(Options &options, std::string &error) {
     sceSystemServiceHideSplashScreen();
 
     g_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (g_display != EGL_NO_DISPLAY) {
+        // Draw at the scanout size.  A 1920x1080 buffer on a 4K pane is shown
+        // un-scaled in one quarter of the screen, which is why the TV showed
+        // the interface small and shifted into a corner.  The UI is laid out
+        // from the window height (ui_scale = height / 1080), so the same
+        // layout comes back at native resolution.
+        using SetModeFn = EGLBoolean (*)(EGLDisplay, EGLint, EGLint);
+        auto set_mode = reinterpret_cast<SetModeFn>(eglGetProcAddress("eglSetDisplayModePS5"));
+        if (set_mode) set_mode(g_display, 3840, 2160);
+        using SetRefreshFn = EGLBoolean (*)(EGLDisplay, EGLint);
+        auto set_refresh =
+            reinterpret_cast<SetRefreshFn>(eglGetProcAddress("eglSetDisplayRefreshPS5"));
+        if (set_refresh) set_refresh(g_display, 60);
+    }
     EGLint major = 0, minor = 0;
     if (g_display == EGL_NO_DISPLAY || !eglInitialize(g_display, &major, &minor)) {
         error = "EGL display initialisation failed";
