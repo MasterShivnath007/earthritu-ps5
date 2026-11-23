@@ -26,7 +26,11 @@ sdk=${PS5_PAYLOAD_SDK:-"$template/.deps/native/ps5-payload-sdk"}
 clang=${PS5_CLANG:-clang-18}
 cxx=${PS5_CXX:-clang++-18}
 work=${WORK:-"$root/.ps5build"}
-title=PPSA42716
+title=$(python3 - "$root/sce_sys/param.json" <<'PY'
+import json, sys
+print(json.load(open(sys.argv[1]))["titleId"])
+PY
+)
 app="$work/$title"
 out="$root/out"
 version=01.000.003
