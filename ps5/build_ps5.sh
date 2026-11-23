@@ -104,6 +104,9 @@ cp "$glsrc/native-app/runtime_shims.c" "$app/src/runtime_shims.c"
 # beside the app data on the writable /data partition.
 sed -i 's#/download0/ps5-opengl.log#/data/ps5-opengl.log#g' "$app/src/runtime_shims.c"
 cp "$glsrc/native-app/app_heap.c" "$app/src/app_heap.c"
+# isatty()/mkstemp() would otherwise bind to libScePosixForWebKit.prx, which
+# the game runtime does not provide; see ps5/posix_shim.c.
+cp "$root/ps5/posix_shim.c" "$app/src/posix_shim.c"
 # ps5-opengl's layout includes the boilerplate's base linker script.
 cp "$app/tooling/native/ps5-pie.ld" "$app/tooling/native/ps5-pie-base.ld"
 cp "$glsrc/native-app/ps5-pie.ld" "$app/tooling/native/ps5-pie.ld"
@@ -196,9 +199,14 @@ done
 # the boilerplate signs is refused at launch with CE-100008-9, so the title is
 # assembled from the linked ELF and the matching unsigned runtime.
 raw_eboot="$app/build/eboot.elf"
-"$app/build/host/libc-builder" "$app/tooling/native/runtime/api-surface.txt" \
-    "$app/tooling/native/runtime/imports.txt" "$work/libc.raw.elf"
-raw_libc="$work/libc.raw.elf"
+raw_libc="$app/build/runtime-shim/libc-a.raw.elf"
+if [[ ! -s $raw_libc ]]; then
+    builder="$app/build/runtime-shim/libc-builder"
+    [[ -x $builder ]] || builder="$app/build/host/libc-builder"
+    "$builder" "$app/tooling/native/runtime/api-surface.txt" \
+        "$app/tooling/native/runtime/imports.txt" "$work/libc.raw.elf"
+    raw_libc="$work/libc.raw.elf"
+fi
 for file in "$raw_eboot" "$raw_libc"; do
     [[ -s $file ]] || { echo "missing raw ELF: $file" >&2; exit 2; }
     [[ $(head -c 4 "$file" | od -An -tx1 | tr -d ' \n') == 7f454c46 ]] || {
