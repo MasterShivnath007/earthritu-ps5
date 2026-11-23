@@ -36,7 +36,9 @@ bool Settings::load(const std::string &data_dir) {
     auto_rotate = json.get("auto_rotate").as_bool(auto_rotate);
     labels = json.get("labels").as_bool(labels);
     show_orbits = json.get("show_orbits").as_bool(show_orbits);
-    ambient_minutes = json.get("ambient_minutes").as_int(ambient_minutes);
+    // Older files stored whole minutes.
+    ambient_seconds = json.get("ambient_seconds").as_int(
+        json.get("ambient_minutes").as_int(ambient_seconds / 60) * 60);
     quality = json.get("quality").as_int(quality);
     render_scale = static_cast<float>(json.get("render_scale").as_number(render_scale));
     data_saver = json.get("data_saver").as_int(data_saver);
@@ -73,7 +75,7 @@ bool Settings::save(const std::string &data_dir) const {
     out += "  \"auto_rotate\": "; out += auto_rotate ? "true" : "false"; out += ",\n";
     out += "  \"labels\": "; out += labels ? "true" : "false"; out += ",\n";
     out += "  \"show_orbits\": "; out += show_orbits ? "true" : "false"; out += ",\n";
-    std::snprintf(buffer, sizeof(buffer), "  \"ambient_minutes\": %d,\n", ambient_minutes); out += buffer;
+    std::snprintf(buffer, sizeof(buffer), "  \"ambient_seconds\": %d,\n", ambient_seconds); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"quality\": %d,\n", quality); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"render_scale\": %.6f,\n", render_scale); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"data_saver\": %d,\n", data_saver); out += buffer;

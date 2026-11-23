@@ -150,7 +150,7 @@ void App::apply_settings() {
     settings_.map_style = std::max(0, std::min(2, settings_.map_style));
     settings_.weather_layer = std::max(-1, std::min(2, settings_.weather_layer));
     settings_.quality = std::max(0, std::min(2, settings_.quality));
-    settings_.ambient_minutes = std::max(0, std::min(30, settings_.ambient_minutes));
+    settings_.ambient_seconds = std::max(0, std::min(3600, settings_.ambient_seconds));
     switch (settings_.quality) {
         case 0: settings_.render_scale = 0.85f; break;
         case 2: settings_.render_scale = 1.25f; break;
@@ -325,9 +325,9 @@ void App::switch_screen(int screen) {
 
 void App::update_ambient(double dt) {
     (void)dt;
-    if (settings_.ambient_minutes <= 0) return;
+    if (settings_.ambient_seconds <= 0) return;
     if (modal_ != ModalNone || screen_ == ScreenSettings) return;
-    if (idle_seconds_ > settings_.ambient_minutes * 60.0) {
+    if (idle_seconds_ > static_cast<double>(settings_.ambient_seconds)) {
         ambient_ = true;
         hud_visible_ = false;
     }
@@ -932,11 +932,15 @@ void App::cycle_setting(SettingId id, int direction) {
         case SetLabels: settings_.labels = !settings_.labels; break;
         case SetAutoRotate: settings_.auto_rotate = !settings_.auto_rotate; break;
         case SetAmbient: {
-            static const int values[] = {0, 1, 3, 5, 10, 20};
+            static const int values[] = {0, 5, 15, 30, 60, 180, 300};
+            constexpr int count = static_cast<int>(sizeof(values) / sizeof(values[0]));
             int index = 0;
-            for (int i = 0; i < 6; ++i) if (values[i] == settings_.ambient_minutes) index = i;
-            index = (index + direction + 6) % 6;
-            settings_.ambient_minutes = values[index];
+            for (int i = 0; i < count; ++i)
+                if (values[i] == settings_.ambient_seconds) index = i;
+            index = (index + direction + count) % count;
+            settings_.ambient_seconds = values[index];
+            toast(settings_.ambient_seconds ? "Screensaver after " + std::to_string(settings_.ambient_seconds) + " s"
+                                            : std::string("Screensaver off"));
             break;
         }
         case SetBloom: settings_.bloom = !settings_.bloom; break;
@@ -1002,8 +1006,10 @@ std::string App::setting_value(SettingId id) const {
         case SetLabels: return settings_.labels ? "On" : "Off";
         case SetAutoRotate: return settings_.auto_rotate ? "On" : "Off";
         case SetAmbient: {
-            if (settings_.ambient_minutes <= 0) return "Never";
-            return std::to_string(settings_.ambient_minutes) + " min";
+            if (settings_.ambient_seconds <= 0) return "Never";
+            if (settings_.ambient_seconds < 60)
+                return std::to_string(settings_.ambient_seconds) + " s";
+            return std::to_string(settings_.ambient_seconds / 60) + " min";
         }
         case SetBloom: return settings_.bloom ? "On" : "Off";
         case SetQuality:

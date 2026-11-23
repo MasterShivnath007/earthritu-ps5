@@ -85,7 +85,7 @@ bool DataHub::init(const std::string &asset_dir, const std::string &data_dir,
     data_dir_ = data_dir;
     settings_ = settings;
     if (!places_.load(asset_dir)) return false;
-    if (!net_.init(data_dir, ca_path, 3)) return false;
+    if (!net_.init(data_dir, ca_path, 6)) return false;
     load_satellites(asset_dir);
     grid_.reset();
     return true;

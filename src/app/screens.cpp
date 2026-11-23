@@ -619,60 +619,83 @@ void App::draw_globe_hud() {
 void App::draw_controller_prompts() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    const float y = h - 36;
-    float x = w * 0.5f - 300;
-    draw_prompt(x, y, "cross", "Fly here");
-    x += 122;
-    draw_prompt(x, y, "dpad", "Layers");
-    x += 116;
-    draw_prompt(x, y, "l2", "Zoom");
-    x += 96;
-    draw_prompt(x, y, "l3", "Time");
-    x += 100;
-    draw_prompt(x, y, "r3", "Discover");
-    x += 114;
-    draw_prompt(x, y, "options", "Menu");
+    struct Prompt {
+        const char *glyph;
+        const char *label;
+    };
+    const Prompt prompts[] = {
+        {"cross", "Fly here"}, {"dpad", "Style · layer"}, {"l2", "Zoom"},
+        {"l3", "Time"},        {"r3", "Discover"},       {"options", "Menu"},
+    };
+    constexpr int count = static_cast<int>(sizeof(prompts) / sizeof(prompts[0]));
+    constexpr float gap = 30.0f;
+    float widths[count];
+    float total = 0;
+    for (int i = 0; i < count; ++i) {
+        widths[i] = prompt_width(prompts[i].glyph, prompts[i].label);
+        total += widths[i];
+    }
+    total += gap * (count - 1);
+    const float y = h - 66;
+    float x = w * 0.5f - total * 0.5f;
+    ui_.rounded_rect({x - 30, y - 14, total + 60, 54}, 27, hex(0x02050A, 0.42f));
+    for (int i = 0; i < count; ++i) {
+        draw_prompt(x, y, prompts[i].glyph, prompts[i].label);
+        x += widths[i] + gap;
+    }
 }
 
-void App::draw_prompt(float x, float y, const char *glyph, const std::string &label) {
+float App::prompt_width(const char *glyph, const std::string &label) const {
     const std::string key = glyph;
-    const Color line = hex(0xD7E6F1, 0.95f);
-    float label_x = x + 31;
+    float key_width = 40.0f;
+    if (key == "cross" || key == "circle" || key == "square" || key == "triangle" ||
+        key == "dpad")
+        key_width = 32.0f;
+    else if (key == "options" || key == "touchpad")
+        key_width = 60.0f;
+    return key_width + 12.0f + ui_.text_width(ui_.font_medium(), 13.5f, label);
+}
+
+float App::draw_prompt(float x, float y, const char *glyph, const std::string &label) {
+    const std::string key = glyph;
+    const Color line = hex(0xEAF4FB, 0.95f);
+    const float centre = y + 13.0f;
+    float label_x = x + 42.0f;
     if (key == "cross" || key == "circle" || key == "square" || key == "triangle") {
-        ui_.circle(x + 12, y + 12, 11, hex(0xFFFFFF, 0.10f));
-        ui_.ring(x + 12, y + 12, 11, 1.0f, hex(0xFFFFFF, 0.18f));
+        ui_.circle(x + 14, centre, 14, hex(0xFFFFFF, 0.10f));
+        ui_.ring(x + 14, centre, 14, 1.1f, hex(0xFFFFFF, 0.22f));
         if (key == "cross") {
-            ui_.line(x + 6, y + 6, x + 16, y + 16, 1.5f, line);
-            ui_.line(x + 16, y + 6, x + 6, y + 16, 1.5f, line);
+            ui_.line(x + 7, centre - 7, x + 21, centre + 7, 1.6f, line);
+            ui_.line(x + 21, centre - 7, x + 7, centre + 7, 1.6f, line);
         } else if (key == "circle") {
-            ui_.ring(x + 11, y + 11, 5.2f, 1.4f, line);
+            ui_.ring(x + 14, centre, 6.4f, 1.5f, line);
         } else if (key == "square") {
-            ui_.line(x + 6.5f, y + 6, x + 15.5f, y + 6, 1.3f, line);
-            ui_.line(x + 6.5f, y + 16, x + 15.5f, y + 16, 1.3f, line);
-            ui_.line(x + 6.5f, y + 6, x + 6.5f, y + 16, 1.3f, line);
-            ui_.line(x + 15.5f, y + 6, x + 15.5f, y + 16, 1.3f, line);
+            ui_.line(x + 7.5f, centre - 7, x + 20.5f, centre - 7, 1.4f, line);
+            ui_.line(x + 7.5f, centre + 7, x + 20.5f, centre + 7, 1.4f, line);
+            ui_.line(x + 7.5f, centre - 7, x + 7.5f, centre + 7, 1.4f, line);
+            ui_.line(x + 20.5f, centre - 7, x + 20.5f, centre + 7, 1.4f, line);
         } else {
-            ui_.line(x + 22, y + 15, x + 11, y + 4.5f, 1.3f, line);
-            ui_.line(x + 11, y + 4.5f, x, y + 15, 1.3f, line);
-            ui_.line(x, y + 15, x + 22, y + 15, 1.3f, line);
+            ui_.line(x + 27, centre + 6, x + 14, centre - 7, 1.4f, line);
+            ui_.line(x + 14, centre - 7, x + 1, centre + 6, 1.4f, line);
+            ui_.line(x + 1, centre + 6, x + 27, centre + 6, 1.4f, line);
         }
     } else if (key == "dpad") {
-        ui_.rounded_rect({x + 2, y + 7, 18, 8}, 3, hex(0xFFFFFF, 0.09f));
-        ui_.rounded_rect({x + 7, y + 2, 8, 18}, 3, hex(0xFFFFFF, 0.09f));
-        ui_.circle(x + 11, y + 11, 2.2f, line);
+        ui_.rounded_rect({x + 3, centre - 5, 22, 10}, 3, hex(0xFFFFFF, 0.16f));
+        ui_.rounded_rect({x + 9, centre - 11, 10, 22}, 3, hex(0xFFFFFF, 0.16f));
+        ui_.circle(x + 14, centre, 3.0f, hex(0xFFFFFF, 0.55f));
     } else {
-        const float key_width = (key == "options" || key == "touchpad") ? 46.0f : 30.0f;
-        const Rect pill(x, y + 2, key_width, 18);
-        ui_.rounded_rect(pill, 9, hex(0xFFFFFF, 0.09f));
-        ui_.ring(x + key_width * 0.5f, y + 11, 9, 0.8f, hex(0xFFFFFF, 0.14f));
-        TextStyle key_style = style(ui_.font_semibold(), 8, line, 1);
+        const float key_width = (key == "options" || key == "touchpad") ? 60.0f : 40.0f;
+        const Rect pill(x, centre - 13, key_width, 26);
+        ui_.rounded_rect(pill, 13, hex(0xFFFFFF, 0.10f));
+        TextStyle key_style = style(ui_.font_semibold(), 10.5f, line, 1);
         key_style.max_width = pill.w;
         std::string text = key;
         for (auto &c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        ui_.text(key_style, text, pill.x, pill.y + 5);
-        label_x = x + key_width + 1.0f;
+        ui_.text(key_style, text, pill.x, pill.y + 4.5f);
+        label_x = x + key_width + 12.0f;
     }
-    ui_.text(style(ui_.font_medium(), 12, hex(0xD9E6EF, 0.95f)), label, label_x, y + 4);
+    ui_.text(style(ui_.font_medium(), 13.5f, hex(0xE6F0F7, 0.95f)), label, label_x, y + 2);
+    return prompt_width(glyph, label);
 }
 
 void App::draw_attribution() {
@@ -1081,27 +1104,9 @@ void App::draw_satellites_hud() {
 }
 
 void App::draw_ambient() {
-    const float w = ui_.virtual_width();
-    const float h = ui_.virtual_height();
-    ui_.gradient_rect({0, 0, w, 170}, hex(0x02050A, 0.55f), hex(0x02050A, 0.0f));
-    TextStyle clock = style(ui_.font_display_bold(), 46, hex(0xF5FBFF, 0.92f), 2);
-    clock.max_width = 420;
-    ui_.text(clock, current_clock(), w - 44 - 400, 26);
-    TextStyle home = style(ui_.font_medium(), 11, hex(0xA9BECD, 0.72f), 2);
-    home.max_width = 420;
-    ui_.text(home, settings_.home_name + " · " + settings_.home_country, w - 44 - 400, 82);
-    if (hub_.point().valid) {
-        TextStyle temp = style(ui_.font_display_bold(), 34, hex(0xF5FBFF, 0.9f));
-        ui_.text(temp, temperature(hub_.point().temperature), 44, h - 114);
-        TextStyle condition = style(ui_.font_medium(), 13, hex(0xB9CDDA, 0.75f));
-        ui_.text(condition, weather_condition(hub_.point().weather_code), 44, h - 68);
-        ui_.icon(weather_icon(hub_.point().weather_code, hub_.point().is_day != 0), 44 + 8,
-                 h - 140, 32, hex(0xE9F6FF, 0.7f));
-    }
-    TextStyle mark = style(ui_.font_display_bold(), 12, hex(0xFFFFFF, 0.35f));
-    mark.letter_spacing = 3.0f;
-    ui_.text(mark, "NIMBUS", 44, h - 44);
-    ui_.text(style(ui_.font_ui(), 9, hex(0xFFFFFF, 0.22f)), "LIVE EARTH", 126, h - 43);
+    // Screensaver: the interface and every information banner are gone, only
+    // the globe with the chosen layers is left.  Any controller input brings
+    // the interface back (see update()).
 }
 
 void App::draw_boot() {

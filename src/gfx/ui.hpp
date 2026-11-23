@@ -65,6 +65,10 @@ public:
     float virtual_width() const { return virtual_width_; }
     float virtual_height() const { return virtual_height_; }
     float px(float virtual_pixels) const { return virtual_pixels * scale_; }
+    // Text on a television is read from across the room: every style size is
+    // multiplied by this before it is rasterised.
+    float text_scale() const { return text_scale_; }
+    void set_text_scale(float value) { text_scale_ = value > 0.25f ? value : 0.25f; }
 
     void push_clip(const Rect &rect);
     void pop_clip();
@@ -142,6 +146,7 @@ private:
     int virtual_width_ = 1920;
     int virtual_height_ = 1080;
     float scale_ = 1.0f;
+    float text_scale_ = 1.3f;
     int font_ui_ = -1;
     int font_medium_ = -1;
     int font_semibold_ = -1;

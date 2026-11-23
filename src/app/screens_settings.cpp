@@ -42,7 +42,7 @@ TextStyle style(int font, float size, Color color, int align = 0) {
 const char *kSettingLabels[] = {
     "Home location", "Map style", "Temperature", "Wind speed", "Distance",
     "Clock", "Default layer", "Wind streamlines", "Borders", "Clouds",
-    "City labels", "Auto orbit", "Ambient mode", "Bloom", "Render quality",
+    "City labels", "Auto orbit", "Screensaver", "Bloom", "Render quality",
     "Performance overlay", "Data saver", "Refresh live data", "Controls & help",
     "Data sources",
 };
@@ -407,7 +407,7 @@ void App::draw_help_modal() {
             {"l2", "Zoom out"},
             {"plane", "Flights: D-pad selects, Square local/world"},
             {"satellite", "Satellites: L/R filters, Triangle orbits"},
-            {"moon", "Ambient: leave the controller alone"},
+            {"moon", "Screensaver: leave the controller alone"},
             {"clock", "L3 then right stick: time-lapse"},
             {"search", "Location search supports a keyboard"},
             {"info", "Data: Open-Meteo, EOX, OSM, Celestrak, adsb.lol"},

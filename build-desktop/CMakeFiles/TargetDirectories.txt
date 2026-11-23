@@ -1,0 +1,6 @@
+/Users/Shared/Weather App/build-desktop/CMakeFiles/nimbus_core.dir
+/Users/Shared/Weather App/build-desktop/CMakeFiles/nimbus.dir
+/Users/Shared/Weather App/build-desktop/CMakeFiles/nimbus_tests.dir
+/Users/Shared/Weather App/build-desktop/CMakeFiles/test.dir
+/Users/Shared/Weather App/build-desktop/CMakeFiles/edit_cache.dir
+/Users/Shared/Weather App/build-desktop/CMakeFiles/rebuild_cache.dir

@@ -24,7 +24,7 @@ struct Settings {
     bool auto_rotate = true;
     bool labels = true;
     bool show_orbits = true;
-    int ambient_minutes = 3;
+    int ambient_seconds = 30;   // 0 = screensaver never starts
     int quality = 1;            // 0 performance, 1 balanced, 2 quality
     float render_scale = 1.0f;
     int data_saver = 0;

@@ -33,15 +33,22 @@ const char *layer_ext(int layer) {
 }
 
 int base_layer(MapStyle style, int z) {
-    if (style == MapStyle::Satellite) return z <= 14 ? 0 : 5;
+    // Satellite tiles come from Esri's World Imagery at every zoom: one host
+    // for the whole view, no per-host pacing, and it answers far faster than
+    // the EOX cloudless mosaic that used to serve the lower zooms.
+    if (style == MapStyle::Satellite) return 5;
     if (style == MapStyle::Atlas) return z <= 14 ? 1 : 6;
     return z <= 14 ? 2 : 4;
 }
 
 int overlay_layer(MapStyle style, int z) {
     if (style == MapStyle::Streets) return -1;
+    // Boundary labels are unreadable on a whole-globe view, and skipping them
+    // there halves the number of requests the first frame has to wait for.
+    if (z <= 3) return -1;
+    if (style == MapStyle::Satellite) return 7;         // same host as the imagery
     if (style == MapStyle::Atlas && z >= 15) return -1;  // Esri topo has labels
-    return z <= 14 ? 3 : 7;
+    return 3;
 }
 
 double mercator_y(double lat_degrees) {

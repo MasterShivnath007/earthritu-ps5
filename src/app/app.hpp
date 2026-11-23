@@ -125,7 +125,8 @@ private:
     void draw_satellite_detail(const gfx::Rect &rect);
     void draw_attribution();
     void draw_brand(float x, float y, float scale);
-    void draw_prompt(float x, float y, const char *glyph, const std::string &label);
+    float prompt_width(const char *glyph, const std::string &label) const;
+    float draw_prompt(float x, float y, const char *glyph, const std::string &label);
     void draw_screen_title(const std::string &eyebrow, const std::string &title,
                            const std::string &subtitle, float x, float y);
     gfx::Color category_color(const std::string &category) const;

@@ -326,17 +326,17 @@ void Ui::arc(float cx, float cy, float radius, float start_angle, float end_angl
 }
 
 float Ui::text_width(int font, float size, std::string_view utf8) const {
-    const int px = std::max(1, static_cast<int>(std::round(size * scale_)));
+    const int px = std::max(1, static_cast<int>(std::round(size * text_scale_ * scale_)));
     return const_cast<FontAtlas &>(atlas_).measure(font, px, utf8) / scale_;
 }
 
 float Ui::text_height(int font, float size) const {
-    const int px = std::max(1, static_cast<int>(std::round(size * scale_)));
+    const int px = std::max(1, static_cast<int>(std::round(size * text_scale_ * scale_)));
     return atlas_.line_height(font, px) / scale_;
 }
 
 void Ui::text(const TextStyle &style, const std::string &utf8, float x, float y) {
-    const int px = std::max(1, static_cast<int>(std::round(style.size * scale_)));
+    const int px = std::max(1, static_cast<int>(std::round(style.size * text_scale_ * scale_)));
     const float s = scale_;
     float pen = x;
     float baseline = y + atlas_.ascent(style.font, px) / s;
