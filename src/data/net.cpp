@@ -164,7 +164,7 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
                     body.clear();
                     break;
                 }
-                body.insert(body.end(), buffer, buffer + got);
+                body.insert(body.end(), buffer.data(), buffer.data() + got);
                 if (body.size() > 12 * 1024 * 1024) {
                     error = "response too large";
                     body.clear();

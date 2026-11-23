@@ -192,6 +192,10 @@ bool init(Options &options, std::string &error) {
     eglSwapInterval(g_display, 1);
     options.width = width > 0 ? width : 1920;
     options.height = height > 0 ? height : 1080;
+    // poll() reports this to the UI; it has to be the drawable's size, not the
+    // profile the app was started with.  Keeping the pre-query copy made the
+    // interface draw into a 1280x720 corner of the real framebuffer.
+    g_options = options;
     std::fprintf(stderr, "[ps5] EGL %d.%d, %dx%d, GL %s\n", major, minor, options.width,
                  options.height, glGetString(GL_VERSION));
 
