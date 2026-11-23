@@ -949,11 +949,11 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
 
     if (settings_) {
         // The radar reads best on the bright street map; keep the user's
-        // satellite choice for the Earth and satellite screens.
-        const int effective_style = screen == 1 ? 2 : std::max(0, std::min(2, settings_->map_style));
+        // choice (including the tile-free Globe) everywhere else.
+        const int effective_style = screen == 1 ? 2 : std::max(0, std::min(3, settings_->map_style));
         earth.set_style(static_cast<gfx::MapStyle>(effective_style));
         earth.set_weather_layer(settings_->weather_layer);
-        earth.set_weather_opacity(0.16f);
+        earth.set_weather_opacity(0.60f);
         earth.set_wind_visible(settings_->wind_layer);
         earth.set_borders_visible(settings_->borders);
         earth.set_clouds_visible(settings_->clouds);

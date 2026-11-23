@@ -24,16 +24,20 @@ std::string layer_name(int layer) {
         case 4: return "esri-street";
         case 5: return "esri-imagery";
         case 6: return "esri-topo";
+        case 8: return "carto-light";
         default: return "esri-labels";
     }
 }
 
 const char *layer_ext(int layer) {
-    return layer == 2 || layer == 3 || layer == 7 ? "png" : "jpg";
+    return layer == 2 || layer == 3 || layer == 7 || layer == 8 ? "png" : "jpg";
 }
 
 int base_layer(MapStyle style, int z) {
-    if (style == MapStyle::Globe) return -1;  // bundled texture only, no requests
+    // Globe: the bundled day/night texture from orbit, a plain label-free
+    // basemap close in.  No highways, no baked city names — the app draws its
+    // own labels and the temperature field on top.
+    if (style == MapStyle::Globe) return z < 5 ? -1 : 8;
     // Satellite tiles come from Esri's World Imagery at every zoom: one host
     // for the whole view, no per-host pacing, and it answers far faster than
     // the EOX cloudless mosaic that used to serve the lower zooms.
@@ -161,6 +165,10 @@ uint64_t EarthRenderer::tile_key(int layer, int z, int x, int y) {
 }
 
 std::string EarthRenderer::tile_url(int layer, int z, int x, int y) const {
+    if (layer == 8) {
+        return "https://a.basemaps.cartocdn.com/light_nolabels/" + std::to_string(z) + "/" +
+               std::to_string(x) + "/" + std::to_string(y) + ".png";
+    }
     if (layer >= 4) {
         const char *service = layer == 4 ? "World_Street_Map"
                               : layer == 5 ? "World_Imagery"
@@ -389,17 +397,18 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     const int n = 1 << z;
     stats_.zoom = z;
     stats_.visible = 0;
+    const int base = base_layer(style_, z);
+    if (base < 0) return requests;
     int loaded = 0;
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
             const int wrapped = ((x % n) + n) % n;
-            const int layer = base_layer(style_, z);
             TileNode node;
-            node.layer = layer;
+            node.layer = base;
             node.z = z;
             node.x = wrapped;
             node.y = y;
-            node.key = tile_key(layer, z, wrapped, y);
+            node.key = tile_key(base, z, wrapped, y);
             node.priority = z * 1000.0f;
             visible_nodes_.push_back(node);
             visible_set_.insert(node.key);
@@ -515,7 +524,10 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     tile_shader_.set_float("uOverlayMode", 0.0f);
     tile_shader_.set_float("uSaturation", style_ == MapStyle::Satellite ? 1.08f : 1.0f);
     tile_shader_.set_float("uBrightness", style_ == MapStyle::Satellite ? 1.08f : 1.0f);
-    tile_shader_.set_float("uNightStrength", style_ == MapStyle::Satellite ? 0.36f : 0.40f);
+    tile_shader_.set_float("uNightStrength",
+                           style_ == MapStyle::Globe ? 0.10f
+                           : style_ == MapStyle::Satellite ? 0.36f
+                                                           : 0.40f);
     glActiveTexture(GL_TEXTURE0 + 2);
     glBindTexture(GL_TEXTURE_2D, night_.id);
 
@@ -696,7 +708,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     update_particles(dt);
     const float offset = static_cast<float>(clamp(camera.height * 0.0011, 4.0, 9000.0));
     const float radius = static_cast<float>(kEarthRadius) + offset;
-    const float tail_seconds = static_cast<float>(clamp(camera.height / 700000.0, 1.0, 12.0));
+    const float tail_seconds = static_cast<float>(clamp(camera.height / 500000.0, 1.5, 16.0));
     const float altitude_fade =
         0.42f + 0.58f * (1.0f - static_cast<float>(smoothstep(2.0e6, 10.0e6, camera.height)));
     wind_lines_.begin();
@@ -705,9 +717,9 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         weather_.wind_at(p.lat, p.lon, u, v);
         const float speed = std::sqrt(u * u + v * v);
         const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
-        double tail_lat = p.lat - v * 700.0f * tail_seconds / static_cast<float>(kEarthRadius) /
+        double tail_lat = p.lat - v * 1200.0f * tail_seconds / static_cast<float>(kEarthRadius) /
                                        static_cast<float>(kDeg);
-        double tail_lon = p.lon - u * 700.0f * tail_seconds /
+        double tail_lon = p.lon - u * 1200.0f * tail_seconds /
                                        static_cast<float>(kEarthRadius * std::cos(p.lat * kDeg)) /
                                        static_cast<float>(kDeg);
         if (tail_lat > 89) tail_lat = 89;
@@ -716,7 +728,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         if (tail_lon < -180) tail_lon += 360;
         const Vec3 a = latlon_to_unit(tail_lat, tail_lon) * radius;
         const Vec3 b = latlon_to_unit(p.lat, p.lon) * radius;
-        const float alpha = (0.12f + 0.40f * t) * altitude_fade;
+        const float alpha = (0.22f + 0.62f * t) * altitude_fade;
         const float ca[] = {a.x, a.y, a.z, 0.55f + 0.38f * t, 0.95f, 0.86f, alpha * 0.15f};
         const float cb[] = {b.x, b.y, b.z, 0.65f + 0.30f * t, 1.0f, 0.90f, alpha};
         wind_lines_.add_colored(ca, ca + 3, cb, cb + 3);
@@ -729,7 +741,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     line_shader_.use();
     line_shader_.set_mat4("uViewProj", camera.view_proj.m);
     line_shader_.set_float("uRadius", 1.0f);
-    line_shader_.set_float("uAlpha", 0.9f);
+    line_shader_.set_float("uAlpha", 1.0f);
     wind_lines_.flush();
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

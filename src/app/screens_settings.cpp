@@ -12,14 +12,16 @@ namespace nimbus {
 using namespace nimbus::gfx;
 
 namespace {
-const Color kText = hex(0xF1F7FF);
-const Color kMuted = hex(0x8EA3B5);
-const Color kDim = hex(0x5A7083);
-const Color kAccent = hex(0x5EEAD4);
-const Color kBorder = hex(0x2C4052, 0.55f);
-const Color kPanel = hex(0x0D1B26, 0.94f);
-const Color kBlue = hex(0x60A5FA);
-const Color kWarm = hex(0xFFB86B);
+// Palette and proportions of the ps5-homebrew-ui "Code" theme (Primer):
+// ink-blue night, hairline borders, blue focus and a green call to action.
+const Color kText = hex(0xE6EDF3);
+const Color kMuted = hex(0x8B949E);
+const Color kDim = hex(0x6E7681);
+const Color kAccent = hex(0x58A6FF);
+const Color kBorder = hex(0x30363D, 0.95f);
+const Color kPanel = hex(0x161B22, 0.94f);
+const Color kBlue = hex(0x1F6FEB);
+const Color kWarm = hex(0x3FB950);
 
 
 std::string compact_population_setting(int population) {
@@ -75,8 +77,8 @@ gfx::Rect App::settings_row_rect(int index) const {
 void App::draw_settings_hud() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    ui_.rect({0, 0, w, h}, hex(0x02060B, 0.80f));
-    ui_.rounded_rect_gradient({0, 0, w, 280}, 0, hex(0x03080E, 0.94f), hex(0x03080E, 0.0f));
+    ui_.rect({0, 0, w, h}, hex(0x0D1117, 0.94f));
+    ui_.rounded_rect_gradient({0, 0, w, 280}, 0, hex(0x161B22, 0.98f), hex(0x0D1117, 0.0f));
     draw_brand(44, 26, 1.0f);
     ui_.text(style(ui_.font_semibold(), 9.5f, kAccent), "CONTROL ROOM", 44, 96);
     ui_.text(style(ui_.font_display_bold(), 35, kText), "Settings", 44, 114);
@@ -88,9 +90,9 @@ void App::draw_settings_hud() {
     const float panel_h = 650;
     const Rect left_panel(56, panel_top, w * 0.5f - 84, panel_h);
     const Rect right_panel(w * 0.5f + 28, panel_top, w * 0.5f - 84, panel_h);
-    ui_.panel(left_panel, 22, hex(0x08121B, 0.84f), kBorder);
-    ui_.panel(right_panel, 22, hex(0x08121B, 0.84f), kBorder);
-    ui_.text(style(ui_.font_semibold(), 8.5f, kDim), "PLANET · MAP · HOME", left_panel.x + 20,
+    ui_.panel(left_panel, 12, kPanel, kBorder);
+    ui_.panel(right_panel, 12, kPanel, kBorder);
+    ui_.text(style(ui_.font_semibold(), 9.0f, kDim), "PLANET · MAP · HOME", left_panel.x + 20,
              panel_top + 16);
     ui_.text(style(ui_.font_semibold(), 8.5f, kDim), "EXPERIENCE · DATA", right_panel.x + 20,
              panel_top + 16);
@@ -99,8 +101,8 @@ void App::draw_settings_hud() {
     // (updated in App::update) instead of a fill that jumps.
     const Rect focus(settings_focus_rect_[0], settings_focus_rect_[1],
                      settings_focus_rect_[2], settings_focus_rect_[3]);
-    ui_.rounded_rect(focus, 14, hex(0x15494A, 0.62f));
-    ui_.rounded_rect({focus.x, focus.y + 9, 3.0f, focus.h - 18}, 1.5f, kAccent);
+    ui_.rounded_rect(focus, 12, hex(0x1F6FEB, 0.20f));
+    ui_.rounded_rect({focus.x, focus.y + 9, 3.0f, focus.h - 18}, 1.5f, hex(0x1F6FEB));
     if (settings_flash_ > 0.01f) {
         ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
     }

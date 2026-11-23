@@ -49,6 +49,9 @@ vec3 pressure_color(float t) {
 void main() {
     vec4 data = texture(uData, vUV);
     float raw = uLayer == 0 ? data.r : (uLayer == 1 ? data.g : data.b);
+    // Cells the model did not fill stay transparent instead of painting a
+    // black hole in the field.
+    if (raw <= 0.001) discard;
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
@@ -81,8 +84,8 @@ void main() {
     // Dim the layer slightly on the night side but keep it legible.
     float ndl = dot(normalize(vNormal), normalize(uSunDir));
     float night = 1.0 - smoothstep(-0.15, 0.25, ndl);
-    color *= 1.0 - night * 0.18;
-    alpha *= 1.0 - night * 0.12;
+    color *= 1.0 - night * 0.08;
+    alpha *= 1.0 - night * 0.05;
 
     fragColor = vec4(color, alpha);
 }

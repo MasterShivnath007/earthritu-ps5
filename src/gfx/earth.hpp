@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -141,7 +142,7 @@ private:
     WeatherGrid weather_{};
     bool weather_valid_ = false;
     int weather_layer_ = 0;
-    float weather_opacity_ = 0.58f;
+    float weather_opacity_ = 0.78f;
     bool wind_visible_ = true;
     bool borders_visible_ = true;
     bool coastlines_visible_ = true;

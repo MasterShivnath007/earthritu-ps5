@@ -462,14 +462,18 @@ void App::draw_city_labels() {
                                                             camera_.lon);
         if (city == center_city || center_distance < (camera_.height > 1000000.0 ? 1.0 : 0.12))
             continue;
-        std::string label = city->name;
+        const float label_size = camera_.orbit_mode ? 11.0f : 12.5f;
+        const float name_width = ui_.text_width(ui_.font_medium(), label_size, city->name);
+        std::string temp_text;
         if (hub_.grid().valid) {
             const float value = hub_.grid().sample(city->lat, city->lon, hub_.grid().temperature);
-            label += "  " + temperature(value);
+            temp_text = temperature(value);
         }
-        const float label_size = camera_.orbit_mode ? 10.8f : 12.0f;
-        const float width = ui_.text_width(ui_.font_medium(), label_size, label);
-        const Rect rect(sx + 6, sy - 10, width + 4, 19);
+        const float temp_size = 11.0f;
+        const float chip_width =
+            temp_text.empty() ? 0.0f : ui_.text_width(ui_.font_semibold(), temp_size, temp_text) + 14.0f;
+        const float total_width = name_width + (chip_width > 0 ? 8.0f + chip_width : 0.0f);
+        const Rect rect(sx + 7, sy - 13, total_width, 24);
         bool blocked = false;
         for (const Rect &other : occupied) {
             if (rect.x < other.right() && rect.right() > other.x && rect.y < other.bottom() &&
@@ -480,10 +484,17 @@ void App::draw_city_labels() {
         }
         if (blocked) continue;
         occupied.push_back(rect);
-        ui_.rounded_rect({sx + 2, sy - 12, width + 12, 22}, 11, hex(0x06121A, 0.68f));
-        ui_.circle(sx - 1, sy, camera_.height < 1000000.0 ? 2.6f : 2.0f, with_alpha(kAccent, 0.95f));
-        ui_.text(style(ui_.font_medium(), label_size, hex(0xEAF7FF, 0.97f)), label, sx + 8, sy - 10);
-        add_hit({sx - 7, sy - 13, width + 22, 24}, [this, city] { focus_city(*city, true); });
+        ui_.circle(sx, sy, camera_.height < 1000000.0 ? 3.0f : 2.2f, with_alpha(kAccent, 0.95f));
+        ui_.text_shadowed(style(ui_.font_medium(), label_size, hex(0xF2FAFF, 0.98f)), city->name,
+                          sx + 7, sy - 12, hex(0x000000, 0.85f));
+        if (!temp_text.empty()) {
+            const Rect chip(sx + 7 + name_width + 8, sy - 12, chip_width, 20);
+            ui_.rounded_rect(chip, 10, hex(0xF2C14E, 0.94f));
+            TextStyle chip_text = style(ui_.font_semibold(), temp_size, hex(0x1A1206), 1);
+            chip_text.max_width = chip.w;
+            ui_.text(chip_text, temp_text, chip.x, chip.y + 3.2f);
+        }
+        add_hit({sx - 6, sy - 14, total_width + 16, 26}, [this, city] { focus_city(*city, true); });
     }
     if (center_city && camera_.height < 12000000.0) {
         float sx = 0, sy = 0;
