@@ -29,7 +29,7 @@ work=${WORK:-"$root/.ps5build"}
 title=PPSA42716
 app="$work/$title"
 out="$root/out"
-version=01.000.002
+version=01.000.003
 
 for path in "$template/Makefile" "$template/tooling/prospero-clang18" \
             "$template/runtime/libc.prx" "$sdk/bin/prospero-lld" \
@@ -192,32 +192,22 @@ for file in eboot.bin sce_module/libc.prx sce_sys/param.json sce_sys/icon0.png; 
     [[ -s "$dist/$file" ]] || { echo "build did not produce $dist/$file" >&2; exit 2; }
 done
 
-# --- Ship the executable pair as plain ELF ------------------------------------
-# The console's launcher (kstuff lite 1.11, firmware 8.20) starts titles that
-# carry an unsigned ELF: every app that launches from /data/homebrew has a
-# plain ELF eboot.bin and a plain ELF sce_module/libc.prx.  The FSELF wrapper
-# the boilerplate signs is refused at launch with CE-100008-9, so the title is
-# assembled from the linked ELF and the matching unsigned runtime.
-raw_eboot="$app/build/eboot.elf"
-raw_libc="$app/build/runtime-shim/libc-a.raw.elf"
-if [[ ! -s $raw_libc ]]; then
-    builder="$app/build/runtime-shim/libc-builder"
-    [[ -x $builder ]] || builder="$app/build/host/libc-builder"
-    "$builder" "$app/tooling/native/runtime/api-surface.txt" \
-        "$app/tooling/native/runtime/imports.txt" "$work/libc.raw.elf"
-    raw_libc="$work/libc.raw.elf"
-fi
-for file in "$raw_eboot" "$raw_libc"; do
-    [[ -s $file ]] || { echo "missing raw ELF: $file" >&2; exit 2; }
-    [[ $(head -c 4 "$file" | od -An -tx1 | tr -d ' \n') == 7f454c46 ]] || {
-        echo "not a plain ELF: $file" >&2
-        exit 2
-    }
-done
-cp -- "$raw_eboot" "$dist/eboot.bin"
-cp -- "$raw_libc" "$dist/sce_module/libc.prx"
-chmod 777 "$dist/eboot.bin" "$dist/sce_module/libc.prx"
-printf 'eboot.bin   %s bytes (plain ELF)\nlibc.prx    %s bytes (plain ELF)\n' \
+# --- Verify the signed title pair --------------------------------------------
+# The console's loader authenticates eboot.bin as a SELF: a plain ELF is
+# refused with sceSblAuthMgrAuthHeader error 46 (CE-100008-9).  Keep the
+# boilerplate's signed output and check it here so a raw link product can
+# never be shipped by accident.
+signed_magic=$(head -c 4 "$dist/eboot.bin" | od -An -tx1 | tr -d ' \n')
+[[ $signed_magic == 4f153d1d ]] || {
+    echo "eboot.bin is not a signed SELF: $signed_magic" >&2
+    exit 2
+}
+signed_magic=$(head -c 4 "$dist/sce_module/libc.prx" | od -An -tx1 | tr -d ' \n')
+[[ $signed_magic == 4f153d1d ]] || {
+    echo "libc.prx is not a signed SELF: $signed_magic" >&2
+    exit 2
+}
+printf 'eboot.bin   %s bytes (signed SELF)\nlibc.prx    %s bytes (signed SELF)\n' \
     "$(stat -c %s "$dist/eboot.bin")" "$(stat -c %s "$dist/sce_module/libc.prx")"
 
 archive="$out/$title-$version.zip"
