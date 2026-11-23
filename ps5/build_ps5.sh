@@ -201,16 +201,16 @@ done
 # refused with sceSblAuthMgrAuthHeader error 46 (CE-100008-9).  Keep the
 # boilerplate's signed output and check it here so a raw link product can
 # never be shipped by accident.
-signed_magic=$(head -c 4 "$dist/eboot.bin" | od -An -tx1 | tr -d ' \n')
-[[ $signed_magic == 4f153d1d ]] || {
-    echo "eboot.bin is not a signed SELF: $signed_magic" >&2
-    exit 2
-}
-signed_magic=$(head -c 4 "$dist/sce_module/libc.prx" | od -An -tx1 | tr -d ' \n')
-[[ $signed_magic == 4f153d1d ]] || {
-    echo "libc.prx is not a signed SELF: $signed_magic" >&2
-    exit 2
-}
+for file in eboot.bin sce_module/libc.prx; do
+    signed_magic=$(head -c 4 "$dist/$file" | od -An -tx1 | tr -d ' \n')
+    case $signed_magic in
+        4f153d1d | 5414f5ee) ;;
+        *)
+            echo "$file is not a signed SELF: $signed_magic" >&2
+            exit 2
+            ;;
+    esac
+done
 printf 'eboot.bin   %s bytes (signed SELF)\nlibc.prx    %s bytes (signed SELF)\n' \
     "$(stat -c %s "$dist/eboot.bin")" "$(stat -c %s "$dist/sce_module/libc.prx")"
 
