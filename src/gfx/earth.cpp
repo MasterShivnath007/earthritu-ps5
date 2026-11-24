@@ -536,7 +536,10 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
         return;
     }
     TileSlot slot;
-    slot.texture.create_rgba(width, height, rgba, true);
+    // No mipmap chain: building one is a synchronous GPU operation on this
+    // driver, and twenty incoming tiles used to stall the frame for seconds.
+    // Tiles are drawn at roughly 1:1, so linear filtering is enough.
+    slot.texture.create_rgba(width, height, rgba, false);
     slot.last_used = platform::monotonic_seconds();
     tiles_[token] = std::move(slot);
 }
