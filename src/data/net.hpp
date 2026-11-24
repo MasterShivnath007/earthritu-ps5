@@ -60,6 +60,8 @@ public:
     bool enqueue(FetchRequest request);
     bool poll(FetchResult &result);
     void set_online(bool online) { online_ = online; }
+    // Root of the shipped tile pack (/app0/tilepack on the console).
+    void set_pack_root(std::string root) { pack_root_ = std::move(root); }
     bool online() const { return online_; }
     int pending() const;
 
@@ -95,6 +97,7 @@ private:
     bool online_ = true;
     uint64_t next_order_ = 0;
     std::string data_dir_;
+    std::string pack_root_;
     std::string ca_path_;
     int worker_count_ = 3;
 };

@@ -17,3 +17,6 @@ __pycache__/
 
 # kit-rewrite worktree
 .worktrees/
+
+# offline tile pack (built separately, shipped into the title folder)
+tilepack/

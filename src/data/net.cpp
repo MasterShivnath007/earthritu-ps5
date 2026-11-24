@@ -326,9 +326,10 @@ std::string NetClient::cache_path(const std::string &key) const {
 std::string NetClient::pack_path(const std::string &key) const {
     // The offline tile pack rides inside the title folder, next to assets:
     // on the console that is /app0/tilepack, written when the app is installed.
+    if (pack_root_.empty()) return {};
     std::string clean = key;
     while (!clean.empty() && clean.front() == '/') clean.erase(clean.begin());
-    return data_dir_ + "/../tilepack/" + clean;
+    return pack_root_ + "/" + clean;
 }
 
 bool NetClient::read_file(const std::string &path, std::vector<uint8_t> &out) const {
@@ -399,7 +400,8 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
     // tile is on local storage, so the map never waits on the link for it.
     if (request.decode_image && !request.cache_key.empty()) {
         std::vector<uint8_t> packed;
-        if (read_file(pack_path(request.cache_key), packed)) {
+        const std::string packed_path = pack_path(request.cache_key);
+        if (!packed_path.empty() && read_file(packed_path, packed)) {
             result.body = packed;
             result.ok = true;
             result.from_cache = true;
