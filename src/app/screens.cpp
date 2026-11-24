@@ -313,7 +313,29 @@ void App::draw_layer_rail() {
 }
 
 void App::draw_city_labels() {
-    // The map stays clean: the selected place is shown once, in the card.
+    if (!settings_.labels) return;
+    // Major cities only: the names give the map a sense of place without the
+    // clutter of every town.
+    const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
+    const float half_lon = half_lat * 1.6f;
+    const int wanted = camera_.height > 4.0e6 ? 12 : 16;
+    const int min_pop = camera_.height > 4.0e6 ? 3000000 : 600000;
+    const auto cities = hub_.places().label_cities(camera_.lat, camera_.lon, half_lat, half_lon,
+                                                   wanted, min_pop);
+    const float scale = ui_.scale();
+    for (const City *city : cities) {
+        const Vec3 point = latlon_to_unit(city->lat, city->lon) * static_cast<float>(kEarthRadius);
+        float sx = 0, sy = 0;
+        if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+        sx /= scale;
+        sy /= scale;
+        if (sx < 44 || sy < 140 || sx > ui_.virtual_width() - 44 ||
+            sy > ui_.virtual_height() - 96)
+            continue;
+        ui_.circle(sx, sy, 2.2f, with_alpha(kAccent, 0.9f));
+        ui_.text_shadowed(style(ui_.font_semibold(), 12.0f, hex(0xF4FAFF, 0.95f)), city->name,
+                          sx + 8, sy - 24, hex(0x000000, 0.88f));
+    }
 }
 
 void App::draw_center_reticle() {
@@ -392,11 +414,11 @@ void App::draw_globe_hud() {
     const float h = ui_.virtual_height();
     label_rects_.push_back({0, 0, w, 120});
 
+    draw_city_labels();
     draw_center_reticle();
     draw_map_style_pill();
     draw_layer_rail();
     ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
-    draw_controller_prompts();
     draw_attribution();
     if (modal_ != ModalNone) return;
     if (screen_fade_ < 1.0f) {
@@ -721,7 +743,6 @@ void App::draw_flights_hud() {
                  detail.y + detail.h - 24);
     }
     ui_.gradient_rect({0, h - 160, w, 160}, hex(0x02050A, 0.0f), hex(0x02050A, 0.92f));
-    draw_controller_prompts();
     draw_attribution();
     if (screen_fade_ < 1.0f)
         ui_.rect({0, 0, w, h}, hex(0x000000, (1.0f - screen_fade_) * 0.55f));
@@ -932,7 +953,6 @@ void App::draw_satellites_hud() {
 
     const Rect detail(w - 430, 142, 386, 432);
     draw_satellite_detail(detail);
-    draw_controller_prompts();
     draw_attribution();
     if (screen_fade_ < 1.0f)
         ui_.rect({0, 0, w, h}, hex(0x000000, (1.0f - screen_fade_) * 0.55f));

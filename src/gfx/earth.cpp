@@ -42,16 +42,7 @@ int base_layer(MapStyle style, int z, int basemap) {
     // Globe: the bundled day/night texture from orbit, then Esri World
     // Imagery close in — no highways, no baked city names, nothing to read
     // except terrain.  The app draws its own city card and fields on top.
-    if (style == MapStyle::Globe) {
-        // 0 = the bundled terrain texture: nothing is fetched, the map is there
-        // on the first frame.  1..3 are the optional detailed basemaps.
-        switch (basemap) {
-            case 1: return z < 3 ? -1 : 5;
-            case 2: return z < 3 ? -1 : 9;
-            case 3: return z < 3 ? -1 : 10;
-            default: return -1;
-        }
-    }
+    if (style == MapStyle::Globe) return basemap == 1 ? 9 : 5;
     // Satellite tiles come from Esri's World Imagery at every zoom: one host
     // for the whole view, no per-host pacing, and it answers far faster than
     // the EOX cloudless mosaic that used to serve the lower zooms.
@@ -164,7 +155,7 @@ Texture2D load_r8(const std::string &path) {
         std::fprintf(stderr, "[texture] cannot load %s\n", path.c_str());
         return texture;
     }
-    texture.create_r8(width, height, pixels, true);
+    texture.create_r8(width, height, pixels, false);
     stbi_image_free(pixels);
     return texture;
 }
@@ -261,8 +252,8 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     sphere_ = make_sphere(1.0f, 256, 128);
     tile_grid_ = make_grid(4);
     quad_ = make_quad();
-    day_ = load_texture(asset_dir + "/earth_day.jpg", true, true);
-    night_ = load_texture(asset_dir + "/earth_night.jpg", true, true);
+    day_ = load_texture(asset_dir + "/earth_day.jpg", true, false);
+    night_ = load_texture(asset_dir + "/earth_night.jpg", true, false);
     clouds_ = load_r8(asset_dir + "/earth_clouds.jpg");
     ocean_ = load_r8(asset_dir + "/earth_ocean.png");
     if (!day_.id || !night_.id || !clouds_.id || !ocean_.id) {
@@ -278,14 +269,14 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     empty_overlay_.create_rgba(1, 1, transparent, false);
 
     std::vector<float> border_vertices;
-    build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.30f, 0.80f, 0.82f, 0.24f,
+    build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.42f, 0.86f, 0.92f, 0.46f,
                      border_vertices, border_vertices_);
     if (!border_vertices.empty()) {
         border_mesh_.upload(border_vertices.data(), border_vertices.size() * sizeof(float),
                             border_vertices_ / 7, GL_LINES, {3, 4});
     }
     std::vector<float> coast_vertices;
-    build_line_layer(asset_dir + "/coastlines.bin", 1.0f, 0.36f, 0.74f, 1.0f, 0.22f,
+    build_line_layer(asset_dir + "/coastlines.bin", 1.0f, 0.40f, 0.80f, 1.0f, 0.34f,
                      coast_vertices, coastline_vertices_);
     if (!coast_vertices.empty()) {
         coastline_mesh_.upload(coast_vertices.data(), coast_vertices.size() * sizeof(float),
@@ -422,11 +413,12 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     z = std::clamp(z, 3, 18);
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
-    if (style_ == MapStyle::Globe && basemap_ != 0) {
-        // Never ask the link for a level the pack already holds: inside the
-        // packed region the map is sharp to pack_max_zoom_, outside it stays a
-        // few levels coarse (and instant) rather than waiting on a download.
-        const int cap = in_pack_region(camera.lat, camera.lon) ? pack_max_zoom_ : 5;
+    if (style_ == MapStyle::Globe) {
+        // Inside the detailed region the pack is sharp to its top level; outside
+        // it holds the world to z6 (imagery) / z5 (terrain), so the whole map
+        // is local and there is never a download to wait for.
+        const int outside_cap = basemap_ == 1 ? 5 : 6;
+        const int cap = in_pack_region(camera.lat, camera.lon) ? pack_max_zoom_ : outside_cap;
         z = std::min(z, cap);
     }
     int x0 = 0, x1 = -1, y0 = 0, y1 = -1;

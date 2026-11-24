@@ -33,7 +33,8 @@ bool Settings::load(const std::string &data_dir) {
     // Version 2 starts on the tile-free globe: the satellite mosaic is a
     // deliberate choice, not something the first launch waits for.
     if (loaded_version < 2) map_style = 3;
-    if (loaded_version < 4) basemap = 1;  // the shipped tile pack makes imagery instant
+    if (loaded_version < 4) basemap = 0;  // imagery is the default map
+    if (basemap < 0 || basemap > 1) basemap = 0;
     map_style = 3;  // terrain only until the other basemaps are judged
     version = 4;
     weather_layer = json.get("weather_layer").as_int(weather_layer);

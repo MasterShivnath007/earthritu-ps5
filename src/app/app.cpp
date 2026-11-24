@@ -278,17 +278,9 @@ void App::update(const platform::Input &input, double dt) {
 }
 
 void App::handle_global(const platform::Input &input) {
-    // Options: a tap shows the control hints for a few seconds, a hold opens
-    // Settings.  Nothing else makes the hint row appear.
-    const double now = platform::monotonic_seconds();
+    // Options opens Settings, as it did before.  The controller hints live in
+    // that screen's footer and nowhere else.
     if (input.pressed & platform::BtnOptions) {
-        options_down_at_ = now;
-        options_long_ = false;
-    }
-    if ((input.buttons & platform::BtnOptions) && options_down_at_ > 0.0 && !options_long_ &&
-        now - options_down_at_ > 0.9) {
-        options_long_ = true;
-        hints_open_ = false;
         if (screen_ == ScreenSettings) {
             screen_ = settings_return_;
         } else {
@@ -297,15 +289,8 @@ void App::handle_global(const platform::Input &input) {
             settings_focus_ = 0;
         }
         screen_fade_ = 0;
+        return;
     }
-    if (!(input.buttons & platform::BtnOptions) && options_down_at_ > 0.0) {
-        if (!options_long_) {
-            hints_open_ = !hints_open_;
-            hints_until_ = now + 12.0;
-        }
-        options_down_at_ = 0.0;
-    }
-    if (hints_open_ && now > hints_until_ && modal_ == ModalNone) hints_open_ = false;
     if (input.pressed & platform::BtnTouchpad) reset_view(true);
     if ((input.pressed & platform::BtnTriangle) && screen_ == ScreenGlobe) {
         if (ambient_) {
@@ -478,7 +463,7 @@ void App::handle_globe(const platform::Input &input, double dt) {
         toast(layer_name(settings_.weather_layer));
     }
     if (input.pressed & platform::BtnUp) {
-        settings_.basemap = (settings_.basemap + 3) % 4;
+        settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
         apply_settings();
         toast(basemap_name(settings_.basemap));
@@ -635,12 +620,7 @@ std::string App::layer_name(int layer) const {
 }
 
 std::string App::basemap_name(int basemap) const {
-    switch (basemap) {
-        case 1: return "Esri Imagery";
-        case 2: return "Esri Terrain";
-        case 3: return "Wikimedia";
-        default: return "Bundled terrain";
-    }
+    return basemap == 1 ? "Esri Terrain" : "Esri Imagery";
 }
 
 std::string App::map_style_name(int style) const {
@@ -963,7 +943,7 @@ void App::handle_settings(const platform::Input &input) {
 void App::cycle_setting(SettingId id, int direction) {
     switch (id) {
         case SetStyle:
-            settings_.basemap = (settings_.basemap + direction + 4) % 4;
+            settings_.basemap = (settings_.basemap + direction + 2) % 2;
             break;
         case SetTemp: settings_.celsius = !settings_.celsius; break;
         case SetWindUnit: settings_.wind_kmh = !settings_.wind_kmh; break;
