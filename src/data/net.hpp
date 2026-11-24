@@ -79,6 +79,7 @@ private:
     static void *worker_entry(void *self);
     FetchResult perform(const FetchRequest &request) const;
     std::string cache_path(const std::string &key) const;
+    std::string pack_path(const std::string &key) const;
     bool read_file(const std::string &path, std::vector<uint8_t> &out) const;
     double file_age(const std::string &path) const;
     bool write_file(const std::string &path, const std::vector<uint8_t> &data) const;

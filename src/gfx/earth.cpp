@@ -400,7 +400,11 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     z = std::clamp(z, 3, 18);
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
-    if (style_ == MapStyle::Globe) z = std::min(z, 9);
+    if (style_ == MapStyle::Globe && basemap_ != 0) {
+        // Streaming basemaps stop a few levels early: a slow link stays
+        // responsive, the local pack covers the rest.
+        z = std::min(z, 5);  // the shipped tile pack covers these levels
+    }
     int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
     for (;;) {
         const int n = 1 << z;

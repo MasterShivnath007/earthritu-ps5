@@ -486,11 +486,9 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
     if (weather_inflight_ == 0 && now >= weather_next_ && (region_changed || region_stale)) {
         weather_next_ = now + 20.0;
         last_grid_request_ = now;
-        if (region_changed) grid_.reset();
-        pending_lat0_ = lat0;
-        pending_lon0_ = lon0;
-        pending_dlat_ = dlat;
-        pending_dlon_ = dlon;
+        // The live grid keeps drawing while the new one is collected.
+        incoming_.reset();
+        incoming_.begin_region(lat0, lon0, dlat, dlon);
         status_.weather_loading = true;
         status_.weather_error.clear();
         constexpr int rows_per_chunk = WeatherGrid::kRows / WeatherGrid::kChunks;
@@ -666,12 +664,7 @@ void DataHub::handle_weather_grid(FetchResult &result) {
     constexpr int rows = WeatherGrid::kRows / WeatherGrid::kChunks;
     constexpr int cols = WeatherGrid::kCols;
     const int base_row = chunk * rows;
-    if (grid_.chunks_ready == 0) {
-        grid_.lat0 = pending_lat0_;
-        grid_.lon0 = pending_lon0_;
-        grid_.dlat = pending_dlat_;
-        grid_.dlon = pending_dlon_;
-    }
+
     int index = 0;
     for (size_t i = 0; i < root.size(); ++i) {
         const Json &entry = root[i];
@@ -685,25 +678,26 @@ void DataHub::handle_weather_grid(FetchResult &result) {
             const Json *value = source.find(key);
             if (value && value->is_number()) target = static_cast<float>(value->as_number());
         };
-        assign(grid_.temperature[row][col], current, "temperature_2m");
-        assign(grid_.humidity[row][col], current, "relative_humidity_2m");
-        assign(grid_.pressure[row][col], current, "surface_pressure");
-        assign(grid_.cloud[row][col], current, "cloud_cover");
-        assign(grid_.precipitation[row][col], current, "precipitation");
+        assign(incoming_.temperature[row][col], current, "temperature_2m");
+        assign(incoming_.humidity[row][col], current, "relative_humidity_2m");
+        assign(incoming_.pressure[row][col], current, "surface_pressure");
+        assign(incoming_.cloud[row][col], current, "cloud_cover");
+        assign(incoming_.precipitation[row][col], current, "precipitation");
         float speed = 0, direction = 0;
         assign(speed, current, "wind_speed_10m");
         assign(direction, current, "wind_direction_10m");
         const double radians = direction * kDeg;
-        grid_.wind_u[row][col] = static_cast<float>(-speed * std::sin(radians));
-        grid_.wind_v[row][col] = static_cast<float>(-speed * std::cos(radians));
+        incoming_.wind_u[row][col] = static_cast<float>(-speed * std::sin(radians));
+        incoming_.wind_v[row][col] = static_cast<float>(-speed * std::cos(radians));
     }
-    grid_.mark_chunk(chunk);
-    grid_.finalize();
-    status_.weather_chunks = grid_.chunks_ready;
+    incoming_.mark_chunk(chunk);
+    incoming_.finalize();
+    status_.weather_chunks = incoming_.chunks_ready;
     status_.weather_loading = weather_inflight_ > 0;
-    if (grid_.complete()) {
+    if (incoming_.complete()) {
+        grid_ = incoming_;  // one swap: the view never blanks between regions
         status_.weather_live = true;
-        status_.weather_updated = grid_.updated_unix = platform::monotonic_seconds();
+        status_.weather_updated = incoming_.updated_unix = platform::monotonic_seconds();
         status_.weather_error.clear();
         weather_next_ = platform::monotonic_seconds() + weather_interval(1800.0);
     }

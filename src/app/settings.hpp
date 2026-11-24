@@ -5,7 +5,7 @@
 namespace nimbus {
 
 struct Settings {
-    int version = 2;
+    int version = 4;
     std::string home_name = "New Delhi";
     std::string home_country = "India";
     double home_lat = 28.6139;
@@ -16,7 +16,7 @@ struct Settings {
     bool distance_km = true;
     bool clock_24h = true;
     int map_style = 3;          // fixed: globe / terrain only for now
-    int basemap = 0;            // 0 bundled (instant), 1 Esri imagery, 2 Esri terrain, 3 Wikimedia
+    int basemap = 1;            // 1 Esri imagery from the offline pack, 0 bundled, 2 terrain, 3 Wikimedia
     int weather_layer = -1;     // 0 temperature, 1 humidity, 2 pressure, -1 none
     bool wind_layer = true;
     bool borders = true;

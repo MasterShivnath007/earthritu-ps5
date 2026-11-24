@@ -34,6 +34,14 @@ struct WeatherGrid {
     // city screen is described by city-sized cells instead of 15-degree ones.
     double lat0 = -86.25, lon0 = -176.25, dlat = 7.5, dlon = 7.5;
     bool wraps_longitude() const { return dlon * kCols >= 359.0; }
+    void begin_region(double new_lat0, double new_lon0, double new_dlat, double new_dlon) {
+        lat0 = new_lat0;
+        lon0 = new_lon0;
+        dlat = new_dlat;
+        dlon = new_dlon;
+        chunk_ready = {};
+        chunks_ready = 0;
+    }
     bool covers(double lat, double lon) const {
         if (lat < lat0 - dlat * 0.5 || lat > lat0 + dlat * (kRows - 0.5)) return false;
         if (wraps_longitude()) return true;
