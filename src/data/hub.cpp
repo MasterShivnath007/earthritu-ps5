@@ -86,7 +86,13 @@ bool DataHub::init(const std::string &asset_dir, const std::string &data_dir,
     settings_ = settings;
     if (!places_.load(asset_dir)) return false;
     if (!net_.init(data_dir, ca_path, 8)) return false;
-    net_.set_pack_root(asset_dir + "/../tilepack");
+    // /app0/assets -> /app0/tilepack, without relying on ".." inside the image.
+    {
+        std::string root = asset_dir;
+        const auto slash = root.find_last_of('/');
+        if (slash != std::string::npos) root.resize(slash);
+        net_.set_pack_root(root + "/tilepack");
+    }
     load_satellites(asset_dir);
     grid_.reset();
     return true;
