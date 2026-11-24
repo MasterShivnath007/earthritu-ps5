@@ -118,9 +118,23 @@ int main(int argc, char **argv) {
         const double now = nimbus::platform::monotonic_seconds();
         const double dt = std::min(0.1, std::max(0.0, now - previous));
         previous = now;
+        const double frame_start = nimbus::platform::monotonic_seconds();
         app.update(input, dt);
+        const double update_done = nimbus::platform::monotonic_seconds();
         app.render();
+        const double render_done = nimbus::platform::monotonic_seconds();
         nimbus::platform::present();
+        const double present_done = nimbus::platform::monotonic_seconds();
+        // Any frame that takes a noticeable time is written out with its
+        // breakdown, so a stall on the console can be attributed to update,
+        // render or the presentation wait instead of guessed at.
+        const double total_ms = (present_done - frame_start) * 1000.0;
+        if (total_ms > 180.0) {
+            std::fprintf(stderr, "[perf] frame=%.0fms update=%.0f render=%.0f present=%.0f\n",
+                         total_ms, (update_done - frame_start) * 1000.0,
+                         (render_done - update_done) * 1000.0,
+                         (present_done - render_done) * 1000.0);
+        }
     }
 
     app.shutdown();

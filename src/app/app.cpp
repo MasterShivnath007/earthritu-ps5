@@ -1078,9 +1078,13 @@ void App::render() {
     if (surface > 0.05f) star_alpha *= surface;
 
     const float render_scale = options_.platform.screenshot ? 1.0f : settings_.render_scale;
+    const double t_begin = platform::monotonic_seconds();
     post_.begin(window_w, window_h, render_scale);
+    const double t_post_begin = platform::monotonic_seconds();
     sky_.render(camera_, sky, star_alpha, surface, sky_time_);
+    const double t_sky = platform::monotonic_seconds();
     earth_.render(camera_, sky, sky_time_, 1.0f / 60.0f);
+    const double t_earth = platform::monotonic_seconds();
 
     if (screen_ == ScreenSatellites && settings_.show_orbits) {
         const auto filtered = filtered_satellites();
@@ -1099,6 +1103,7 @@ void App::render() {
     // only runs when the whole planet is in view.
     const bool bloom = settings_.bloom && camera_.height > 2.0e6;
     post_.end(bloom, 1.18f, 0.55f);
+    const double t_composite = platform::monotonic_seconds();
     ui_.begin(window_w, window_h);
     hits_.clear();
     label_rects_.clear();
@@ -1138,6 +1143,16 @@ void App::render() {
         }
     }
     ui_.end();
+    const double t_ui = platform::monotonic_seconds();
+    const double render_ms = (t_ui - t_begin) * 1000.0;
+    if (render_ms > 180.0) {
+        std::fprintf(stderr,
+                     "[perf] render=%.0f post_begin=%.0f sky=%.0f earth=%.0f composite=%.0f "
+                     "ui=%.0f\n",
+                     render_ms, (t_post_begin - t_begin) * 1000.0, (t_sky - t_post_begin) * 1000.0,
+                     (t_earth - t_sky) * 1000.0, (t_composite - t_earth) * 1000.0,
+                     (t_ui - t_composite) * 1000.0);
+    }
 
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;
