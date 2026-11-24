@@ -322,13 +322,13 @@ void App::draw_city_labels() {
     const int min_pop = camera_.height > 4.0e6 ? 3000000 : 600000;
     const auto cities = hub_.places().label_cities(camera_.lat, camera_.lon, half_lat, half_lon,
                                                    wanted, min_pop);
-    const float scale = ui_.scale();
+    // Camera::project already returns virtual pixels (the camera is given the
+    // virtual viewport), so dividing by the UI scale put every label at half
+    // its position: up and to the left, sliding against the map.
     for (const City *city : cities) {
         const Vec3 point = latlon_to_unit(city->lat, city->lon) * static_cast<float>(kEarthRadius);
         float sx = 0, sy = 0;
         if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
-        sx /= scale;
-        sy /= scale;
         if (sx < 44 || sy < 140 || sx > ui_.virtual_width() - 44 ||
             sy > ui_.virtual_height() - 96)
             continue;

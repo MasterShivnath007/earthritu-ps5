@@ -239,12 +239,9 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     if (!tile_shader_.build_from_files("tile", asset_dir + "/shaders/tile.vert",
                                        asset_dir + "/shaders/tile.frag"))
         return false;
-    if (!weather_shader_.build_from_files("weather", asset_dir + "/shaders/earth.vert",
-                                          asset_dir + "/shaders/weather.frag"))
-        return false;
-    if (!atmosphere_shader_.build_from_files("atmosphere", asset_dir + "/shaders/earth.vert",
-                                             asset_dir + "/shaders/atmosphere.frag"))
-        return false;
+    // The weather and atmosphere programs are compiled on their first use: on
+    // this driver each compile costs about a second, and a launch that only
+    // shows the map should not pay for overlay shaders it may never draw.
     if (!line_shader_.build_from_files("line", asset_dir + "/shaders/line.vert",
                                        asset_dir + "/shaders/line.frag"))
         return false;
@@ -269,14 +266,14 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     empty_overlay_.create_rgba(1, 1, transparent, false);
 
     std::vector<float> border_vertices;
-    build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.42f, 0.86f, 0.92f, 0.46f,
+    build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.62f, 0.94f, 1.0f, 0.78f,
                      border_vertices, border_vertices_);
     if (!border_vertices.empty()) {
         border_mesh_.upload(border_vertices.data(), border_vertices.size() * sizeof(float),
                             border_vertices_ / 7, GL_LINES, {3, 4});
     }
     std::vector<float> coast_vertices;
-    build_line_layer(asset_dir + "/coastlines.bin", 1.0f, 0.40f, 0.80f, 1.0f, 0.34f,
+    build_line_layer(asset_dir + "/coastlines.bin", 1.0f, 0.55f, 0.88f, 1.0f, 0.55f,
                      coast_vertices, coastline_vertices_);
     if (!coast_vertices.empty()) {
         coastline_mesh_.upload(coast_vertices.data(), coast_vertices.size() * sizeof(float),
@@ -643,6 +640,10 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
 
 void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     if (!weather_valid_ || weather_layer_ < 0 || weather_layer_ > 2) return;
+    if (!weather_shader_.valid() &&
+        !weather_shader_.build_from_files("weather", asset_dir_ + "/shaders/earth.vert",
+                                          asset_dir_ + "/shaders/weather.frag"))
+        return;
     const double offset = clamp(camera.height * 0.0008, 1.5, 5000.0);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
@@ -683,6 +684,10 @@ void EarthRenderer::draw_atmosphere(const Camera &camera, const SkyState &sky) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     glDisable(GL_CULL_FACE);
+    if (!atmosphere_shader_.valid() &&
+        !atmosphere_shader_.build_from_files("atmosphere", asset_dir_ + "/shaders/earth.vert",
+                                             asset_dir_ + "/shaders/atmosphere.frag"))
+        return;
     atmosphere_shader_.use();
     atmosphere_shader_.set_mat4("uViewProj", camera.view_proj.m);
     atmosphere_shader_.set_float("uRadius", static_cast<float>(kEarthRadius + 95000.0));
