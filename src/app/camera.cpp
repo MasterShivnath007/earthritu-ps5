@@ -12,7 +12,9 @@ constexpr double kOrbitThreshold = 5000000.0;
 void Camera::update(int pixel_width, int pixel_height) {
     viewport_w = std::max(1, pixel_width);
     viewport_h = std::max(1, pixel_height);
-    height = clamp(height, 24.0, 2.4e7);
+    // The shipped tile pack is sharp to z8; stopping the zoom around 1000 km
+    // keeps every level local, sharp and free of depth artefacts.
+    height = clamp(height, 1.0e6, 2.4e7);
     tilt = clamp(tilt, 0.0, 6.0 * kDeg);
     const bool new_orbit = height > kOrbitThreshold;
     if (new_orbit != orbit_mode) {

@@ -1095,7 +1095,10 @@ void App::render() {
         }
     }
 
-    post_.end(settings_.bloom, 1.18f, 0.55f);
+    // Up close the sun's glare covers the map with a bright disc, so the bloom
+    // only runs when the whole planet is in view.
+    const bool bloom = settings_.bloom && camera_.height > 2.0e6;
+    post_.end(bloom, 1.18f, 0.55f);
     ui_.begin(window_w, window_h);
     hits_.clear();
     label_rects_.clear();
