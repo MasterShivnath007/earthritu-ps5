@@ -300,8 +300,6 @@ void App::handle_global(const platform::Input &input) {
         }
     }
     if (screen_ != ScreenSettings && modal_ == ModalNone) {
-        if (input.pressed & platform::BtnL1) switch_screen((static_cast<int>(screen_) + 2) % 3);
-        if (input.pressed & platform::BtnR1) switch_screen((static_cast<int>(screen_) + 1) % 3);
     }
     if (input.pressed & platform::BtnR3) {
         const Destination *destination = hub_.places().random_destination(random_seed_++);

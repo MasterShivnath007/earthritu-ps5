@@ -73,58 +73,16 @@ void App::draw_brand(float x, float y, float scale) {
 
 void App::draw_top_bar() {
     const float w = ui_.virtual_width();
-    ui_.rect({0, 0, w, 92}, hex(0x03070C, 0.92f));
-    ui_.gradient_rect({0, 92, w, 88}, hex(0x03070C, 0.92f), hex(0x03070C, 0.0f));
-    draw_brand(44, 24, 1.0f);
+    ui_.gradient_rect({0, 0, w, 190}, hex(0x02050A, 0.86f), hex(0x02050A, 0.0f));
+    draw_brand(48, 30, 1.0f);
 
-    const float tab_w = 152;
-    const float tab_h = 38;
-    const float tabs_x = w * 0.5f - tab_w * 1.5f;
-    const char *labels[] = {"EARTH", "FLIGHTS", "SATELLITES"};
-    const char *icons[] = {"globe", "plane", "satellite"};
-    for (int i = 0; i < 3; ++i) {
-        const Rect rect(tabs_x + i * tab_w, 22, tab_w - 8, tab_h);
-        const bool active = static_cast<int>(screen_) == i;
-        if (active) {
-            ui_.rounded_rect(rect, tab_h * 0.5f, hex(0x123B3C, 0.88f));
-            ui_.rounded_rect({rect.x + 16, rect.y + rect.h - 2, rect.w - 32, 2}, 1, kAccent);
-        } else {
-            ui_.rounded_rect(rect, tab_h * 0.5f, hex(0x0B141D, 0.5f));
-        }
-        ui_.icon(icons[i], rect.x + 23, rect.y + rect.h * 0.5f - 1, 16,
-                 active ? kAccent : kMuted);
-        TextStyle tab = style(ui_.font_semibold(), 12.5f, active ? kText : kMuted);
-        tab.letter_spacing = 1.2f;
-        ui_.text(tab, labels[i], rect.x + 38, rect.y + 11);
-        add_hit(rect, [this, i] { switch_screen(i); });
-    }
-
-    const float right = w - 44;
-    TextStyle clock = style(ui_.font_display_bold(), 29, kText, 2);
+    const float right = w - 48;
+    TextStyle clock = style(ui_.font_display_bold(), 30, kText, 2);
     clock.max_width = 430;
-    ui_.text(clock, current_clock(), right - 430, 14);
-    TextStyle home = style(ui_.font_medium(), 11.5f, kMuted, 2);
+    ui_.text(clock, current_clock(), right - 430, 16);
+    TextStyle home = style(ui_.font_medium(), 12, kMuted, 2);
     home.max_width = 430;
-    std::string home_temp;
-    if (hub_.grid().valid) {
-        home_temp = "  ·  " + temperature(hub_.grid().sample(settings_.home_lat, settings_.home_lon,
-                                                            hub_.grid().temperature));
-    } else if (hub_.point().valid) {
-        home_temp = "  ·  " + temperature(hub_.point().temperature);
-    }
-    const std::string home_label = std::string("HOME · ") + settings_.home_name + home_temp;
-    ui_.text(home, home_label, right - 430, 55);
-
-    const float dot_x = right - 460;
-    const bool live = hub_.status().weather_live;
-    const Color dot_color = !online_ ? kDanger : (live ? kAccent : kWarm);
-    ui_.circle(dot_x, 31, 3.6f, dot_color);
-    if (online_ && !live) ui_.ring(dot_x, 31, 7.5f + std::sin(frame_phase_ * 3.0f) * 1.6f, 1.0f,
-                                   with_alpha(dot_color, 0.5f));
-    TextStyle net = style(ui_.font_semibold(), 10, kMuted, 2);
-    net.max_width = 130;
-    ui_.text(net, !online_ ? "OFFLINE" : live ? "LIVE" : "SYNCING", dot_x - 12, 25);
-    ui_.rect({0, 132, w, 1}, hex(0xFFFFFF, 0.06f));
+    ui_.text(home, settings_.home_name + " · " + settings_.home_country, right - 430, 56);
 }
 
 void App::draw_screen_title(const std::string &eyebrow, const std::string &title,
@@ -431,85 +389,7 @@ void App::draw_layer_rail() {
 }
 
 void App::draw_city_labels() {
-    if (!settings_.labels) return;
-    const float half_arc = camera_.orbit_mode
-                                ? std::acos(clamp(static_cast<double>(kEarthRadius) /
-                                                      (kEarthRadius + camera_.height), -1.0, 1.0)) /
-                                      kDeg
-                                : std::max(0.3, camera_.height / kEarthRadius / kDeg * 1.2);
-    double half_lat = std::min(80.0, half_arc * 1.05);
-    double half_lon = std::min(160.0, half_arc * 1.05 /
-                                         std::max(0.12, std::cos(camera_.lat * kDeg)) *
-                                         static_cast<double>(camera_.viewport_w) / camera_.viewport_h);
-    const int min_pop = camera_.height > 4000000.0 ? 1800000
-                        : camera_.height > 700000.0 ? 500000
-                                                    : 0;
-    const auto cities = hub_.places().label_cities(camera_.lat, camera_.lon, half_lat, half_lon,
-                                                   camera_.height > 4000000.0 ? 11 : 13, min_pop);
-    const City *center_city = nearest_city_to_center(camera_.height > 1500000.0 ? 6.0 : 1.2);
-    std::vector<Rect> occupied = label_rects_;
-    const float scale = ui_.scale();
-    for (const City *city : cities) {
-        const Vec3 point = latlon_to_unit(city->lat, city->lon) * static_cast<float>(kEarthRadius);
-        if (!camera_.visible(point)) continue;
-        float sx = 0, sy = 0;
-        if (!camera_.project(point, sx, sy)) continue;
-        sx /= scale;
-        sy /= scale;
-        if (sx < 30 || sy < 150 || sx > ui_.virtual_width() - 30 || sy > ui_.virtual_height() - 80)
-            continue;
-        const double center_distance = great_circle_degrees(city->lat, city->lon, camera_.lat,
-                                                            camera_.lon);
-        if (city == center_city || center_distance < (camera_.height > 1000000.0 ? 1.0 : 0.12))
-            continue;
-        const float label_size = camera_.orbit_mode ? 11.0f : 12.5f;
-        const float name_width = ui_.text_width(ui_.font_medium(), label_size, city->name);
-        std::string temp_text;
-        if (hub_.grid().valid) {
-            const float value = hub_.grid().sample(city->lat, city->lon, hub_.grid().temperature);
-            temp_text = temperature(value);
-        }
-        const float temp_size = 11.0f;
-        const float chip_width =
-            temp_text.empty() ? 0.0f : ui_.text_width(ui_.font_semibold(), temp_size, temp_text) + 14.0f;
-        const float total_width = name_width + (chip_width > 0 ? 8.0f + chip_width : 0.0f);
-        const Rect rect(sx + 7, sy - 13, total_width, 24);
-        bool blocked = false;
-        for (const Rect &other : occupied) {
-            if (rect.x < other.right() && rect.right() > other.x && rect.y < other.bottom() &&
-                rect.bottom() > other.y) {
-                blocked = true;
-                break;
-            }
-        }
-        if (blocked) continue;
-        occupied.push_back(rect);
-        ui_.circle(sx, sy, camera_.height < 1000000.0 ? 3.0f : 2.2f, with_alpha(kAccent, 0.95f));
-        ui_.text_shadowed(style(ui_.font_medium(), label_size, hex(0xF2FAFF, 0.98f)), city->name,
-                          sx + 7, sy - 12, hex(0x000000, 0.85f));
-        if (!temp_text.empty()) {
-            const Rect chip(sx + 7 + name_width + 8, sy - 12, chip_width, 20);
-            ui_.rounded_rect(chip, 10, hex(0xF2C14E, 0.94f));
-            TextStyle chip_text = style(ui_.font_semibold(), temp_size, hex(0x1A1206), 1);
-            chip_text.max_width = chip.w;
-            ui_.text(chip_text, temp_text, chip.x, chip.y + 3.2f);
-        }
-        add_hit({sx - 6, sy - 14, total_width + 16, 26}, [this, city] { focus_city(*city, true); });
-    }
-    if (center_city && camera_.height < 12000000.0) {
-        float sx = 0, sy = 0;
-        const Vec3 point = latlon_to_unit(center_city->lat, center_city->lon) *
-                           static_cast<float>(kEarthRadius);
-        if (camera_.project(point, sx, sy)) {
-            sx /= scale;
-            sy /= scale;
-            const float width = ui_.text_width(ui_.font_semibold(), 13, center_city->name) + 26;
-            const Rect pill(sx - width * 0.5f, sy - 42, width, 26);
-            ui_.rounded_rect(pill, 13, hex(0x0B2226, 0.92f));
-            ui_.rounded_rect({pill.x, pill.y + pill.h - 2, pill.w, 2}, 1, kAccent);
-            ui_.text(style(ui_.font_semibold(), 13, kText, 1), center_city->name, pill.x, pill.y + 5);
-        }
-    }
+    // The map stays clean: the selected place is shown once, in the card.
 }
 
 void App::draw_center_reticle() {
@@ -524,25 +404,9 @@ void App::draw_center_reticle() {
     ui_.line(cx, cy - 18, cx, cy - 9, 1.2f, with_alpha(color, 0.8f));
     ui_.line(cx, cy + 9, cx, cy + 18, 1.2f, with_alpha(color, 0.8f));
 
-    const City *city = nearest_city_to_center(camera_.height > 1500000.0 ? 6.0 : 1.2);
-    std::string label;
-    if (hub_.point().valid &&
-        great_circle_degrees(camera_.lat, camera_.lon, hub_.point().latitude,
-                             hub_.point().longitude) < 0.7)
-        label = hub_.point().name;
-    else if (city)
-        label = city->name;
-    if (label.empty()) return;
-    if (camera_.flying) label = "EN ROUTE";
-    const float width = std::max(110.0f, ui_.text_width(ui_.font_semibold(), 11, label) + 32);
-    const Rect pill(cx - width * 0.5f, cy + 26, width, 27);
-    ui_.rounded_rect(pill, 13, hex(0x061018, 0.82f));
-    TextStyle name_style = style(ui_.font_semibold(), 11, kText, 1);
-    name_style.max_width = pill.w;
-    ui_.text(name_style, label, pill.x, pill.y + 6);
     if (camera_.flying) {
         const float progress = static_cast<float>(clamp(camera_.fly_t, 0.0, 1.0));
-        ui_.rounded_rect({pill.x + 16, pill.y + pill.h + 7, (pill.w - 32) * progress, 2}, 1, kWarm);
+        ui_.rounded_rect({cx - 60, cy + 34, 120 * progress, 2}, 1, with_alpha(color, 0.8f));
     }
 }
 
@@ -602,25 +466,68 @@ void App::draw_cyclones() {
 void App::draw_globe_hud() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    const Rect card(44, h - 438, 460, 344);
-    const Rect rail(w - 272, 168, 228, 44 + 5 * 54 + 140);
-    label_rects_.push_back({0, 0, w, 138});
-    label_rects_.push_back(card);
-    label_rects_.push_back(rail);
-    label_rects_.push_back({w * 0.5f - 190, h - 72, 380, 54});
+    label_rects_.push_back({0, 0, w, 120});
 
-    draw_city_labels();
-    draw_cyclones();
     draw_center_reticle();
     draw_map_style_pill();
-    draw_layer_rail();
-    draw_weather_card(card);
-    ui_.gradient_rect({0, h - 160, w, 160}, hex(0x02050A, 0.0f), hex(0x02050A, 0.92f));
+    draw_weather_minimal();
+    ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
     draw_controller_prompts();
     draw_attribution();
     if (modal_ != ModalNone) return;
     if (screen_fade_ < 1.0f) {
         ui_.rect({0, 0, w, h}, hex(0x000000, (1.0f - screen_fade_) * 0.55f));
+    }
+}
+
+void App::draw_weather_minimal() {
+    const WeatherPoint &point = hub_.point();
+    const bool live = point.valid;
+    const std::string name = live && !point.name.empty() ? point.name : settings_.home_name;
+    const std::string country = live ? settings_.home_country : settings_.home_country;
+    float temp_value = 0.0f;
+    if (live) temp_value = point.temperature;
+    else if (hub_.grid().valid)
+        temp_value = hub_.grid().sample(settings_.home_lat, settings_.home_lon,
+                                        hub_.grid().temperature);
+    const std::string temp = live || hub_.grid().valid ? temperature(temp_value) : "--";
+    const std::string condition = live ? weather_condition(point.weather_code) : hub_.status().point_loading ? "Updating…" : "";
+
+    const float w = ui_.virtual_width();
+    const Rect card(48, 396, 430, 152);
+    ui_.rounded_rect(card, 18, hex(0x061019, 0.62f));
+    ui_.rounded_rect({card.x, card.y, card.w, 1}, 0.5f, hex(0xFFFFFF, 0.08f));
+
+    ui_.text(style(ui_.font_semibold(), 17, hex(0xF2FAFF, 0.98f)), name, card.x + 24, card.y + 16);
+    ui_.text(style(ui_.font_ui(), 11, hex(0x9FB3C2, 0.85f)),
+             country, card.x + 24, card.y + 42);
+
+    TextStyle big = style(ui_.font_display_bold(), 54, hex(0xF7FBFF), 0);
+    ui_.text(big, temp, card.x + 22, card.y + 66);
+    const float temp_w = ui_.text_width(ui_.font_display_bold(), 54, temp);
+
+    ui_.icon(live ? weather_icon(point.weather_code, point.is_day != 0) : "cloud-sun",
+             card.x + 34 + temp_w, card.y + 82, 42,
+             live && point.is_day ? hex(0xFFE0A3) : hex(0xBFD4FF));
+    if (!condition.empty()) {
+        ui_.text(style(ui_.font_medium(), 13, hex(0xC7D8E4, 0.92f)), condition,
+                 card.x + 26 + temp_w, card.y + 118);
+    }
+
+    // Which field is drawn right now: temperature field and/or wind motion.
+    float chip_x = card.x + card.w - 34;
+    const float chip_y = card.y + card.h - 34;
+    if (settings_.wind_layer) {
+        ui_.circle(chip_x, chip_y, 15, hex(0x5EEAD4, 0.16f));
+        ui_.icon("wind", chip_x, chip_y, 17, hex(0x7CF0C8));
+        chip_x -= 40;
+    }
+    if (settings_.weather_layer >= 0) {
+        const char *icon = settings_.weather_layer == 0 ? "thermometer"
+                           : settings_.weather_layer == 1 ? "droplets"
+                                                           : "gauge";
+        ui_.circle(chip_x, chip_y, 15, hex(0xF2C14E, 0.16f));
+        ui_.icon(icon, chip_x, chip_y, 17, hex(0xF2C14E));
     }
 }
 
@@ -711,7 +618,7 @@ void App::draw_attribution() {
     const float h = ui_.virtual_height();
     const char *text = "";
     if (screen_ == ScreenGlobe)
-        text = "EOX::Maps · Esri World Imagery / Street Map · © OpenStreetMap contributors · Open-Meteo";
+        text = "Imagery © Esri · Weather © Open-Meteo (ICON/GFS)";
     else if (screen_ == ScreenFlights)
         text = "Live ADS-B © adsb.lol · World snapshot © OpenSky Network";
     else if (screen_ == ScreenSatellites)

@@ -105,6 +105,7 @@ private:
 
     void draw_top_bar();
     void draw_globe_hud();
+    void draw_weather_minimal();
     void draw_flights_hud();
     void draw_satellites_hud();
     void draw_settings_hud();

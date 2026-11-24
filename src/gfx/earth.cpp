@@ -34,10 +34,10 @@ const char *layer_ext(int layer) {
 }
 
 int base_layer(MapStyle style, int z) {
-    // Globe: the bundled day/night texture from orbit, a plain label-free
-    // basemap close in.  No highways, no baked city names — the app draws its
-    // own labels and the temperature field on top.
-    if (style == MapStyle::Globe) return z < 5 ? -1 : 8;
+    // Globe: the bundled day/night texture from orbit, then Esri World
+    // Imagery close in — no highways, no baked city names, nothing to read
+    // except terrain.  The app draws its own city card and fields on top.
+    if (style == MapStyle::Globe) return z < 3 ? -1 : 5;
     // Satellite tiles come from Esri's World Imagery at every zoom: one host
     // for the whole view, no per-host pacing, and it answers far faster than
     // the EOX cloudless mosaic that used to serve the lower zooms.
@@ -364,9 +364,6 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     visible_nodes_.clear();
     visible_set_.clear();
     stats_ = TileStats{};
-    // The Globe style draws the bundled day/night texture: nothing to fetch,
-    // so it is on screen the moment the app opens.
-    if (style_ == MapStyle::Globe) return requests;
     if (camera.height > 2.5e6) return requests;
 
     const GroundBox box = screen_ground_box(camera);
@@ -426,6 +423,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                          great_circle_degrees(camera.lat, camera.lon, by, bx);
               });
     int budget = max_new;
+    static int dbg = 0;
     for (const TileNode &node : visible_nodes_) {
         if (budget <= 0 || !online) break;
         if (tile_loaded(node.key)) continue;
@@ -463,6 +461,11 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             requests.push_back(std::move(request));
             --overlay_budget;
         }
+    }
+    if (dbg < 4) {
+        std::fprintf(stderr, "[tiles] style=%d z=%d base=%d nodes=%zu reqs=%zu\n",
+                     static_cast<int>(style_), z, base, visible_nodes_.size(), requests.size());
+        ++dbg;
     }
     return requests;
 }
@@ -522,8 +525,12 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     tile_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     tile_shader_.set_float("uOverlayMix", 0.92f);
     tile_shader_.set_float("uOverlayMode", 0.0f);
-    tile_shader_.set_float("uSaturation", style_ == MapStyle::Satellite ? 1.08f : 1.0f);
-    tile_shader_.set_float("uBrightness", style_ == MapStyle::Satellite ? 1.08f : 1.0f);
+    tile_shader_.set_float("uSaturation", style_ == MapStyle::Satellite ? 1.08f
+                                            : style_ == MapStyle::Globe     ? 0.90f
+                                                                            : 1.0f);
+    tile_shader_.set_float("uBrightness", style_ == MapStyle::Satellite ? 1.08f
+                                            : style_ == MapStyle::Globe     ? 0.96f
+                                                                            : 1.0f);
     tile_shader_.set_float("uNightStrength",
                            style_ == MapStyle::Globe ? 0.10f
                            : style_ == MapStyle::Satellite ? 0.36f
