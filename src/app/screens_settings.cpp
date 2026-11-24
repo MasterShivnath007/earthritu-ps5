@@ -50,7 +50,7 @@ const char *kSettingLabels[] = {
 };
 
 const char *kSettingDescriptions[] = {
-    "Where every launch begins", "Imagery, terrain, OSM, topo", "Celsius or Fahrenheit",
+    "Where every launch begins", "Bundled, or a tile source", "Celsius or Fahrenheit",
     "km/h or mph", "Kilometres or miles", "24-hour or 12-hour", "Weather on launch",
     "Animated 10 m flow", "Country outlines", "Real cloud layer", "Names and temperatures",
     "Slow drift when idle", "Screensaver timeout", "Cinematic glow", "Resolution and effects",

@@ -101,6 +101,7 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
     struct Session {
         bool ready = false;
         int template_id = -1;
+        std::map<std::string, int> connections;  // one keep-alive connection per host
     };
     static thread_local Session session;
     if (!session.ready) {
@@ -127,14 +128,30 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
         (void)sceHttpsSetSslCallback(session.template_id, (void *)ps5_ssl_callback, nullptr);
         session.ready = true;
     }
-    const int connection =
-        sceHttpCreateConnectionWithURL(session.template_id, url.c_str(), 0);
+    // Reuse one TLS connection per host.  Creating a connection per tile paid
+    // a full handshake for every 256 px image, which is what made the map take
+    // minutes on a console connection.
+    std::string host;
+    const auto scheme = url.find("://");
+    if (scheme != std::string::npos) {
+        const auto start = scheme + 3;
+        const auto slash = url.find('/', start);
+        host = url.substr(start, slash == std::string::npos ? std::string::npos : slash - start);
+    }
+    int connection = -1;
+    const auto known = session.connections.find(host);
+    if (known != session.connections.end()) connection = known->second;
     if (connection < 0) {
-        error = "sceHttpCreateConnection failed";
-        return false;
+        connection = sceHttpCreateConnectionWithURL(session.template_id, url.c_str(), 0);
+        if (connection < 0) {
+            error = "sceHttpCreateConnection failed";
+            return false;
+        }
+        session.connections[host] = connection;
     }
     const int request = sceHttpCreateRequestWithURL(connection, 0, url.c_str(), 0);
     if (request < 0) {
+        session.connections.erase(host);
         sceHttpDeleteConnection(connection);
         error = "sceHttpCreateRequest failed";
         return false;
@@ -178,8 +195,12 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
     } else {
         error = "sceHttpSendRequest failed";
     }
+    const bool keep_connection = ok;
     sceHttpDeleteRequest(request);
-    sceHttpDeleteConnection(connection);
+    if (!keep_connection) {
+        session.connections.erase(host);
+        sceHttpDeleteConnection(connection);
+    }
     return ok;
 #endif
 }

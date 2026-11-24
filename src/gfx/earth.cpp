@@ -43,12 +43,13 @@ int base_layer(MapStyle style, int z, int basemap) {
     // Imagery close in — no highways, no baked city names, nothing to read
     // except terrain.  The app draws its own city card and fields on top.
     if (style == MapStyle::Globe) {
-        if (z < 3) return -1;
+        // 0 = the bundled terrain texture: nothing is fetched, the map is there
+        // on the first frame.  1..3 are the optional detailed basemaps.
         switch (basemap) {
-            case 1: return 9;
-            case 2: return 10;
-            case 3: return 11;
-            default: return 5;
+            case 1: return z < 3 ? -1 : 5;
+            case 2: return z < 3 ? -1 : 9;
+            case 3: return z < 3 ? -1 : 10;
+            default: return -1;
         }
     }
     // Satellite tiles come from Esri's World Imagery at every zoom: one host

@@ -623,10 +623,10 @@ std::string App::layer_name(int layer) const {
 
 std::string App::basemap_name(int basemap) const {
     switch (basemap) {
-        case 1: return "Esri Terrain";
-        case 2: return "Wikimedia";
-        case 3: return "OpenTopoMap";
-        default: return "Esri Imagery";
+        case 1: return "Esri Imagery";
+        case 2: return "Esri Terrain";
+        case 3: return "Wikimedia";
+        default: return "Bundled terrain";
     }
 }
 
