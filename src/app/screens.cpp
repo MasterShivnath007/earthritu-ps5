@@ -394,7 +394,6 @@ void App::draw_globe_hud() {
 
     draw_center_reticle();
     draw_map_style_pill();
-    draw_weather_minimal();
     draw_layer_rail();
     ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
     draw_controller_prompts();

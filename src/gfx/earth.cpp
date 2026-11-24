@@ -216,6 +216,20 @@ std::string EarthRenderer::tile_cache(int layer, int z, int x, int y) const {
 }
 
 bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_dir) {
+    // Optional pack description written next to the tiles:
+    //   lat0 lon0 lat1 lon1 max_zoom
+    if (FILE *pack = std::fopen((asset_dir + "/../tilepack/region.txt").c_str(), "r")) {
+        double lat0 = 0, lon0 = 0, lat1 = 0, lon1 = 0;
+        int max_zoom = 5;
+        if (std::fscanf(pack, "%lf %lf %lf %lf %d", &lat0, &lon0, &lat1, &lon1, &max_zoom) == 5) {
+            pack_lat0_ = lat0;
+            pack_lon0_ = lon0;
+            pack_lat1_ = lat1;
+            pack_lon1_ = lon1;
+            pack_max_zoom_ = std::clamp(max_zoom, 0, 14);
+        }
+        std::fclose(pack);
+    }
     asset_dir_ = asset_dir;
     data_dir_ = data_dir;
     start_time_ = platform::monotonic_seconds();
@@ -401,9 +415,11 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
     if (style_ == MapStyle::Globe && basemap_ != 0) {
-        // Streaming basemaps stop a few levels early: a slow link stays
-        // responsive, the local pack covers the rest.
-        z = std::min(z, 5);  // the shipped tile pack covers these levels
+        // Never ask the link for a level the pack already holds: inside the
+        // packed region the map is sharp to pack_max_zoom_, outside it stays a
+        // few levels coarse (and instant) rather than waiting on a download.
+        const int cap = in_pack_region(camera.lat, camera.lon) ? pack_max_zoom_ : 5;
+        z = std::min(z, cap);
     }
     int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
     for (;;) {

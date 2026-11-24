@@ -150,6 +150,12 @@ private:
     bool clouds_visible_ = true;
     MapStyle style_ = MapStyle::Globe;
     int basemap_ = 0;
+    // The region covered by the shipped tile pack, and how deep it goes.
+    double pack_lat0_ = -90.0, pack_lon0_ = -180.0, pack_lat1_ = 90.0, pack_lon1_ = 180.0;
+    int pack_max_zoom_ = 5;
+    bool in_pack_region(double lat, double lon) const {
+        return lat >= pack_lat0_ && lat <= pack_lat1_ && lon >= pack_lon0_ && lon <= pack_lon1_;
+    }
     std::string data_dir_;
     std::string asset_dir_;
     double start_time_ = 0.0;
