@@ -103,14 +103,13 @@ void App::draw_map_style_pill() {
     ui_.icon(icon, rect.x + 22, rect.y + 23, 17, kAccent);
     TextStyle label = style(ui_.font_semibold(), 12.0f, kText);
     label.letter_spacing = 0.6f;
-    ui_.text(label, map_style_name(settings_.map_style), rect.x + 44, rect.y + 13);
+    ui_.text(label, basemap_name(settings_.basemap), rect.x + 44, rect.y + 13);
     char altitude[48];
     if (camera_.height >= 100000.0) std::snprintf(altitude, sizeof(altitude), "%.0f km", camera_.height / 1000.0);
     else if (camera_.height >= 1000.0) std::snprintf(altitude, sizeof(altitude), "%.1f km", camera_.height / 1000.0);
     else std::snprintf(altitude, sizeof(altitude), "%.0f m", camera_.height);
     TextStyle alt = style(ui_.font_ui(), 11.0f, kMuted);
     ui_.text(alt, altitude, rect.x + 196, rect.y + 14);
-    ui_.text(style(ui_.font_ui(), 9.5f, kDim), "▲▼ style", rect.x + 280, rect.y + 15);
     ui_.icon("chevron-down", rect.x + rect.w - 20, rect.y + 23, 14, kDim);
     add_hit(rect, [this] {
         settings_.map_style = (settings_.map_style + 1) % 4;
@@ -293,16 +292,8 @@ void App::draw_layer_rail() {
             ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1, 1.0f,
                      hex(0xFFFFFF, 0.10f));
         }
-        ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f, 22,
+        ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f, 20,
                  active ? hex(0xEAFFFB) : hex(0x9FB6C6));
-        if (active) {
-            const float label_w =
-                ui_.text_width(ui_.font_semibold(), 10.5f, button.label) + 22;
-            const Rect label(x - label_w - 10, y + size * 0.5f - 13, label_w, 26);
-            ui_.rounded_rect(label, 13, hex(0x04101A, 0.86f));
-            ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xE9F7FF), 1), button.label,
-                     label.x, label.y + 6);
-        }
         add_hit(rect, [this, layer = button.layer] {
             if (layer < 0) {
                 settings_.wind_layer = !settings_.wind_layer;
@@ -441,7 +432,7 @@ void App::draw_weather_minimal() {
     const float temp_w = ui_.text_width(ui_.font_display_bold(), 54, temp);
 
     ui_.icon(live ? weather_icon(point.weather_code, point.is_day != 0) : "cloud-sun",
-             card.x + 40 + temp_w, card.y + 92, 26,
+             card.x + 34 + temp_w, card.y + 99, 18,
              live && point.is_day ? hex(0xFFE0A3) : hex(0xBFD4FF));
     if (!condition.empty()) {
         ui_.text(style(ui_.font_medium(), 12, hex(0xC7D8E4, 0.92f)), condition,
@@ -450,7 +441,7 @@ void App::draw_weather_minimal() {
 }
 
 void App::draw_controller_prompts() {
-    if (modal_ == ModalNone && idle_seconds_ > 5.0) return;
+    if (modal_ == ModalNone && hint_idle_ > 5.0f) return;
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
     struct Prompt {

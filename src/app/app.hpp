@@ -96,6 +96,7 @@ private:
     std::string latlon_string(double lat, double lon) const;
     std::string layer_name(int layer) const;
     std::string map_style_name(int style) const;
+    std::string basemap_name(int basemap) const;
     std::string setting_value(SettingId id) const;
     std::string current_clock() const;
     void cycle_setting(SettingId id, int direction);
@@ -130,6 +131,7 @@ private:
     float settings_focus_rect_[4] = {0, 0, 0, 0};
     bool settings_focus_ready_ = false;
     float settings_flash_ = 0.0f;
+    float hint_idle_ = 0.0f;
     float prompt_width(const char *glyph, const std::string &label) const;
     float draw_prompt(float x, float y, const char *glyph, const std::string &label);
     void draw_screen_title(const std::string &eyebrow, const std::string &title,

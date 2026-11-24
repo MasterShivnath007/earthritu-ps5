@@ -15,7 +15,8 @@ struct Settings {
     bool wind_kmh = true;
     bool distance_km = true;
     bool clock_24h = true;
-    int map_style = 3;          // 0 satellite, 1 atlas, 2 streets, 3 globe (no tiles)
+    int map_style = 3;          // fixed: globe / terrain only for now
+    int basemap = 0;            // 0 Esri imagery, 1 Esri terrain, 2 Wikimedia, 3 OpenTopoMap
     int weather_layer = -1;     // 0 temperature, 1 humidity, 2 pressure, -1 none
     bool wind_layer = true;
     bool borders = true;

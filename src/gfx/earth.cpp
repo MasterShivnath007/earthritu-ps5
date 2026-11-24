@@ -25,19 +25,32 @@ std::string layer_name(int layer) {
         case 5: return "esri-imagery";
         case 6: return "esri-topo";
         case 8: return "carto-light";
+        case 9: return "esri-terrain";
+        case 10: return "wikimedia";
+        case 11: return "opentopo";
         default: return "esri-labels";
     }
 }
 
 const char *layer_ext(int layer) {
-    return layer == 2 || layer == 3 || layer == 7 || layer == 8 ? "png" : "jpg";
+    return layer == 2 || layer == 3 || layer == 7 || layer == 8 || layer == 10 || layer == 11
+               ? "png"
+               : "jpg";
 }
 
-int base_layer(MapStyle style, int z) {
+int base_layer(MapStyle style, int z, int basemap) {
     // Globe: the bundled day/night texture from orbit, then Esri World
     // Imagery close in — no highways, no baked city names, nothing to read
     // except terrain.  The app draws its own city card and fields on top.
-    if (style == MapStyle::Globe) return z < 3 ? -1 : 5;
+    if (style == MapStyle::Globe) {
+        if (z < 3) return -1;
+        switch (basemap) {
+            case 1: return 9;
+            case 2: return 10;
+            case 3: return 11;
+            default: return 5;
+        }
+    }
     // Satellite tiles come from Esri's World Imagery at every zoom: one host
     // for the whole view, no per-host pacing, and it answers far faster than
     // the EOX cloudless mosaic that used to serve the lower zooms.
@@ -165,6 +178,19 @@ uint64_t EarthRenderer::tile_key(int layer, int z, int x, int y) {
 }
 
 std::string EarthRenderer::tile_url(int layer, int z, int x, int y) const {
+    if (layer == 10) {
+        return "https://maps.wikimedia.org/osm-intl/" + std::to_string(z) + "/" +
+               std::to_string(x) + "/" + std::to_string(y) + ".png";
+    }
+    if (layer == 11) {
+        return "https://a.tile.opentopomap.org/" + std::to_string(z) + "/" + std::to_string(x) +
+               "/" + std::to_string(y) + ".png";
+    }
+    if (layer == 9) {
+        return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/"
+               "MapServer/tile/" + std::to_string(z) + "/" + std::to_string(y) + "/" +
+               std::to_string(x);
+    }
     if (layer == 8) {
         return "https://a.basemaps.cartocdn.com/light_nolabels/" + std::to_string(z) + "/" +
                std::to_string(x) + "/" + std::to_string(y) + ".png";
@@ -397,7 +423,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     const int n = 1 << z;
     stats_.zoom = z;
     stats_.visible = 0;
-    const int base = base_layer(style_, z);
+    const int base = base_layer(style_, z, basemap_);
     if (base < 0) return requests;
     int loaded = 0;
     for (int y = y0; y <= y1; ++y) {

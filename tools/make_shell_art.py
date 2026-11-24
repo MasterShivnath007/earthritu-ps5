@@ -60,9 +60,9 @@ def main() -> None:
 
     background = cover(Image.open(background_path), W, H)
     pic0 = left_scrim(background, 0.50).convert("RGB")
-    # The second shell image mirrors the limb, giving the launcher a different
-    # crop while keeping the dark side under the system's title text.
-    pic1 = left_scrim(background.transpose(Image.FLIP_LEFT_RIGHT), 0.60).convert("RGB")
+    # Both launcher images keep the same orientation: the Earth must never
+    # appear mirrored, with India on the wrong side of the globe.
+    pic1 = left_scrim(background, 0.60).convert("RGB")
     pic0.save(SHELL / "pic0.png", "PNG", optimize=True)
     pic1.save(SHELL / "pic1.png", "PNG", optimize=True)
 

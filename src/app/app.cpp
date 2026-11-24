@@ -214,6 +214,10 @@ void App::update(const platform::Input &input, double dt) {
 
     const bool had_input = input.any_input || input.pressed || input.mouse_pressed ||
                            std::fabs(input.lx) > 0.12f || std::fabs(input.ly) > 0.12f;
+    // The hint row hides after five seconds and only a button brings it back:
+    // stick noise must not wake it.
+    if (input.pressed) hint_idle_ = 0.0f;
+    else hint_idle_ += static_cast<float>(dt);
     if (had_input) {
         idle_seconds_ = 0;
         if (ambient_) {
@@ -461,16 +465,16 @@ void App::handle_globe(const platform::Input &input, double dt) {
         toast(layer_name(settings_.weather_layer));
     }
     if (input.pressed & platform::BtnUp) {
-        settings_.map_style = (settings_.map_style + 3) % 4;
+        settings_.basemap = (settings_.basemap + 3) % 4;
         settings_dirty_ = true;
         apply_settings();
-        toast(map_style_name(settings_.map_style));
+        toast(basemap_name(settings_.basemap));
     }
     if (input.pressed & platform::BtnDown) {
-        settings_.map_style = (settings_.map_style + 1) % 4;
+        settings_.basemap = (settings_.basemap + 1) % 4;
         settings_dirty_ = true;
         apply_settings();
-        toast(map_style_name(settings_.map_style));
+        toast(basemap_name(settings_.basemap));
     }
     if (input.pressed & platform::BtnSquare) {
         settings_.wind_layer = !settings_.wind_layer;
@@ -614,6 +618,15 @@ std::string App::layer_name(int layer) const {
         case 1: return "Humidity";
         case 2: return "Pressure";
         default: return "Weather off";
+    }
+}
+
+std::string App::basemap_name(int basemap) const {
+    switch (basemap) {
+        case 1: return "Esri Terrain";
+        case 2: return "Wikimedia";
+        case 3: return "OpenTopoMap";
+        default: return "Esri Imagery";
     }
 }
 
@@ -937,7 +950,7 @@ void App::handle_settings(const platform::Input &input) {
 void App::cycle_setting(SettingId id, int direction) {
     switch (id) {
         case SetStyle:
-            settings_.map_style = (settings_.map_style + direction + 4) % 4;
+            settings_.basemap = (settings_.basemap + direction + 4) % 4;
             break;
         case SetTemp: settings_.celsius = !settings_.celsius; break;
         case SetWindUnit: settings_.wind_kmh = !settings_.wind_kmh; break;
@@ -1015,7 +1028,7 @@ void App::activate_setting(SettingId id) {
 std::string App::setting_value(SettingId id) const {
     switch (id) {
         case SetHome: return settings_.home_name;
-        case SetStyle: return map_style_name(settings_.map_style);
+        case SetStyle: return basemap_name(settings_.basemap);
         case SetTemp: return settings_.celsius ? "Celsius" : "Fahrenheit";
         case SetWindUnit: return settings_.wind_kmh ? "km/h" : "mph";
         case SetDistance: return settings_.distance_km ? "Kilometres" : "Miles";

@@ -38,6 +38,7 @@ public:
     void release();
 
     void set_style(MapStyle style) { style_ = style; }
+    void set_basemap(int basemap) { basemap_ = basemap; }
     MapStyle style() const { return style_; }
     void set_weather_layer(int layer) { weather_layer_ = layer; }
     int weather_layer() const { return weather_layer_; }
@@ -147,7 +148,8 @@ private:
     bool borders_visible_ = true;
     bool coastlines_visible_ = true;
     bool clouds_visible_ = true;
-    MapStyle style_ = MapStyle::Satellite;
+    MapStyle style_ = MapStyle::Globe;
+    int basemap_ = 0;
     std::string data_dir_;
     std::string asset_dir_;
     double start_time_ = 0.0;

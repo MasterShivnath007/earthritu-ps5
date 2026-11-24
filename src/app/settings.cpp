@@ -29,10 +29,12 @@ bool Settings::load(const std::string &data_dir) {
     clock_24h = json.get("clock_24h").as_bool(clock_24h);
     const int loaded_version = json.get("version").as_int(1);
     map_style = json.get("map_style").as_int(map_style);
+    basemap = json.get("basemap").as_int(basemap);
     // Version 2 starts on the tile-free globe: the satellite mosaic is a
     // deliberate choice, not something the first launch waits for.
     if (loaded_version < 2) map_style = 3;
-    version = 2;
+    map_style = 3;  // terrain only until the other basemaps are judged
+    version = 3;
     weather_layer = json.get("weather_layer").as_int(weather_layer);
     wind_layer = json.get("wind_layer").as_bool(wind_layer);
     borders = json.get("borders").as_bool(borders);
@@ -81,6 +83,7 @@ bool Settings::save(const std::string &data_dir) const {
     out += "  \"labels\": "; out += labels ? "true" : "false"; out += ",\n";
     out += "  \"show_orbits\": "; out += show_orbits ? "true" : "false"; out += ",\n";
     std::snprintf(buffer, sizeof(buffer), "  \"ambient_seconds\": %d,\n", ambient_seconds); out += buffer;
+    std::snprintf(buffer, sizeof(buffer), "  \"basemap\": %d,\n", basemap); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"quality\": %d,\n", quality); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"render_scale\": %.6f,\n", render_scale); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"data_saver\": %d,\n", data_saver); out += buffer;
