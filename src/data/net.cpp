@@ -329,6 +329,9 @@ std::string NetClient::pack_path(const std::string &key) const {
     if (pack_root_.empty()) return {};
     std::string clean = key;
     while (!clean.empty() && clean.front() == '/') clean.erase(clean.begin());
+    // Requests use "tiles/<layer>/<z>/<x>_<y>"; the shipped pack is stored as
+    // "<layer>/<z>/<x>_<y>" directly under tilepack/.
+    if (clean.rfind("tiles/", 0) == 0) clean.erase(0, 6);
     return pack_root_ + "/" + clean;
 }
 
@@ -396,20 +399,6 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
     result.kind = request.kind;
     result.url = request.url;
 
-    // The shipped pack is checked before the cache and the network: a packed
-    // tile is on local storage, so the map never waits on the link for it.
-    if (request.decode_image && !request.cache_key.empty()) {
-        std::vector<uint8_t> packed;
-        const std::string packed_path = pack_path(request.cache_key);
-        if (!packed_path.empty() && read_file(packed_path, packed)) {
-            result.body = packed;
-            result.ok = true;
-            result.from_cache = true;
-            result.http_status = 200;
-            return result;
-        }
-    }
-
     std::vector<uint8_t> cached;
     bool have_cache = false;
     bool fresh_cache = false;
@@ -418,6 +407,16 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
         if (have_cache) {
             const double age = file_age(cache_path(request.cache_key));
             fresh_cache = request.max_cache_age < 0.0 || age <= request.max_cache_age;
+        }
+        if (!have_cache) {
+            // The shipped pack is the second place to look: a packed tile is
+            // local storage, so the map never waits on the link for it.  It
+            // flows through the same decode path as a network tile.
+            const std::string packed_path = pack_path(request.cache_key);
+            if (!packed_path.empty() && read_file(packed_path, cached)) {
+                have_cache = true;
+                fresh_cache = true;
+            }
         }
     }
     if (have_cache && fresh_cache) {

@@ -218,7 +218,15 @@ std::string EarthRenderer::tile_cache(int layer, int z, int x, int y) const {
 bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_dir) {
     // Optional pack description written next to the tiles:
     //   lat0 lon0 lat1 lon1 max_zoom
-    if (FILE *pack = std::fopen((asset_dir + "/../tilepack/region.txt").c_str(), "r")) {
+    std::string pack_root = asset_dir;
+    const std::string assets_suffix = "/assets";
+    if (pack_root.size() > assets_suffix.size() &&
+        pack_root.compare(pack_root.size() - assets_suffix.size(), assets_suffix.size(),
+                          assets_suffix) == 0)
+        pack_root.resize(pack_root.size() - assets_suffix.size());
+    else if (pack_root == "assets")
+        pack_root = ".";
+    if (FILE *pack = std::fopen((pack_root + "/tilepack/region.txt").c_str(), "r")) {
         double lat0 = 0, lon0 = 0, lat1 = 0, lon1 = 0;
         int max_zoom = 5;
         if (std::fscanf(pack, "%lf %lf %lf %lf %d", &lat0, &lon0, &lat1, &lon1, &max_zoom) == 5) {
