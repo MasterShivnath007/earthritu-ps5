@@ -98,10 +98,17 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
     return !body.empty();
 #else
     (void)ca_path;
+    // trivially destructible: a thread_local object with a destructor would
+    // need __cxa_thread_atexit_impl, which the payload SDK does not export.
+    struct Connection {
+        char host[80];
+        int id;
+    };
     struct Session {
         bool ready = false;
         int template_id = -1;
-        std::map<std::string, int> connections;  // one keep-alive connection per host
+        Connection connections[8]{};
+        int connection_count = 0;
     };
     static thread_local Session session;
     if (!session.ready) {
@@ -139,19 +146,22 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
         host = url.substr(start, slash == std::string::npos ? std::string::npos : slash - start);
     }
     int connection = -1;
-    const auto known = session.connections.find(host);
-    if (known != session.connections.end()) connection = known->second;
+    for (int i = 0; i < session.connection_count; ++i)
+        if (host == session.connections[i].host) connection = session.connections[i].id;
     if (connection < 0) {
         connection = sceHttpCreateConnectionWithURL(session.template_id, url.c_str(), 0);
         if (connection < 0) {
             error = "sceHttpCreateConnection failed";
             return false;
         }
-        session.connections[host] = connection;
+        if (session.connection_count < 8 && host.size() < sizeof(session.connections[0].host)) {
+            Connection &slot = session.connections[session.connection_count++];
+            std::snprintf(slot.host, sizeof(slot.host), "%s", host.c_str());
+            slot.id = connection;
+        }
     }
     const int request = sceHttpCreateRequestWithURL(connection, 0, url.c_str(), 0);
     if (request < 0) {
-        session.connections.erase(host);
         sceHttpDeleteConnection(connection);
         error = "sceHttpCreateRequest failed";
         return false;
@@ -198,8 +208,12 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
     const bool keep_connection = ok;
     sceHttpDeleteRequest(request);
     if (!keep_connection) {
-        session.connections.erase(host);
         sceHttpDeleteConnection(connection);
+        for (int i = 0; i < session.connection_count; ++i) {
+            if (session.connections[i].id != connection) continue;
+            session.connections[i] = session.connections[--session.connection_count];
+            break;
+        }
     }
     return ok;
 #endif
