@@ -467,7 +467,6 @@ void Ui::icon(const std::string &name, float center_x, float center_y, float siz
 float Ui::icon_width(float size) const { return size; }
 
 void Ui::panel(const Rect &r, float radius, Color fill, Color border) {
-    glow({r.x + 2, r.y + 10, r.w, r.h}, radius + 4, 18, {0, 0, 0, 0.45f});
     rounded_rect(r, radius, border);
     rounded_rect(r.inset(1.0f), std::max(0.0f, radius - 1), fill);
     // Hairline highlight along the top gives glass an edge.

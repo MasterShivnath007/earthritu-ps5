@@ -263,129 +263,62 @@ void App::draw_weather_card(const Rect &rect) {
 
 void App::draw_layer_rail() {
     const float w = ui_.virtual_width();
-    const float x = w - 272;
-    const float y = 168;
-    const float width = 228;
-    ui_.panel({x, y, width, 44 + 5 * 54}, 20, kPanel, kBorder);
-    TextStyle header = style(ui_.font_semibold(), 9, kMuted);
-    header.letter_spacing = 2.2f;
-    ui_.text(header, "WEATHER LAYERS", x + 18, y + 16);
-    ui_.text(style(ui_.font_ui(), 8.5f, kDim, 2), "D-PAD ◂ ▸", x + width - 18, y + 16);
+    const float size = 54.0f;
+    const float gap = 12.0f;
+    const float x = w - 48.0f - size;
+    float y = 210.0f;
 
-    struct LayerRow {
+    struct LayerButton {
         const char *icon;
         const char *label;
-        const char *sub;
-        int layer;
+        int layer;   // 0..2 field, -1 wind
     };
-    const LayerRow rows[] = {
-        {"thermometer", "Temperature", "Heatmap", 0},
-        {"droplets", "Humidity", "Relative", 1},
-        {"gauge", "Pressure", "Isobars", 2},
-        {"wind", "Wind", "10 m flow", -1},
-        {"orbit", "Cyclones", "", -2},
+    const LayerButton buttons[] = {
+        {"thermometer", "Temperature", 0},
+        {"wind", "Wind", -1},
+        {"droplets", "Humidity", 1},
+        {"gauge", "Pressure", 2},
     };
-    for (int i = 0; i < 5; ++i) {
-        const Rect row(x + 8, y + 38 + i * 54, width - 16, 46);
-        bool active = false;
-        std::string value = rows[i].sub;
-        if (rows[i].layer >= 0) active = settings_.weather_layer == rows[i].layer;
-        else if (rows[i].layer == -1) {
-            active = settings_.wind_layer;
-            value = settings_.wind_layer ? "ON" : "OFF";
-        } else {
-            active = false;
-            value = std::to_string(hub_.cyclones().size()) + " active";
-        }
-        if (active) {
-            ui_.rounded_rect(row, 12, hex(0x123B3C, 0.78f));
-            ui_.rounded_rect({row.x, row.y + 10, 2.5f, row.h - 20}, 1.25f, kAccent);
-        }
-        ui_.icon(rows[i].icon, row.x + 22, row.y + row.h * 0.5f, 17,
-                 active ? kAccent : kMuted);
-        TextStyle label = style(ui_.font_semibold(), 12, active ? kText : kMuted);
-        ui_.text(label, rows[i].label, row.x + 40, row.y + 8);
-        ui_.text(style(ui_.font_ui(), 9.5f, active ? with_alpha(kAccent, 0.85f) : kDim),
-                 value, row.x + 40, row.y + 26);
-        add_hit(row, [this, i] {
-            if (i < 3) {
-                settings_.weather_layer = settings_.weather_layer == i ? -1 : i;
-                settings_dirty_ = true;
-                apply_settings();
-                toast(layer_name(settings_.weather_layer));
-            } else if (i == 3) {
-                settings_.wind_layer = !settings_.wind_layer;
-                settings_dirty_ = true;
-                apply_settings();
-                toast(settings_.wind_layer ? "Wind streamlines on" : "Wind streams off");
-            } else {
-                if (!hub_.cyclones().empty()) {
-                    const Cyclone &storm = hub_.cyclones()[0];
-                    fly_to(storm.lat, storm.lon, 4200.0, 0.0, 3.0);
-                    toast(storm.name + " · " + number(storm.wind_kt) + " kt");
-                } else {
-                    toast("No active tropical cyclones");
-                }
-            }
-        });
-    }
 
-    const float legend_y = y + 38 + 5 * 54 + 8;
-    const Rect legend(x, legend_y, width, 132);
-    ui_.panel(legend, 18, kPanel, kBorder);
-    ui_.text(style(ui_.font_semibold(), 8.5f, kMuted), "LEGEND", x + 16, legend_y + 14);
-    const Rect bar(x + 16, legend_y + 34, width - 32, 10);
-    const int layer = settings_.weather_layer;
-    if (layer >= 0 && hub_.grid().valid) {
-        for (int i = 0; i < 48; ++i) {
-            const float t = i / 47.0f;
-            const Color c = layer == 0 ? temperature_gradient(t)
-                            : layer == 1 ? humidity_gradient(t)
-                                         : pressure_gradient(t);
-            ui_.rect({bar.x + bar.w * i / 48.0f, bar.y, bar.w / 48.0f + 0.5f, bar.h}, c);
-        }
-        char low[32], high[32];
-        if (layer == 0) {
-            std::snprintf(low, sizeof(low), "%s", temperature(hub_.grid().temp_min).c_str());
-            std::snprintf(high, sizeof(high), "%s", temperature(hub_.grid().temp_max).c_str());
-        } else if (layer == 1) {
-            std::snprintf(low, sizeof(low), "%.0f%%", hub_.grid().humidity_min);
-            std::snprintf(high, sizeof(high), "%.0f%%", hub_.grid().humidity_max);
+    for (const auto &button : buttons) {
+        const bool active =
+            button.layer < 0 ? settings_.wind_layer : settings_.weather_layer == button.layer;
+        const Rect rect(x, y, size, size);
+        if (active) {
+            ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f, hex(0x0E3B3A, 0.92f));
+            ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1, 1.2f,
+                     with_alpha(kAccent, 0.85f));
         } else {
-            std::snprintf(low, sizeof(low), "%.0f", hub_.grid().pressure_min);
-            std::snprintf(high, sizeof(high), "%.0f hPa", hub_.grid().pressure_max);
+            ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f, hex(0x04101A, 0.72f));
+            ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1, 1.0f,
+                     hex(0xFFFFFF, 0.10f));
         }
-        ui_.text(style(ui_.font_medium(), 9, kMuted), low, bar.x, bar.y + 16);
-        ui_.text(style(ui_.font_medium(), 9, kMuted, 2), high, bar.x + bar.w, bar.y + 16);
-        const char *note = layer == 0 ? "Surface temperature · global model"
-                            : layer == 1 ? "Relative humidity · global model"
-                                         : "Mean sea-level pressure · 4 hPa isobars";
-        ui_.text(style(ui_.font_ui(), 8.5f, kDim), note, bar.x, bar.y + 34);
-    } else if (layer < 0) {
-        if (settings_.wind_layer) {
-            ui_.text(style(ui_.font_semibold(), 9, kAccent), "WIND · 10 METRES", bar.x, bar.y);
-            for (int i = 0; i < 18; ++i) {
-                const float px = bar.x + i * 10.0f;
-                ui_.line(px, bar.y + 24 + std::sin(i * 0.7f) * 3.0f, px + 8,
-                         bar.y + 24 + std::sin(i * 0.7f + 0.8f) * 3.0f, 1.4f,
-                         with_alpha(kAccent, 0.35f + 0.4f * (i % 3) / 2.0f));
+        ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f, 22,
+                 active ? hex(0xEAFFFB) : hex(0x9FB6C6));
+        if (active) {
+            const float label_w =
+                ui_.text_width(ui_.font_semibold(), 10.5f, button.label) + 22;
+            const Rect label(x - label_w - 10, y + size * 0.5f - 13, label_w, 26);
+            ui_.rounded_rect(label, 13, hex(0x04101A, 0.86f));
+            ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xE9F7FF), 1), button.label,
+                     label.x, label.y + 6);
+        }
+        add_hit(rect, [this, layer = button.layer] {
+            if (layer < 0) {
+                settings_.wind_layer = !settings_.wind_layer;
+                toast(settings_.wind_layer ? "Wind on" : "Wind off");
+            } else if (settings_.weather_layer == layer) {
+                settings_.weather_layer = -1;
+                toast("Layer off");
+            } else {
+                settings_.weather_layer = layer;
+                toast(layer == 0 ? "Temperature" : layer == 1 ? "Humidity" : "Pressure");
             }
-            ui_.text(style(ui_.font_ui(), 8.5f, kDim),
-                     "Directional streamlines · Open-Meteo field", bar.x, bar.y + 38);
-        } else {
-            ui_.text(style(ui_.font_ui(), 10, kMuted), "Weather field hidden", bar.x, bar.y);
-            ui_.text(style(ui_.font_ui(), 8.5f, kDim), "Choose a layer to paint the planet",
-                     bar.x, bar.y + 20);
-        }
-    } else {
-        ui_.spinner(bar.x + 10, bar.y + 4, 8, frame_phase_ * 2.8f, kAccent);
-        ui_.text(style(ui_.font_ui(), 9.5f, kMuted), "Loading global weather grid…",
-                 bar.x + 24, bar.y - 3);
-        ui_.text(style(ui_.font_ui(), 8.5f, kDim), "Four Open-Meteo grid windows",
-                 bar.x, bar.y + 20);
+            settings_dirty_ = true;
+            apply_settings();
+        });
+        y += size + gap;
     }
-    ui_.text(style(ui_.font_ui(), 8, kDim, 2), "OPEN-METEO · 30 MIN", x + width - 16,
-             legend_y + 110);
 }
 
 void App::draw_city_labels() {
@@ -471,6 +404,7 @@ void App::draw_globe_hud() {
     draw_center_reticle();
     draw_map_style_pill();
     draw_weather_minimal();
+    draw_layer_rail();
     ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
     draw_controller_prompts();
     draw_attribution();
@@ -507,31 +441,16 @@ void App::draw_weather_minimal() {
     const float temp_w = ui_.text_width(ui_.font_display_bold(), 54, temp);
 
     ui_.icon(live ? weather_icon(point.weather_code, point.is_day != 0) : "cloud-sun",
-             card.x + 34 + temp_w, card.y + 82, 42,
+             card.x + 40 + temp_w, card.y + 92, 26,
              live && point.is_day ? hex(0xFFE0A3) : hex(0xBFD4FF));
     if (!condition.empty()) {
-        ui_.text(style(ui_.font_medium(), 13, hex(0xC7D8E4, 0.92f)), condition,
-                 card.x + 26 + temp_w, card.y + 118);
-    }
-
-    // Which field is drawn right now: temperature field and/or wind motion.
-    float chip_x = card.x + card.w - 34;
-    const float chip_y = card.y + card.h - 34;
-    if (settings_.wind_layer) {
-        ui_.circle(chip_x, chip_y, 15, hex(0x5EEAD4, 0.16f));
-        ui_.icon("wind", chip_x, chip_y, 17, hex(0x7CF0C8));
-        chip_x -= 40;
-    }
-    if (settings_.weather_layer >= 0) {
-        const char *icon = settings_.weather_layer == 0 ? "thermometer"
-                           : settings_.weather_layer == 1 ? "droplets"
-                                                           : "gauge";
-        ui_.circle(chip_x, chip_y, 15, hex(0xF2C14E, 0.16f));
-        ui_.icon(icon, chip_x, chip_y, 17, hex(0xF2C14E));
+        ui_.text(style(ui_.font_medium(), 12, hex(0xC7D8E4, 0.92f)), condition,
+                 card.x + 26 + temp_w, card.y + 120);
     }
 }
 
 void App::draw_controller_prompts() {
+    if (modal_ == ModalNone && idle_seconds_ > 5.0) return;
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
     struct Prompt {

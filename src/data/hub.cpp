@@ -85,7 +85,7 @@ bool DataHub::init(const std::string &asset_dir, const std::string &data_dir,
     data_dir_ = data_dir;
     settings_ = settings;
     if (!places_.load(asset_dir)) return false;
-    if (!net_.init(data_dir, ca_path, 6)) return false;
+    if (!net_.init(data_dir, ca_path, 8)) return false;
     load_satellites(asset_dir);
     grid_.reset();
     return true;
@@ -961,7 +961,7 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
 
     // Tiles are always offered to the cache-aware network layer; when offline
     // the worker still serves tiles already on disk.
-    const auto tile_requests = earth.prepare_tiles(camera, true, 7, now);
+    const auto tile_requests = earth.prepare_tiles(camera, true, 24, now);
     for (const auto &tile : tile_requests) {
         FetchRequest request;
         request.token = tile.token;

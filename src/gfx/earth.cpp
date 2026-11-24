@@ -371,6 +371,9 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     const double cos_lat = std::max(0.08, std::cos(camera.lat * kDeg));
     int z = static_cast<int>(std::lround(std::log2(156543.03392 * cos_lat / mpp)));
     z = std::clamp(z, 3, 18);
+    // Keep the tile count sane on a TV connection: one level coarser is four
+    // times fewer requests and still reads well at sitting distance.
+    if (style_ == MapStyle::Globe) z = std::min(z, 9);
     int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
     for (;;) {
         const int n = 1 << z;

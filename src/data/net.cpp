@@ -234,7 +234,7 @@ bool NetClient::init(std::string data_dir, std::string ca_path, int workers) {
 #endif
     data_dir_ = std::move(data_dir);
     ca_path_ = std::move(ca_path);
-    worker_count_ = std::max(1, std::min(6, workers));
+    worker_count_ = std::max(1, std::min(8, workers));
     make_dirs(data_dir_ + "/cache");
 #ifndef NIMBUS_PS5
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) {
@@ -329,6 +329,10 @@ bool NetClient::write_file(const std::string &path, const std::vector<uint8_t> &
 }
 
 bool NetClient::enqueue(FetchRequest request) {
+    {
+        std::lock_guard<std::mutex> guard(mutex_);
+        if (queue_.size() > 64) return false;  // never let a slow link build a backlog
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (stopping_) return false;
