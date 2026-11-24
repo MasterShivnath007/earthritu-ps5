@@ -131,7 +131,10 @@ private:
     float settings_focus_rect_[4] = {0, 0, 0, 0};
     bool settings_focus_ready_ = false;
     float settings_flash_ = 0.0f;
-    float hint_idle_ = 0.0f;
+    bool hints_open_ = false;
+    double hints_until_ = 0.0;
+    double options_down_at_ = 0.0;
+    bool options_long_ = false;
     float prompt_width(const char *glyph, const std::string &label) const;
     float draw_prompt(float x, float y, const char *glyph, const std::string &label);
     void draw_screen_title(const std::string &eyebrow, const std::string &title,

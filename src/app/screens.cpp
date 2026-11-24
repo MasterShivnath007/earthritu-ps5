@@ -440,7 +440,7 @@ void App::draw_weather_minimal() {
 }
 
 void App::draw_controller_prompts() {
-    if (modal_ == ModalNone && hint_idle_ > 5.0f) return;
+    if (!hints_open_ || modal_ != ModalNone) return;
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
     struct Prompt {
@@ -449,7 +449,7 @@ void App::draw_controller_prompts() {
     };
     const Prompt prompts[] = {
         {"cross", "Fly here"}, {"dpad", "Style · layer"}, {"l2", "Zoom"},
-        {"l3", "Time"},        {"r3", "Discover"},       {"options", "Menu"},
+        {"l3", "Time"},        {"r3", "Discover"},       {"options", "Controls"},
     };
     constexpr int count = static_cast<int>(sizeof(prompts) / sizeof(prompts[0]));
     constexpr float gap = 30.0f;
@@ -475,7 +475,9 @@ float App::prompt_width(const char *glyph, const std::string &label) const {
     if (key == "cross" || key == "circle" || key == "square" || key == "triangle" ||
         key == "dpad")
         key_width = 32.0f;
-    else if (key == "options" || key == "touchpad")
+    else if (key == "options")
+        key_width = 46.0f;
+    else if (key == "touchpad")
         key_width = 60.0f;
     return key_width + 12.0f + ui_.text_width(ui_.font_medium(), 13.5f, label);
 }
@@ -507,8 +509,17 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
         ui_.rounded_rect({x + 3, centre - 5, 22, 10}, 3, hex(0xFFFFFF, 0.30f));
         ui_.rounded_rect({x + 9, centre - 11, 10, 22}, 3, hex(0xFFFFFF, 0.30f));
         ui_.circle(x + 14, centre, 3.0f, hex(0xFFFFFF, 0.75f));
+    } else if (key == "options") {
+        // Three dashes, the console's own "menu" mark, instead of the word.
+        const float key_width = 46.0f;
+        const Rect pill(x, centre - 13, key_width, 26);
+        ui_.rounded_rect(pill, 13, hex(0xFFFFFF, 0.10f));
+        for (int i = 0; i < 3; ++i)
+            ui_.rounded_rect({pill.x + 12, pill.y + 7 + i * 5.5f, key_width - 24, 2.2f}, 1.1f,
+                             hex(0xEAF4FB, 0.92f));
+        label_x = x + key_width + 12.0f;
     } else {
-        const float key_width = (key == "options" || key == "touchpad") ? 60.0f : 40.0f;
+        const float key_width = key == "touchpad" ? 60.0f : 40.0f;
         const Rect pill(x, centre - 13, key_width, 26);
         ui_.rounded_rect(pill, 13, hex(0xFFFFFF, 0.10f));
         TextStyle key_style = style(ui_.font_semibold(), 10.5f, line, 1);

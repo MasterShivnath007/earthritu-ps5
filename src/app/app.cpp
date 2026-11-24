@@ -214,10 +214,6 @@ void App::update(const platform::Input &input, double dt) {
 
     const bool had_input = input.any_input || input.pressed || input.mouse_pressed ||
                            std::fabs(input.lx) > 0.12f || std::fabs(input.ly) > 0.12f;
-    // The hint row hides after five seconds and only a button brings it back:
-    // stick noise must not wake it.
-    if (input.pressed) hint_idle_ = 0.0f;
-    else hint_idle_ += static_cast<float>(dt);
     if (had_input) {
         idle_seconds_ = 0;
         if (ambient_) {
@@ -282,7 +278,17 @@ void App::update(const platform::Input &input, double dt) {
 }
 
 void App::handle_global(const platform::Input &input) {
+    // Options: a tap shows the control hints for a few seconds, a hold opens
+    // Settings.  Nothing else makes the hint row appear.
+    const double now = platform::monotonic_seconds();
     if (input.pressed & platform::BtnOptions) {
+        options_down_at_ = now;
+        options_long_ = false;
+    }
+    if ((input.buttons & platform::BtnOptions) && options_down_at_ > 0.0 && !options_long_ &&
+        now - options_down_at_ > 0.9) {
+        options_long_ = true;
+        hints_open_ = false;
         if (screen_ == ScreenSettings) {
             screen_ = settings_return_;
         } else {
@@ -291,8 +297,15 @@ void App::handle_global(const platform::Input &input) {
             settings_focus_ = 0;
         }
         screen_fade_ = 0;
-        return;
     }
+    if (!(input.buttons & platform::BtnOptions) && options_down_at_ > 0.0) {
+        if (!options_long_) {
+            hints_open_ = !hints_open_;
+            hints_until_ = now + 12.0;
+        }
+        options_down_at_ = 0.0;
+    }
+    if (hints_open_ && now > hints_until_ && modal_ == ModalNone) hints_open_ = false;
     if (input.pressed & platform::BtnTouchpad) reset_view(true);
     if ((input.pressed & platform::BtnTriangle) && screen_ == ScreenGlobe) {
         if (ambient_) {
