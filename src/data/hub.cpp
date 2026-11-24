@@ -461,27 +461,55 @@ void DataHub::request_cyclones_now() {
 
 void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &earth,
                        const Camera &camera) {
-    (void)earth;
-    (void)camera;
     if (!online) return;
-    if (weather_inflight_ == 0 && now >= weather_next_) {
-        weather_next_ = now + weather_interval(1800.0);
+    // The weather grid follows the view.  A city screen is described by
+    // city-sized cells (about 0.3 degrees here), not by the 15-degree planet
+    // grid that used to stretch four colours across the whole map.
+    const double height_km = camera.height / 1000.0;
+    const double span_lat = std::clamp(height_km * 0.02, 6.0, 180.0);
+    const double cos_lat = std::max(0.35, std::cos(camera.lat * 0.017453292519943295));
+    const double span_lon =
+        span_lat >= 170.0 ? 360.0 : std::min(360.0, span_lat / cos_lat);
+    const double dlat = span_lat / WeatherGrid::kRows;
+    const double dlon = span_lon / WeatherGrid::kCols;
+    const double lat0 =
+        std::clamp(camera.lat - span_lat * 0.5 + dlat * 0.5, -90.0 + dlat * 0.5,
+                   90.0 - dlat * (WeatherGrid::kRows - 0.5));
+    double lon0 = camera.lon - span_lon * 0.5 + dlon * 0.5;
+    while (lon0 < -180.0) lon0 += 360.0;
+    while (lon0 > 180.0) lon0 -= 360.0;
+
+    const bool region_changed = !grid_.valid || !grid_.covers(camera.lat, camera.lon) ||
+                                std::fabs(grid_.dlat - dlat) > dlat * 0.75 ||
+                                std::fabs(grid_.dlon - dlon) > dlon * 0.75;
+    const bool region_stale = now - last_grid_request_ > 1800.0;
+    if (weather_inflight_ == 0 && now >= weather_next_ && (region_changed || region_stale)) {
+        weather_next_ = now + 20.0;
+        last_grid_request_ = now;
+        if (region_changed) grid_.reset();
+        pending_lat0_ = lat0;
+        pending_lon0_ = lon0;
+        pending_dlat_ = dlat;
+        pending_dlon_ = dlon;
         status_.weather_loading = true;
         status_.weather_error.clear();
-        constexpr int rows = 4;
-        constexpr int cols = 24;
-        for (int chunk = 0; chunk < 3; ++chunk) {
-            const int base_row = chunk * rows;
+        constexpr int rows_per_chunk = WeatherGrid::kRows / WeatherGrid::kChunks;
+        char region[96];
+        std::snprintf(region, sizeof(region), "r%.2f_%.2f_s%.2f", lat0, lon0, span_lat);
+        for (int chunk = 0; chunk < WeatherGrid::kChunks; ++chunk) {
+            const int base_row = chunk * rows_per_chunk;
             std::string lat;
             std::string lon;
-            for (int row = 0; row < rows; ++row) {
-                for (int col = 0; col < cols; ++col) {
-                    const double la = -82.5 + 15.0 * (base_row + row);
-                    const double lo = -172.5 + 15.0 * col;
+            for (int row = 0; row < rows_per_chunk; ++row) {
+                for (int col = 0; col < WeatherGrid::kCols; ++col) {
+                    double la = lat0 + dlat * (base_row + row);
+                    double lo = lon0 + dlon * col;
+                    while (lo < -180.0) lo += 360.0;
+                    while (lo > 180.0) lo -= 360.0;
                     char lat_buffer[24];
                     char lon_buffer[24];
-                    std::snprintf(lat_buffer, sizeof(lat_buffer), "%.2f", la);
-                    std::snprintf(lon_buffer, sizeof(lon_buffer), "%.2f", lo);
+                    std::snprintf(lat_buffer, sizeof(lat_buffer), "%.3f", la);
+                    std::snprintf(lon_buffer, sizeof(lon_buffer), "%.3f", lo);
                     if (!lat.empty()) { lat += ','; lon += ','; }
                     lat += lat_buffer;
                     lon += lon_buffer;
@@ -495,8 +523,8 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
             request.token = static_cast<uint64_t>(chunk);
             request.kind = FetchKind::WeatherGrid;
             request.url = url;
-            request.cache_key = "weather/grid_" + std::to_string(chunk) + ".json";
-            request.max_cache_age = 1800.0;
+            request.cache_key = std::string("weather/") + region + "_" + std::to_string(chunk) + ".json";
+            request.max_cache_age = 900.0;
             request.priority = 80 + chunk;
             request.max_bytes = 4 * 1024 * 1024;
             if (net_.enqueue(std::move(request))) ++weather_inflight_;
@@ -635,9 +663,15 @@ void DataHub::handle_weather_grid(FetchResult &result) {
         return;
     }
     const int chunk = static_cast<int>(result.token % WeatherGrid::kChunks);
-    constexpr int rows = 4;
-    constexpr int cols = 24;
+    constexpr int rows = WeatherGrid::kRows / WeatherGrid::kChunks;
+    constexpr int cols = WeatherGrid::kCols;
     const int base_row = chunk * rows;
+    if (grid_.chunks_ready == 0) {
+        grid_.lat0 = pending_lat0_;
+        grid_.lon0 = pending_lon0_;
+        grid_.dlat = pending_dlat_;
+        grid_.dlon = pending_dlon_;
+    }
     int index = 0;
     for (size_t i = 0; i < root.size(); ++i) {
         const Json &entry = root[i];

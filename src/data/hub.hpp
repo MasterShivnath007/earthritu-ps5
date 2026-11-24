@@ -160,6 +160,8 @@ private:
     int orbit_cache_sat_ = -1;
     double orbit_cache_time_ = 0;
     double weather_next_ = 0;
+    double pending_lat0_ = -86.25, pending_lon0_ = -176.25, pending_dlat_ = 7.5, pending_dlon_ = 7.5;
+    double last_grid_request_ = -1.0e9;
     double point_next_ = 0;
     double flights_next_ = 0;
     double cyclones_next_ = 0;

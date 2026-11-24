@@ -5,12 +5,14 @@
 #include <string>
 #include <vector>
 
+#include "gfx/math.hpp"
+
 namespace nimbus {
 
 struct WeatherGrid {
-    static constexpr int kCols = 24;
-    static constexpr int kRows = 12;
-    static constexpr int kChunks = 3;
+    static constexpr int kCols = 48;
+    static constexpr int kRows = 24;
+    static constexpr int kChunks = 4;
 
     std::array<std::array<float, kCols>, kRows> temperature{};
     std::array<std::array<float, kCols>, kRows> humidity{};
@@ -26,6 +28,18 @@ struct WeatherGrid {
     float temp_min = 40, temp_max = -40;
     float humidity_min = 100, humidity_max = 0;
     float pressure_min = 1100, pressure_max = 800;
+
+    // The region these samples describe: cell (row, col) sits at
+    // (lat0 + row * dlat, lon0 + col * dlon).  The grid follows the view, so a
+    // city screen is described by city-sized cells instead of 15-degree ones.
+    double lat0 = -86.25, lon0 = -176.25, dlat = 7.5, dlon = 7.5;
+    bool wraps_longitude() const { return dlon * kCols >= 359.0; }
+    bool covers(double lat, double lon) const {
+        if (lat < lat0 - dlat * 0.5 || lat > lat0 + dlat * (kRows - 0.5)) return false;
+        if (wraps_longitude()) return true;
+        double delta = wrap_longitude(lon - lon0);
+        return delta >= -dlon * 0.5 && delta <= dlon * (kCols - 0.5);
+    }
 
     static constexpr float kTempLo = -60.0f;
     static constexpr float kTempHi = 60.0f;

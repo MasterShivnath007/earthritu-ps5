@@ -54,15 +54,17 @@ float WeatherGrid::sample(double lat, double lon,
                           const std::array<std::array<float, kCols>, kRows> &field) const {
     lat = clamp(lat, -89.9, 89.9);
     lon = wrap_longitude(lon);
-    const double fy = (lat + 90.0) / 180.0 * kRows - 0.5;
-    const double fx = (lon + 180.0) / 360.0 * kCols - 0.5;
+    const double fy = (lat - (lat0 - dlat * 0.5)) / dlat - 0.5;
+    const double fx = (lon - (lon0 - dlon * 0.5)) / dlon - 0.5;
     const int y0 = static_cast<int>(std::floor(fy));
     const int x0 = static_cast<int>(std::floor(fx));
     const float ty = static_cast<float>(fy - y0);
     const float tx = static_cast<float>(fx - x0);
+    const bool wraps = wraps_longitude();
     auto get = [&](int y, int x) {
         y = std::clamp(y, 0, kRows - 1);
-        x = ((x % kCols) + kCols) % kCols;
+        if (wraps) x = ((x % kCols) + kCols) % kCols;
+        else x = std::clamp(x, 0, kCols - 1);
         return field[y][x];
     };
     const float a = lerpf(get(y0, x0), get(y0, x0 + 1), tx);
@@ -76,11 +78,15 @@ void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int heigh
         const double lat = 90.0 - (y + 0.5) / height * 180.0;
         for (int x = 0; x < width; ++x) {
             const double lon = -180.0 + (x + 0.5) / width * 360.0;
+            const size_t index = (static_cast<size_t>(y) * width + x) * 4;
+            if (!covers(lat, lon)) {
+                rgba[index + 0] = rgba[index + 1] = rgba[index + 2] = rgba[index + 3] = 0;
+                continue;
+            }
             const float t = sample(lat, lon, temperature);
             const float h = sample(lat, lon, humidity);
             const float p = sample(lat, lon, pressure);
             const float c = sample(lat, lon, cloud);
-            const size_t index = (static_cast<size_t>(y) * width + x) * 4;
             rgba[index + 0] = static_cast<uint8_t>(clamp((t - kTempLo) / (kTempHi - kTempLo), 0.0, 1.0) * 255);
             rgba[index + 1] = static_cast<uint8_t>(clamp((h - kHumidityLo) / (kHumidityHi - kHumidityLo), 0.0, 1.0) * 255);
             rgba[index + 2] = static_cast<uint8_t>(clamp((p - kPressureLo) / (kPressureHi - kPressureLo), 0.0, 1.0) * 255);
@@ -90,7 +96,7 @@ void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int heigh
 }
 
 bool WeatherGrid::wind_at(double lat, double lon, float &east, float &north) const {
-    if (!valid) return false;
+    if (!valid || !covers(lat, lon)) return false;
     east = sample(lat, lon, wind_u);
     north = sample(lat, lon, wind_v);
     return true;
