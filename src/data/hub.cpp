@@ -1001,7 +1001,7 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
 
     // Tiles are always offered to the cache-aware network layer; when offline
     // the worker still serves tiles already on disk.
-    const auto tile_requests = earth.prepare_tiles(camera, true, 24, now);
+    const auto tile_requests = earth.prepare_tiles(camera, true, 64, now);
     for (const auto &tile : tile_requests) {
         FetchRequest request;
         request.token = tile.token;

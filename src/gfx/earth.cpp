@@ -138,8 +138,11 @@ GroundBox screen_ground_box(const Camera &camera) {
         }
     }
     if (!any) return box;
-    const double pad_lat = std::max(0.005, (max_lat - min_lat) * 0.18);
-    const double pad_lon = std::max(0.005, (max_lon - min_lon) * 0.18);
+    // A wide margin is cheap on a local pack and means the tiles for the next
+    // few screens are already decoded before they are needed, so panning does
+    // not reveal squares filling in.
+    const double pad_lat = std::max(0.02, (max_lat - min_lat) * 0.42);
+    const double pad_lon = std::max(0.02, (max_lon - min_lon) * 0.42);
     box.lat_n = std::min(85.0, max_lat + pad_lat);
     box.lat_s = std::max(-85.0, min_lat - pad_lat);
     box.lon_w = camera.lon + min_lon - pad_lon;
@@ -747,10 +750,19 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         (void)layer;
     };
 
-    // The level we were just looking at, underneath the new one: it is already
-    // sharp on screen, and the new level simply takes over tile by tile.
+    // Levels change in one step, never tile by tile: while the new level is
+    // still loading, the level we were already looking at stays on screen.
+    // That is what makes a zoom read as a smooth optical zoom instead of a
+    // patchwork of squares appearing at different times.
+    const bool ready = stats_.visible == 0 ||
+                       stats_.loaded >= static_cast<int>(stats_.visible * 0.9);
     for (const TileNode &node : prev_nodes_) {
         if (tiles_.find(node.key) != tiles_.end()) draw_one(node.key, false, 0.0f, 0.0f, 1.0f, -2.0);
+    }
+    if (!ready && !prev_nodes_.empty()) {
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
+        return;
     }
     for (const TileNode &node : visible_nodes_) {
         if (tiles_.find(node.key) != tiles_.end()) {
