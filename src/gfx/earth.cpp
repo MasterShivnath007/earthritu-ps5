@@ -486,7 +486,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     ? std::fabs(camera.height - last_height_) / last_height_
                                     : 0.0;
     last_height_ = camera.height;
-    if (height_delta < 0.012) pump_uploads(0.006);
+    if (height_delta < 0.012) {
+        pump_uploads(0.006);
+    } else if (upload_queue_.size() > 24) {
+        // Even mid-zoom the queue must not starve: a tile that never reaches
+        // the GPU stays a coarse square on screen.
+        pump_uploads(0.0015);
+    }
     const int previous_z = last_tile_z_;
     std::vector<TileNode> previous_nodes = std::move(visible_nodes_);
     visible_nodes_.clear();
