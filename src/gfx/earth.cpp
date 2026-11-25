@@ -708,19 +708,20 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         return 0;
     };
 
-    auto draw_one = [&](uint64_t key, bool overlay, float u0, float v0, float du, double lift) {
+    // key is the texture; the quad it is painted on comes from the *node*.
+    // Conflating the two put an ancestor's whole area on screen with a corner
+    // of its texture stretched across it, which is the stray patch that
+    // appeared for a frame or two during a zoom.
+    auto draw_one = [&](uint64_t key, int quad_z, const TileBounds &b, bool overlay, float u0,
+                        float v0, float du, double lift) {
         const auto found = tiles_.find(key);
         if (found == tiles_.end()) return;
         const int layer = static_cast<int>((key >> 60) & 0xF);
-        const int z = static_cast<int>((key >> 54) & 0x3F);
-        const int x = static_cast<int>((key >> 27) & 0x3FFFFFF);
-        const int y = static_cast<int>(key & 0x3FFFFFF);
-        const TileBounds b = tile_bounds(z, x, y);
         const Vec3 center = latlon_to_unit((b.lat0 + b.lat1) * 0.5,
                                            (b.lon0 + b.lon1) * 0.5);
         const float ndl = center.dot(sky.sun_ecef);
         const float night = 1.0f - smoothstep(-0.16, 0.22, ndl);
-        const double tile_span = 2.0 * kPi / (double)(1 << z);
+        const double tile_span = 2.0 * kPi / (double)(1 << quad_z);
         const double sag = kEarthRadius * (1.0 - std::cos(tile_span * 0.5 / 16.0));
         const double offset = std::max(base_offset, sag * 1.35 + 60.0) + lift;
         tile_shader_.set_float("uRadius",
@@ -730,12 +731,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uMerc0", static_cast<float>(b.merc0));
         tile_shader_.set_float("uMerc1", static_cast<float>(b.merc1));
         tile_shader_.set_float("uNightMix", night);
-        tile_shader_.set_float("uNightLights",
-                                  style_ == MapStyle::Globe
-                                      ? (z >= 7 ? 0.85f : 0.0f)
-                                  : style_ == MapStyle::Satellite
-                                      ? (z >= 9 ? 0.22f : z >= 7 ? 0.08f : 0.0f)
-                                      : 0.0f);
+        tile_shader_.set_float("uNightLights", 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         tile_shader_.set_vec2("uUVOrigin", u0, v0);
         tile_shader_.set_vec2("uUVScale", du, du);
@@ -757,7 +753,9 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     const bool ready = stats_.visible == 0 ||
                        stats_.loaded >= static_cast<int>(stats_.visible * 0.9);
     for (const TileNode &node : prev_nodes_) {
-        if (tiles_.find(node.key) != tiles_.end()) draw_one(node.key, false, 0.0f, 0.0f, 1.0f, -2.0);
+        if (tiles_.find(node.key) != tiles_.end())
+            draw_one(node.key, node.z, tile_bounds(node.z, node.x, node.y), false, 0.0f, 0.0f,
+                     1.0f, -2.0);
     }
     if (!ready && !prev_nodes_.empty()) {
         glDepthMask(GL_TRUE);
@@ -765,12 +763,13 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         return;
     }
     for (const TileNode &node : visible_nodes_) {
+        const TileBounds nb = tile_bounds(node.z, node.x, node.y);
         if (tiles_.find(node.key) != tiles_.end()) {
-            draw_one(node.key, false, 0.0f, 0.0f, 1.0f, 0.0);
+            draw_one(node.key, node.z, nb, false, 0.0f, 0.0f, 1.0f, 0.0);
         } else {
             float u0 = 0.0f, v0 = 0.0f, du = 1.0f;
             const uint64_t ancestor = ancestor_uv(node.key, node, u0, v0, du);
-            if (ancestor) draw_one(ancestor, false, u0, v0, du, 0.0);
+            if (ancestor) draw_one(ancestor, node.z, nb, false, u0, v0, du, 0.0);
         }
         // Polar caps: Mercator stops at 85.05 degrees, so the top and bottom
         // rows are stretched over the last few degrees.
@@ -780,7 +779,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
             if (found != tiles_.end()) {
                 const int layer = static_cast<int>((node.key >> 60) & 0xF);
                 tile_shader_.set_float("uPoleMode", node.y == 0 ? 1.0f : -1.0f);
-                draw_one(tile_key(layer, node.z, node.x, node.y), false, 0.0f, 0.0f, 1.0f, 0.5);
+                draw_one(tile_key(layer, node.z, node.x, node.y), node.z, nb, false, 0.0f, 0.0f,
+                         1.0f, 0.5);
                 tile_shader_.set_float("uPoleMode", 0.0f);
             }
         }
@@ -789,7 +789,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         if (node.z < 10) continue;
         const int layer = overlay_layer(style_, node.z);
         if (layer < 0) continue;
-        draw_one(tile_key(layer, node.z, node.x, node.y), true, 0.0f, 0.0f, 1.0f, 1.2);
+        draw_one(tile_key(layer, node.z, node.x, node.y), node.z,
+                 tile_bounds(node.z, node.x, node.y), true, 0.0f, 0.0f, 1.0f, 1.2);
     }
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
