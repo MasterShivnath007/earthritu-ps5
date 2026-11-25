@@ -133,6 +133,7 @@ private:
     bool settings_focus_ready_ = false;
     float settings_flash_ = 0.0f;
     bool hints_open_ = false;
+    bool bloom_on_ = false;
     double hints_until_ = 0.0;
     double options_down_at_ = 0.0;
     bool options_long_ = false;
