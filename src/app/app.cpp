@@ -63,12 +63,45 @@ bool App::init(const AppOptions &options) {
         std::fprintf(stderr, "nimbus: post init failed\n");
         return false;
     }
-    std::fprintf(stderr, "[boot] post %.0f ms\n",
-                 (platform::monotonic_seconds() - earth_t0) * 1000.0);
+    // Warm the bloom path once: the first frame that turns bloom on used to
+    // spend most of a second building the driver's shader variant.
+    {
+        const int w = std::max(320, options.platform.width);
+        const int h = std::max(240, options.platform.height);
+        post_.begin(w, h, 1.0f);
+        post_.end(true, 1.18f, 0.55f);
+        std::fprintf(stderr, "[boot] post warm %.0f ms\n",
+                     (platform::monotonic_seconds() - earth_t0) * 1000.0);
+    }
     const double ui_t0 = platform::monotonic_seconds();
     if (!ui_.init(4096) || !ui_.load_fonts(platform::asset_dir())) {
         std::fprintf(stderr, "nimbus: ui init failed\n");
         return false;
+    }
+    // Rasterise every glyph the map labels can need, once, at load.  Without
+    // this the first crowded view (the provinces of China, say) pays several
+    // hundred milliseconds filling the font atlas in a single frame.
+    {
+        const char *set =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,'-()";
+        ui_.begin(options.platform.width, options.platform.height);
+        const int display_sizes[] = {16, 18, 20, 22, 24};
+        for (int size : display_sizes) {
+            gfx::TextStyle text_style;
+            text_style.font = ui_.font_display_bold();
+            text_style.size = static_cast<float>(size);
+            text_style.color = gfx::hex(0xFFFFFF, 1.0f);
+            ui_.text(text_style, set, -4000.0f, -4000.0f);
+        }
+        const int ui_sizes[] = {11, 12, 13, 14, 15};
+        for (int size : ui_sizes) {
+            gfx::TextStyle text_style;
+            text_style.font = ui_.font_semibold();
+            text_style.size = static_cast<float>(size);
+            text_style.color = gfx::hex(0xFFFFFF, 1.0f);
+            ui_.text(text_style, set, -4000.0f, -4000.0f);
+        }
+        ui_.end();
     }
     std::fprintf(stderr, "[boot] ui %.0f ms\n",
                  (platform::monotonic_seconds() - ui_t0) * 1000.0);

@@ -978,9 +978,16 @@ void DataHub::handle_cyclones(FetchResult &result) {
 void DataHub::update(double now, const Camera &camera, int screen, bool online,
                      gfx::EarthRenderer &earth) {
     last_frame_now_ = now;
+    const double stage_start = platform::monotonic_seconds();
     net_.set_online(online);
     drain_network(now, earth);
+    const double t_drain = platform::monotonic_seconds();
     schedule(now, screen, online, earth, camera);
+    const double t_schedule = platform::monotonic_seconds();
+    if ((t_drain - stage_start) * 1000.0 > 40.0 || (t_schedule - t_drain) * 1000.0 > 40.0) {
+        std::fprintf(stderr, "[hub] drain=%.0fms schedule=%.0fms\n",
+                     (t_drain - stage_start) * 1000.0, (t_schedule - t_drain) * 1000.0);
+    }
     if (now >= satellites_next_ || satellites_next_ == 0) {
         compute_satellites(now);
         satellites_next_ = now + 0.5;
@@ -1001,7 +1008,11 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
 
     // Tiles are always offered to the cache-aware network layer; when offline
     // the worker still serves tiles already on disk.
+    const double t_tiles0 = platform::monotonic_seconds();
     const auto tile_requests = earth.prepare_tiles(camera, true, 32, now);
+    if ((platform::monotonic_seconds() - t_tiles0) * 1000.0 > 40.0)
+        std::fprintf(stderr, "[hub] prepare_tiles=%.0fms reqs=%zu\n",
+                     (platform::monotonic_seconds() - t_tiles0) * 1000.0, tile_requests.size());
     for (const auto &tile : tile_requests) {
         FetchRequest request;
         request.token = tile.token;

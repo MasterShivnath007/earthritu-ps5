@@ -343,8 +343,10 @@ void App::draw_city_labels() {
     if (country_alpha > 0.02f) {
         // Every country, not just the large ones.
         const int min_population = 0;
-        const float size = static_cast<float>(
-            16.0 + 8.0 * smoothstep(4.5e6, 1.2e6, camera_.height));
+        // Integer sizes only: the font atlas keys glyphs by size, and a
+        // continuously varying size would rasterise a new set every frame.
+        const float size = std::round(
+            16.0 + 8.0 * static_cast<double>(smoothstep(4.5e6, 1.2e6, camera_.height)));
         for (const Country &country : hub_.places().countries()) {
             if (country.population < min_population) continue;
             const Vec3 point = latlon_to_unit(country.label_lat, country.label_lon) *
