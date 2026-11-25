@@ -34,6 +34,7 @@ struct AppOptions {
     bool start_override = false;
     int layer_override = -2;
     int wind_override = -1;
+    int basemap_override = -1;
     double screenshot_wait = 2.0;
 };
 
@@ -120,6 +121,8 @@ private:
     void draw_weather_card(const gfx::Rect &rect);
     void draw_layer_rail();
     void draw_city_labels();
+    gfx::Color ink(float alpha) const;
+    gfx::Color paper(float alpha) const;
     void draw_center_reticle();
     void draw_cyclones();
     void draw_satellite_markers();

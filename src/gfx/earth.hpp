@@ -98,6 +98,8 @@ private:
     void update_particles(float dt);
     void build_line_layer(const std::string &path, float radius_ratio, float r, float g, float b,
                           float a, std::vector<float> &out, int &count);
+    void build_admin1_layer(const std::string &path, float radius_ratio, float r, float g, float b,
+                            float a, std::vector<float> &out, int &count);
     std::string tile_url(int layer, int z, int x, int y) const;
     std::string tile_cache(int layer, int z, int x, int y) const;
     static uint64_t tile_key(int layer, int z, int x, int y);
@@ -137,6 +139,9 @@ private:
     TileStats stats_{};
 
     Mesh border_mesh_;
+    Mesh admin1_mesh_;
+    int admin1_vertices_ = 0;
+    Shader dash_shader_;
     int border_vertices_ = 0;
     Mesh coastline_mesh_;
     int coastline_vertices_ = 0;

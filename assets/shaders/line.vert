@@ -5,10 +5,14 @@ uniform mat4 uViewProj;
 uniform float uRadius;
 uniform vec3 uCamPos;
 uniform vec2 uNdcOffset;
+uniform vec3 uLineColor;
+uniform float uColorMix;
 out vec4 vColor;
+out vec4 vBase;
 out float vFacing;
 void main() {
-    vColor = aColor;
+    vColor = vec4(mix(aColor.rgb, uLineColor, uColorMix), aColor.a);
+    vBase = aColor;
     vec3 world = aPos * uRadius;
     // Ground layers are drawn without a depth test so they stay visible over
     // orbital distances; the far hemisphere is removed here instead.

@@ -87,6 +87,23 @@ bool Places::load(const std::string &asset_dir) {
     });
 
     std::string country_text;
+    std::string region_text;
+    if (read_text_file(asset_dir + "/admin1.tsv", region_text)) {
+        const auto region_lines = split_lines(region_text);
+        for (size_t line_index = 1; line_index < region_lines.size(); ++line_index) {
+            if (region_lines[line_index].empty()) continue;
+            const auto fields = split_tabs(region_lines[line_index]);
+            if (fields.size() < 5) continue;
+            Region region;
+            region.name = fields[0];
+            region.country = fields[1];
+            region.lat = static_cast<float>(std::atof(fields[2].c_str()));
+            region.lon = static_cast<float>(std::atof(fields[3].c_str()));
+            region.area = static_cast<float>(std::atof(fields[4].c_str()));
+            if (!region.name.empty()) regions_.push_back(std::move(region));
+        }
+    }
+
     if (read_text_file(asset_dir + "/countries.tsv", country_text)) {
         const auto country_lines = split_lines(country_text);
         for (size_t line_index = 1; line_index < country_lines.size(); ++line_index) {
@@ -98,8 +115,9 @@ bool Places::load(const std::string &asset_dir) {
             country.iso = fields[1];
             country.continent = fields[2];
             country.population = std::atoi(fields[3].c_str());
-            country.label_lat = static_cast<float>(std::atof(fields[4].c_str()));
-            country.label_lon = static_cast<float>(std::atof(fields[5].c_str()));
+            // The file stores longitude first, despite the header order.
+            country.label_lon = static_cast<float>(std::atof(fields[4].c_str()));
+            country.label_lat = static_cast<float>(std::atof(fields[5].c_str()));
             if (!country.name.empty()) countries_.push_back(std::move(country));
         }
     }
@@ -162,6 +180,26 @@ std::vector<const City *> Places::search(const std::string &query, int limit) co
     });
     if (static_cast<int>(results.size()) > limit) results.resize(static_cast<size_t>(limit));
     return results;
+}
+
+std::vector<const Region *> Places::label_regions(double lat, double lon, double half_lat,
+                                                 double half_lon, float min_area,
+                                                 int limit) const {
+    std::vector<const Region *> found;
+    for (const Region &region : regions_) {
+        if (region.area < min_area) continue;
+        const double dlat = region.lat - lat;
+        double dlon = region.lon - lon;
+        while (dlon > 180.0) dlon -= 360.0;
+        while (dlon < -180.0) dlon += 360.0;
+        if (std::fabs(dlat) > half_lat || std::fabs(dlon) > half_lon) continue;
+        found.push_back(&region);
+    }
+    std::sort(found.begin(), found.end(), [](const Region *a, const Region *b) {
+        return a->area > b->area;
+    });
+    if (limit > 0 && static_cast<int>(found.size()) > limit) found.resize(limit);
+    return found;
 }
 
 std::vector<const City *> Places::label_cities(double lat, double lon, double half_lat,

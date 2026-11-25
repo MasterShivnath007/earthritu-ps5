@@ -42,6 +42,8 @@ nimbus::AppOptions parse_args(int argc, char **argv) {
             const std::string layer = next();
             options.layer_override = layer == "temp" ? 0 : layer == "humidity" ? 1
                                     : layer == "pressure" ? 2 : -1;
+        } else if (key == "--basemap") {
+            if (++i < argc) options.basemap_override = std::atoi(argv[i]);
         } else if (key == "--wind") {
             options.wind_override = next() == "on" ? 1 : 0;
         } else if (key == "--lat") {

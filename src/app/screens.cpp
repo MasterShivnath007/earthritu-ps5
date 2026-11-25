@@ -312,19 +312,101 @@ void App::draw_layer_rail() {
     }
 }
 
+gfx::Color App::ink(float alpha) const {
+    return settings_.basemap == 1 ? gfx::hex(0x101820, alpha) : gfx::hex(0xF6FBFF, alpha);
+}
+
+gfx::Color App::paper(float alpha) const {
+    return settings_.basemap == 1 ? gfx::hex(0xFFFFFF, alpha) : gfx::hex(0x04101A, alpha);
+}
+
 void App::draw_city_labels() {
     if (!settings_.labels) return;
-    // Major cities only: the names give the map a sense of place without the
-    // clutter of every town.
+    const float height = static_cast<float>(camera_.height);
     const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
-    const float half_lon = half_lat * 1.6f;
-    const int wanted = camera_.height > 4.0e6 ? 12 : 16;
-    const int min_pop = camera_.height > 4.0e6 ? 3000000 : 600000;
+    const float half_lon = half_lat * 1.9f;
+    std::vector<Rect> used;
+    auto free_space = [&](const Rect &r) {
+        for (const Rect &u : used) {
+            if (!(r.x + r.w < u.x || u.x + u.w < r.x || r.y + r.h < u.y || u.y + u.h < r.y))
+                return false;
+        }
+        return true;
+    };
+
+    // Country names, the anchor of the map at every zoom.  They shrink a
+    // little as the camera descends and only the larger countries survive
+    // when the whole planet is in view.
+    const float country_alpha = static_cast<float>(smoothstep(1.6e7, 9.0e6, camera_.height));
+    if (country_alpha > 0.02f) {
+        const int min_population = camera_.height > 8.0e6 ? 30000000
+                                                          : camera_.height > 3.0e6 ? 8000000 : 2000000;
+        const float size = static_cast<float>(
+            20.0 + 8.0 * smoothstep(9.0e6, 1.5e7, camera_.height));
+        for (const Country &country : hub_.places().countries()) {
+            if (country.population < min_population) continue;
+            const Vec3 point = latlon_to_unit(country.label_lat, country.label_lon) *
+                               static_cast<float>(kEarthRadius);
+            float sx = 0, sy = 0;
+            if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+            if (sx < 60 || sy < 140 || sx > ui_.virtual_width() - 60 ||
+                sy > ui_.virtual_height() - 90)
+                continue;
+            std::string name = country.name;
+            const std::string suffix = " of America";
+            if (name.size() > suffix.size() &&
+                name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0)
+                name.erase(name.size() - suffix.size());
+            const float width = ui_.text_width(ui_.font_display_bold(), size, name);
+            // Sit the name above the anchor so it never fights the reticle.
+            const float ly = sy - size * 1.15f;
+            const Rect box(sx - width * 0.5f, ly - size, width, size * 1.5f);
+            if (!free_space(box)) continue;
+            used.push_back(box);
+            TextStyle country_style = style(ui_.font_display_bold(), size,
+                                            ink(0.92f * country_alpha), 1);
+            country_style.shadow = false;
+            ui_.text_shadowed(country_style, name, sx, ly - size * 0.75f,
+                              paper(0.75f * country_alpha));
+        }
+    }
+
+    // State and province names: spaced capitals, quiet, and only once they
+    // are large enough on screen to be worth reading.
+    const float region_alpha = static_cast<float>(smoothstep(4.8e6, 2.8e6, camera_.height));
+    if (region_alpha > 0.02f) {
+        const float min_area = camera_.height > 2.5e6 ? 6.0f
+                               : camera_.height > 1.2e6 ? 2.2f : 0.8f;
+        const auto regions = hub_.places().label_regions(camera_.lat, camera_.lon, half_lat,
+                                                        half_lon, min_area, 26);
+        for (const Region *region : regions) {
+            const Vec3 point = latlon_to_unit(region->lat, region->lon) *
+                               static_cast<float>(kEarthRadius);
+            float sx = 0, sy = 0;
+            if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+            if (sx < 60 || sy < 140 || sx > ui_.virtual_width() - 60 ||
+                sy > ui_.virtual_height() - 90)
+                continue;
+            std::string label = region->name;
+            for (char &c : label) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            TextStyle region_style = style(ui_.font_semibold(), 12.0f,
+                                           ink(0.72f * region_alpha), 1);
+            region_style.letter_spacing = 1.6f;
+            const float width = ui_.text_width(ui_.font_semibold(), 12.0f, label) +
+                                region_style.letter_spacing * static_cast<float>(label.size());
+            const Rect box(sx - width * 0.5f, sy - 9, width, 20);
+            if (!free_space(box)) continue;
+            used.push_back(box);
+            ui_.text_shadowed(region_style, label, box.x, sy - 7, paper(0.55f * region_alpha));
+        }
+    }
+
+    // Cities last: they sit on top of both.
+    const int wanted = camera_.height > 4.0e6 ? 12 : 18;
+    const int min_pop = camera_.height > 4.0e6 ? 3000000
+                        : camera_.height > 1.5e6 ? 900000 : 300000;
     const auto cities = hub_.places().label_cities(camera_.lat, camera_.lon, half_lat, half_lon,
                                                    wanted, min_pop);
-    // Camera::project already returns virtual pixels (the camera is given the
-    // virtual viewport), so dividing by the UI scale put every label at half
-    // its position: up and to the left, sliding against the map.
     for (const City *city : cities) {
         const Vec3 point = latlon_to_unit(city->lat, city->lon) * static_cast<float>(kEarthRadius);
         float sx = 0, sy = 0;
@@ -332,15 +414,16 @@ void App::draw_city_labels() {
         if (sx < 44 || sy < 140 || sx > ui_.virtual_width() - 44 ||
             sy > ui_.virtual_height() - 96)
             continue;
+        const float size = camera_.height > 4.0e6 ? 14.0f : 15.0f;
+        const float width = ui_.text_width(ui_.font_semibold(), size, city->name);
+        const Rect box(sx, sy - 30, width + 18, 26);
+        if (!free_space(box)) continue;
+        used.push_back(box);
         ui_.circle(sx, sy, 2.6f, with_alpha(kAccent, 0.95f));
         ui_.ring(sx, sy, 5.0f, 1.2f, with_alpha(kAccent, 0.45f));
-        const float size = 15.0f;
-        const float width = ui_.text_width(ui_.font_semibold(), size, city->name);
-        // A soft dark plate: names stay readable over bright desert, city
-        // lights and open ocean alike.
-        ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, hex(0x04101A, 0.52f));
-        ui_.text_shadowed(style(ui_.font_semibold(), size, hex(0xF6FBFF, 0.97f)), city->name,
-                          sx + 11, sy - 27, hex(0x000000, 0.55f));
+        ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, paper(0.55f));
+        ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.97f)), city->name,
+                          sx + 11, sy - 27, hex(0x000000, 0.25f));
     }
 }
 

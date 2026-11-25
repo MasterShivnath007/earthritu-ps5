@@ -25,6 +25,14 @@ struct Country {
     float label_lon = 0;
 };
 
+struct Region {
+    std::string name;
+    std::string country;
+    float lat = 0;
+    float lon = 0;
+    float area = 0;  // square degrees, used to rank how prominent the label is
+};
+
 struct Destination {
     const char *name;
     const char *country;
@@ -38,6 +46,9 @@ public:
     bool load(const std::string &asset_dir);
     const std::vector<City> &cities() const { return cities_; }
     const std::vector<Country> &countries() const { return countries_; }
+    const std::vector<Region> &regions() const { return regions_; }
+    std::vector<const Region *> label_regions(double lat, double lon, double half_lat,
+                                              double half_lon, float min_area, int limit) const;
     const Country *country_for_iso(const std::string &iso) const;
     const City *nearest(double lat, double lon, double max_degrees, double *distance_degrees = nullptr) const;
     const City *find_exact(double lat, double lon, double tolerance_degrees = 0.08) const;
@@ -50,6 +61,7 @@ public:
 private:
     std::vector<City> cities_;
     std::vector<Country> countries_;
+    std::vector<Region> regions_;
     std::vector<Destination> destinations_;
 };
 

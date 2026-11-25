@@ -304,6 +304,15 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
                                coastline_vertices_, GL_LINES, {3, 4});
     }
 
+    // State and province boundaries: drawn as dots, below the solid national
+    // outlines, only once the camera is close enough for them to mean anything.
+    std::vector<float> admin1_vertices;
+    build_admin1_layer(asset_dir + "/admin1.bin", 1.0f, 0.82f, 0.89f, 1.0f, 0.60f,
+                       admin1_vertices, admin1_vertices_);
+    if (!admin1_vertices.empty())
+        admin1_mesh_.upload(admin1_vertices.data(), admin1_vertices.size() * sizeof(float),
+                            admin1_vertices_, GL_LINES, {3, 4, 1});
+
     // A small, deterministic initial particle field.  The globe is the star of
     // the show, so particles are deliberately sparse and fine.
     std::mt19937 rng(0x51a7b00bu);
@@ -322,6 +331,48 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
 }
 
 void EarthRenderer::release() { ready_ = false; }
+
+void EarthRenderer::build_admin1_layer(const std::string &path, float radius_ratio, float r,
+                                       float g, float b, float a, std::vector<float> &out,
+                                       int &count) {
+    std::FILE *file = std::fopen(path.c_str(), "rb");
+    if (!file) return;
+    char magic[4];
+    uint32_t version = 0, polylines = 0;
+    if (std::fread(magic, 1, 4, file) != 4 || std::memcmp(magic, "NIML", 4) != 0 ||
+        std::fread(&version, 4, 1, file) != 1 || std::fread(&polylines, 4, 1, file) != 1) {
+        std::fclose(file);
+        return;
+    }
+    out.reserve(static_cast<size_t>(polylines) * 60 * 8);
+    count = 0;
+    for (uint32_t i = 0; i < polylines; ++i) {
+        uint32_t points = 0;
+        if (std::fread(&points, 4, 1, file) != 1) break;
+        Vec3 previous;
+        float previous_dist = 0.0f;
+        bool have_previous = false;
+        for (uint32_t j = 0; j < points; ++j) {
+            float lon = 0, lat = 0, dist = 0;
+            if (std::fread(&lon, 4, 1, file) != 1 || std::fread(&lat, 4, 1, file) != 1 ||
+                std::fread(&dist, 4, 1, file) != 1)
+                break;
+            const Vec3 point = latlon_to_unit(lat, lon) * radius_ratio;
+            if (have_previous) {
+                const float values[] = {previous.x, previous.y, previous.z, r, g, b, a,
+                                        previous_dist, point.x, point.y, point.z, r, g, b, a,
+                                        dist};
+                out.insert(out.end(), values, values + 16);
+                count += 2;
+            }
+            previous = point;
+            previous_dist = dist;
+            have_previous = true;
+        }
+    }
+    std::fclose(file);
+    (void)version;
+}
 
 void EarthRenderer::build_line_layer(const std::string &path, float radius_ratio, float r, float g,
                                      float b, float a, std::vector<float> &out, int &count) {
@@ -917,10 +968,38 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    const float inner_fade =
+        static_cast<float>(smoothstep(6.5e6, 3.2e6, camera.height)) *
+        static_cast<float>(line_alpha);
+    if (admin1_mesh_.vertex_count > 0 && inner_fade > 0.01f) {
+        if (!dash_shader_.valid())
+            dash_shader_.build_from_files("dash", asset_dir_ + "/shaders/dash.vert",
+                                          asset_dir_ + "/shaders/dash.frag");
+        if (dash_shader_.valid()) {
+            dash_shader_.use();
+            dash_shader_.set_mat4("uViewProj", camera.view_proj.m);
+            dash_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
+            dash_shader_.set_float("uRadius", static_cast<float>(kEarthRadius * 1.0018));
+            dash_shader_.set_float("uAlpha", 0.75f * inner_fade);
+            const bool pale = basemap_ == 1;
+            dash_shader_.set_float("uColorMix", pale ? 1.0f : 0.0f);
+            dash_shader_.set_vec3("uLineColor", 0.13f, 0.17f, 0.22f);
+            // Dashes stay a constant size on screen as the camera moves.
+            const float period = static_cast<float>(clamp(8.0e-8 * camera.height, 0.006, 2.0));
+            dash_shader_.set_float("uPeriod", period);
+            admin1_mesh_.draw();
+        }
+    }
+
     line_shader_.use();
     line_shader_.set_mat4("uViewProj", camera.view_proj.m);
     line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     line_shader_.set_float("uRadius", static_cast<float>(kEarthRadius * 1.0018));
+    // The terrain basemap is nearly white: white borders vanish on it, so the
+    // national outlines go dark slate there.
+    const bool pale_map = basemap_ == 1;
+    line_shader_.set_float("uColorMix", pale_map ? 1.0f : 0.0f);
+    line_shader_.set_vec3("uLineColor", 0.10f, 0.13f, 0.18f);
     const float px_x = 2.0f / std::max(1, camera.viewport_w);
     const float px_y = 2.0f / std::max(1, camera.viewport_h);
     const float offsets[5][2] = {{0.0f, 0.0f},  {1.3f, 0.0f}, {-1.3f, 0.0f},
@@ -1024,6 +1103,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     line_shader_.set_float("uRadius", 1.0f);
     line_shader_.set_float("uAlpha", 1.0f);
     line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
+    line_shader_.set_float("uColorMix", 0.0f);
     wind_lines_.flush();
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

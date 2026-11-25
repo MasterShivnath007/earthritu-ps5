@@ -90,6 +90,7 @@ bool App::init(const AppOptions &options) {
     }
     if (options.layer_override != -2) settings_.weather_layer = options.layer_override;
     if (options.wind_override >= 0) settings_.wind_layer = options.wind_override != 0;
+    if (options.basemap_override >= 0) settings_.basemap = options.basemap_override;
     apply_settings();
 
     const double start_lat = options.start_override ? options.start_lat : settings_.home_lat;
