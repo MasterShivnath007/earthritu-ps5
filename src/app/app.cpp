@@ -43,6 +43,7 @@ bool App::init(const AppOptions &options) {
     if (options.skip_boot || !settings_.boot_animation) boot_active_ = false;
     boot_elapsed_ = 0;
 
+    const double init_t0 = platform::monotonic_seconds();
     if (!sky_.init(platform::asset_dir())) {
         std::fprintf(stderr, "nimbus: sky init failed\n");
         return false;
@@ -55,20 +56,31 @@ bool App::init(const AppOptions &options) {
         std::fprintf(stderr, "nimbus: earth init failed\n");
         return false;
     }
+    std::fprintf(stderr, "[boot] sky %.0f ms\n",
+                 (platform::monotonic_seconds() - init_t0) * 1000.0);
+    const double earth_t0 = platform::monotonic_seconds();
     if (!post_.init(platform::asset_dir())) {
         std::fprintf(stderr, "nimbus: post init failed\n");
         return false;
     }
+    std::fprintf(stderr, "[boot] post %.0f ms\n",
+                 (platform::monotonic_seconds() - earth_t0) * 1000.0);
+    const double ui_t0 = platform::monotonic_seconds();
     if (!ui_.init(4096) || !ui_.load_fonts(platform::asset_dir())) {
         std::fprintf(stderr, "nimbus: ui init failed\n");
         return false;
     }
+    std::fprintf(stderr, "[boot] ui %.0f ms\n",
+                 (platform::monotonic_seconds() - ui_t0) * 1000.0);
+    const double data_t0 = platform::monotonic_seconds();
     const std::string ca = platform::asset_dir() + "/cacert.pem";
     if (!hub_.init(platform::asset_dir(), platform::data_dir(), ca, &settings_)) {
         std::fprintf(stderr, "nimbus: data init failed\n");
         return false;
     }
     hub_.set_online(online_);
+    std::fprintf(stderr, "[boot] data %.0f ms\n",
+                 (platform::monotonic_seconds() - data_t0) * 1000.0);
 
     if (!options.style.empty()) {
         if (options.style == "atlas") settings_.map_style = 1;

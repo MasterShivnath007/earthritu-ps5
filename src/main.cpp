@@ -94,6 +94,14 @@ nimbus::AppOptions parse_args(int argc, char **argv) {
 }  // namespace
 
 int main(int argc, char **argv) {
+#if !defined(__APPLE__) && !defined(_WIN32)
+    // Shader compilation costs about a second per program on this driver, and
+    // a launch builds a dozen of them.  Point Mesa's disk cache at the app's
+    // own data directory so the second launch onward is served from disk.
+    ::setenv("MESA_SHADER_CACHE_DIR", "/data/nimbus/glcache", 1);
+    ::setenv("MESA_SHADER_CACHE_MAX_SIZE", "64M", 1);
+#endif
+    const double boot_t0 = nimbus::platform::monotonic_seconds();
     nimbus::AppOptions options = parse_args(argc, argv);
     std::string error;
     nimbus::platform::Options platform_options = options.platform;
@@ -104,7 +112,11 @@ int main(int argc, char **argv) {
     options.platform.width = platform_options.width;
     options.platform.height = platform_options.height;
 
+
+    std::fprintf(stderr, "[boot] platform %.0f ms\n",
+                 (nimbus::platform::monotonic_seconds() - boot_t0) * 1000.0);
     nimbus::App app;
+    const double app_t0 = nimbus::platform::monotonic_seconds();
     if (!app.init(options)) {
         nimbus::platform::shutdown();
         return 1;
