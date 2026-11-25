@@ -7,6 +7,10 @@ uniform float uLon0;
 uniform float uLon1;
 uniform float uMerc0;
 uniform float uMerc1;
+// Sub-rectangle of the bound texture: a missing tile falls back to its
+// ancestor, which covers this tile's corner of a coarser image.
+uniform vec2 uUVOrigin;
+uniform vec2 uUVScale;
 
 out vec2 vUV;
 out vec3 vWorld;
@@ -24,6 +28,6 @@ void main() {
     vec3 unit = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
     vWorld = unit * uRadius;
     vNormal = unit;
-    vUV = aUV;
+    vUV = uUVOrigin + aUV * uUVScale;
     gl_Position = uViewProj * vec4(vWorld, 1.0);
 }

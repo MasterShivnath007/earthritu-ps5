@@ -522,6 +522,33 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         requests.push_back(std::move(request));
         --budget;
     }
+    // While the current level streams in, ask for a coarse ancestor per frame
+    // so even a cold view has something to draw instead of the bare globe.
+    int ancestor_budget = 4;
+    for (const TileNode &node : visible_nodes_) {
+        if (ancestor_budget <= 0 || !online) break;
+        if (tile_loaded(node.key)) continue;
+        bool have_ancestor = false;
+        uint64_t want = 0;
+        for (int k = 3; k <= 6 && node.z - k >= 3; ++k) {
+            const uint64_t ak = tile_key(node.layer, node.z - k, node.x >> k, node.y >> k);
+            if (tile_loaded(ak) || pending_.find(ak) != pending_.end()) {
+                have_ancestor = true;
+                break;
+            }
+            if (!want) want = ak;
+        }
+        if (have_ancestor || !want) continue;
+        const int k = 3;
+        const int az = node.z - k;
+        pending_[want] = {now, false};
+        TileRequest request;
+        request.token = want;
+        request.url = tile_url(node.layer, az, node.x >> k, node.y >> k);
+        request.cache_key = tile_cache(node.layer, az, node.x >> k, node.y >> k);
+        requests.push_back(std::move(request));
+        --ancestor_budget;
+    }
     stats_.loaded = loaded;
     stats_.pending = static_cast<int>(pending_.size());
     // Overlay requests are only meaningful once the base tile exists.
@@ -635,7 +662,31 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     glActiveTexture(GL_TEXTURE0 + 2);
     glBindTexture(GL_TEXTURE_2D, night_.id);
 
-    auto draw_one = [&](uint64_t key, bool overlay) {
+    tile_shader_.set_vec2("uUVOrigin", 0.0f, 0.0f);
+    tile_shader_.set_vec2("uUVScale", 1.0f, 1.0f);
+
+    // A tile that has not arrived yet is drawn from its nearest loaded
+    // ancestor: the map keeps showing the previous level's imagery while the
+    // next level streams in, instead of flashing to the bare globe.
+    auto ancestor_uv = [&](uint64_t key, const TileNode &node, float &u0, float &v0,
+                           float &du) -> uint64_t {
+        const int layer = static_cast<int>((key >> 60) & 0xF);
+        for (int k = 1; k <= 6 && node.z - k >= 3; ++k) {
+            const int az = node.z - k;
+            const int ax = node.x >> k;
+            const int ay = node.y >> k;
+            const uint64_t ak = tile_key(layer, az, ax, ay);
+            if (tiles_.find(ak) == tiles_.end()) continue;
+            const int span = 1 << k;
+            u0 = static_cast<float>(node.x - (ax << k)) / span;
+            v0 = static_cast<float>(node.y - (ay << k)) / span;
+            du = 1.0f / span;
+            return ak;
+        }
+        return 0;
+    };
+
+    auto draw_one = [&](uint64_t key, bool overlay, float u0, float v0, float du, double lift) {
         const auto found = tiles_.find(key);
         if (found == tiles_.end()) return;
         const int layer = static_cast<int>((key >> 60) & 0xF);
@@ -649,7 +700,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         const float night = 1.0f - smoothstep(-0.16, 0.22, ndl);
         const double tile_span = 2.0 * kPi / (double)(1 << z);
         const double sag = kEarthRadius * (1.0 - std::cos(tile_span * 0.5 / 16.0));
-        const double offset = std::max(base_offset, sag * 1.35 + 60.0);
+        const double offset = std::max(base_offset, sag * 1.35 + 60.0) + lift;
         tile_shader_.set_float("uRadius",
                                static_cast<float>(kEarthRadius + offset + (overlay ? 1.2 : 0.0)));
         tile_shader_.set_float("uLon0", static_cast<float>(b.lon0));
@@ -664,6 +715,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
                                       ? (z >= 9 ? 0.22f : z >= 7 ? 0.08f : 0.0f)
                                       : 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
+        tile_shader_.set_vec2("uUVOrigin", u0, v0);
+        tile_shader_.set_vec2("uUVScale", du, du);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
         if (overlay) {
@@ -675,12 +728,20 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         (void)layer;
     };
 
-    for (const TileNode &node : visible_nodes_) draw_one(node.key, false);
+    for (const TileNode &node : visible_nodes_) {
+        if (tiles_.find(node.key) != tiles_.end()) {
+            draw_one(node.key, false, 0.0f, 0.0f, 1.0f, 0.0);
+            continue;
+        }
+        float u0 = 0.0f, v0 = 0.0f, du = 1.0f;
+        const uint64_t ancestor = ancestor_uv(node.key, node, u0, v0, du);
+        if (ancestor) draw_one(ancestor, false, u0, v0, du, 0.0);
+    }
     for (const TileNode &node : visible_nodes_) {
         if (node.z < 10) continue;
         const int layer = overlay_layer(style_, node.z);
         if (layer < 0) continue;
-        draw_one(tile_key(layer, node.z, node.x, node.y), true);
+        draw_one(tile_key(layer, node.z, node.x, node.y), true, 0.0f, 0.0f, 1.0f, 1.2);
     }
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

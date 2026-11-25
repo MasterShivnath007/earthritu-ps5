@@ -1110,7 +1110,11 @@ void App::render() {
 
     // Up close the sun's glare covers the map with a bright disc, so the bloom
     // only runs when the whole planet is in view.
-    const bool bloom = settings_.bloom && camera_.height > 2.0e6;
+    // Bloom has a dead band: flipping it at a single altitude made the whole
+    // frame brighten and darken while zooming across that point.
+    if (camera_.height > 2.3e6) bloom_on_ = true;
+    else if (camera_.height < 1.9e6) bloom_on_ = false;
+    const bool bloom = settings_.bloom && bloom_on_;
     post_.end(bloom, 1.18f, 0.55f);
     // Lens flare: only when the sun is actually in front of the camera and
     // clear of the globe's disc.  The angle between the earth's centre and the
