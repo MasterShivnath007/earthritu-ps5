@@ -229,14 +229,22 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         if (!pack) continue;
         double lat0 = 0, lon0 = 0, lat1 = 0, lon1 = 0;
         int max_zoom = 5;
-        while (std::fscanf(pack, "%lf %lf %lf %lf %d", &lat0, &lon0, &lat1, &lon1,
-                           &max_zoom) == 5) {
+        int layer = -1;
+        for (;;) {
+            char line[256];
+            if (!std::fgets(line, sizeof(line), pack)) break;
+            if (line[0] == '#' || line[0] == '\n') continue;
+            layer = -1;
+            const int fields = std::sscanf(line, "%lf %lf %lf %lf %d %d", &lat0, &lon0, &lat1,
+                                           &lon1, &max_zoom, &layer);
+            if (fields < 5) continue;
             PackRegion region;
             region.lat0 = std::min(lat0, lat1);
             region.lat1 = std::max(lat0, lat1);
             region.lon0 = std::min(lon0, lon1);
             region.lon1 = std::max(lon0, lon1);
             region.max_zoom = std::clamp(max_zoom, 0, 14);
+            region.layer = fields >= 6 ? layer : -1;
             pack_regions_.push_back(region);
         }
         std::fclose(pack);
@@ -420,11 +428,14 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     const GroundBox box = screen_ground_box(camera);
     const double mpp = std::max(0.05, camera.meters_per_pixel());
     const double cos_lat = std::max(0.08, std::cos(camera.lat * kDeg));
-    int z = static_cast<int>(std::lround(std::log2(156543.03392 * cos_lat / mpp)));
-    z = std::clamp(z, 3, 18);
     // Aim one level sharper than the textbook 1:1 ratio: a 256 px tile on a
     // 4K panel is otherwise stretched by more than 2x and reads as blur.
-    z = std::min(z + 1, 18);
+    const double ideal = std::log2(156543.03392 * cos_lat / mpp) + 1.0;
+    int z = static_cast<int>(std::lround(ideal));
+    // Hysteresis: a slow zoom deliberately lingers inside one level instead of
+    // flipping between two every few frames.
+    if (last_tile_z_ >= 0 && std::fabs(ideal - last_tile_z_) <= 0.62) z = last_tile_z_;
+    z = std::clamp(z, 3, 18);
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
     if (style_ == MapStyle::Globe) {
@@ -432,10 +443,14 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // it holds the world to z6 (imagery) / z5 (terrain), so the whole map
         // is local and there is never a download to wait for.
         const int outside_cap = basemap_ == 1 ? 5 : 6;
-        const int inside_cap = pack_cap(camera.lat, camera.lon);
+        const int layer_id = basemap_ == 1 ? 9 : 5;
+        const int inside_cap = pack_cap(camera.lat, camera.lon, layer_id);
         const int cap = inside_cap >= 0 ? inside_cap : outside_cap;
         z = std::min(z, cap);
     }
+    const double now_seconds = platform::monotonic_seconds();
+    if (last_tile_z_ >= 0 && z != last_tile_z_ && now_seconds - last_tile_switch_ < 0.45)
+        z = last_tile_z_;
     int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
     for (;;) {
         const int n = 1 << z;
@@ -455,6 +470,10 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             break;
         }
         --z;
+    }
+    if (z != last_tile_z_) {
+        last_tile_z_ = z;
+        last_tile_switch_ = now_seconds;
     }
     const int n = 1 << z;
     stats_.zoom = z;

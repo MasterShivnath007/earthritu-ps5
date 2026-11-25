@@ -154,12 +154,14 @@ private:
     struct PackRegion {
         double lat0 = -90, lon0 = -180, lat1 = 90, lon1 = 180;
         int max_zoom = 0;
+        int layer = -1;  // -1 = every layer, otherwise the tile layer id
     };
     std::vector<PackRegion> pack_regions_;
     // Finest level the shipped pack can serve at this point, or -1.
-    int pack_cap(double lat, double lon) const {
+    int pack_cap(double lat, double lon, int layer) const {
         int best = -1;
         for (const PackRegion &region : pack_regions_) {
+            if (region.layer >= 0 && region.layer != layer) continue;
             if (lat >= region.lat0 && lat <= region.lat1 && lon >= region.lon0 &&
                 lon <= region.lon1)
                 best = std::max(best, region.max_zoom);
@@ -169,6 +171,9 @@ private:
     std::string data_dir_;
     std::string asset_dir_;
     double start_time_ = 0.0;
+    // Hysteresis so a slow zoom does not flip the tile level back and forth.
+    int last_tile_z_ = -1;
+    double last_tile_switch_ = -100.0;
     bool ready_ = false;
 };
 
