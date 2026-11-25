@@ -47,11 +47,9 @@ void main() {
     float fres = pow(1.0 - max(dot(up, normalize(uCamPos - vWorld)), 0.0), 4.0);
     color += vec3(0.10, 0.28, 0.55) * fres * 0.10;
 
-    // City lights only where the equirectangular night map has energy.
-    vec2 eq_uv = vec2(atan(vNormal.y, vNormal.x) / 6.28318530718 + 0.5,
-                      0.5 - asin(clamp(vNormal.z, -1.0, 1.0)) / 3.14159265359);
-    vec3 lights = texture(uNightTex, eq_uv).rgb;
-    color += lights * uNightMix * uNightLights;
+    // The bundled night map is far too coarse to sit on top of z8 imagery:
+    // magnified, its city lights are white blocks.  The night side keeps the
+    // cool dimming above and nothing else.
 
     fragColor = vec4(color, uAlpha);
 }

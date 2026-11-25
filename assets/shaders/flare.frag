@@ -15,7 +15,7 @@ void main() {
     vec3 col = vec3(0.0);
 
     // The source: a tight white core inside a warmer halo.
-    float core = exp(-r * 190.0) * 2.6 + exp(-r * 48.0) * 0.45 + exp(-r * 13.0) * 0.06;
+    float core = exp(-r * 190.0) * 2.6 + exp(-r * 48.0) * 0.50 + exp(-r * 13.0) * 0.10;
     col += vec3(1.0, 0.97, 0.92) * core;
 
     // Six star rays, plus the long anamorphic streaks that read as a lens.
@@ -35,25 +35,24 @@ void main() {
                  exp(-pow((r - 0.068) / 0.012, 2.0)) * 0.06;
     col += vec3(1.0, 0.86, 0.70) * halo;
 
-    // Aperture ghosts: a chain of soft, tinted blobs strung along the line
-    // through the optical centre, the way a real multi-element lens throws
-    // them.  They are the part of the flare that reads at a glance.
+    // Aperture ghosts: soft, pale reflections strung along the optical axis.
+    // On a real lens they are only just visible; stronger than this reads as
+    // a cartoon, so the whole chain is kept low and desaturated.
     vec2 c = vec2(0.5 * uAspect, 0.5);
     vec2 axis = s - c;
-    for (int i = 0; i < 10; ++i) {
-        float t = 0.42 + float(i) * 0.28;
-        float rad = 0.018 + 0.0135 * float(i);
-        vec2 gp = s - axis * t * 1.45;
+    for (int i = 0; i < 7; ++i) {
+        float t = 0.52 + float(i) * 0.37;
+        float rad = 0.030 + 0.021 * float(i);
+        if (i == 0) rad = 0.085;
+        vec2 gp = s - axis * t * 1.42;
         float gl = length(p - gp);
-        float disc = smoothstep(rad, rad * 0.12, gl);
-        float ring = exp(-pow((gl - rad) / (rad * 0.24), 2.0));
-        vec3 tint = vec3(0.36, 0.56, 1.0);
-        int k = i % 4;
-        if (k == 1) tint = vec3(1.0, 0.42, 0.72);
-        else if (k == 2) tint = vec3(0.40, 1.0, 0.78);
-        else if (k == 3) tint = vec3(1.0, 0.78, 0.42);
-        // A warmer, brighter rim: the chromatic edge of the ghost.
-        col += tint * disc * 0.30 + mix(tint, vec3(1.0), 0.45) * ring * 0.42;
+        float disc = exp(-pow(gl / rad, 2.0) * 2.4);
+        float rim = exp(-pow((gl - rad) / (rad * 0.55), 2.0)) * 0.55;
+        vec3 tint = vec3(0.72, 0.82, 1.0);
+        if (i % 3 == 1) tint = vec3(1.0, 0.82, 0.88);
+        else if (i % 3 == 2) tint = vec3(0.84, 1.0, 0.92);
+        tint = mix(tint, vec3(1.0), 0.50);
+        col += tint * (disc * 0.145 + rim * 0.115);
     }
 
     // Very soft wash, so the flare tints the frame instead of floating in it.
