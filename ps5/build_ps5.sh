@@ -129,7 +129,7 @@ text = writer.read_text()
 needle = "write_u64(result.data, result.heap_size, std::numeric_limits<std::uint64_t>::max());"
 if needle not in text:
     raise SystemExit("unexpected heap constant in sce_module_writer.cpp")
-writer.write_text(text.replace(needle, "write_u64(result.data, result.heap_size, 0x10000000ULL);"))
+writer.write_text(text.replace(needle, "write_u64(result.data, result.heap_size, 0x20000000ULL);"))
 
 # The complete allocator wrap set is required by the ps5-opengl app heap.
 build = app / "tools/build.sh"
