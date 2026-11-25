@@ -292,15 +292,17 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     const uint8_t transparent[4] = {0, 0, 0, 0};
     empty_overlay_.create_rgba(1, 1, transparent, false);
     {
-        // One allocation for every map tile the session will ever show.
-        const int side = kAtlasCols * 256;
-        std::vector<uint8_t> atlas(static_cast<size_t>(side) * side * 4, 0);
-        tile_atlas_.create_rgba(side, side, atlas.data(), false);
-        glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        // A handful of small atlases: one allocation each, and every later
+        // tile is a 4 MB sub-image copy instead of a fresh layout.
+        std::vector<uint8_t> atlas(static_cast<size_t>(kAtlasSide) * kAtlasSide * 4, 0);
+        for (Texture2D &texture : tile_atlases_) {
+            texture.create_rgba(kAtlasSide, kAtlasSide, atlas.data(), false);
+            glBindTexture(GL_TEXTURE_2D, texture.id);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
@@ -561,7 +563,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     : 0.0;
     last_height_ = camera.height;
     if (height_delta < 0.012) {
-        pump_uploads(0.006);
+        pump_uploads(0.008);
     } else if (upload_queue_.size() > 24) {
         // Even mid-zoom the queue must not starve: a tile that never reaches
         // the GPU stays a coarse square on screen.
@@ -796,7 +798,7 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
 }
 
 int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
-    const int slots = kAtlasCols * kAtlasCols;
+    const int slots = kAtlasCount * kAtlasCols * kAtlasCols;
     for (int i = 0; i < slots; ++i)
         if (!atlas_used_[i]) {
             atlas_used_[i] = true;
@@ -826,7 +828,7 @@ int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
 }
 
 void EarthRenderer::release_atlas_slot(int slot) {
-    if (slot < 0 || slot >= kAtlasCols * kAtlasCols) return;
+    if (slot < 0 || slot >= kAtlasCount * kAtlasCols * kAtlasCols) return;
     atlas_used_[slot] = false;
     atlas_key_[slot] = 0;
 }
@@ -872,9 +874,11 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // Copy into the atlas: no layout allocation, no mipmap chain.
         const int atlas_slot = claim_atlas_slot(item.token);
         if (atlas_slot < 0) continue;
-        const int col = atlas_slot % kAtlasCols;
-        const int row = atlas_slot / kAtlasCols;
-        glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
+        const int atlas_index = atlas_slot / (kAtlasCols * kAtlasCols);
+        const int local = atlas_slot % (kAtlasCols * kAtlasCols);
+        const int col = local % kAtlasCols;
+        const int row = local / kAtlasCols;
+        glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);
         glTexSubImage2D(GL_TEXTURE_2D, 0, col * 256, row * 256, item.width, item.height,
                         GL_RGBA, GL_UNSIGNED_BYTE, item.pixels.data());
         slot.slot = atlas_slot;
@@ -994,15 +998,16 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uNightLights", 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         const int slot_index = found->second.slot;
-        const float slot_u = (slot_index % kAtlasCols) / static_cast<float>(kAtlasCols);
-        const float slot_v = (slot_index / kAtlasCols) / static_cast<float>(kAtlasCols);
-        // Slot rectangle in atlas UV, then the tile's own sub-rectangle.
+        const int atlas_index = slot_index / (kAtlasCols * kAtlasCols);
+        const int local = slot_index % (kAtlasCols * kAtlasCols);
+        const float slot_u = (local % kAtlasCols) / static_cast<float>(kAtlasCols);
+        const float slot_v = (local / kAtlasCols) / static_cast<float>(kAtlasCols);
         const float slot_size = 1.0f / kAtlasCols;
         tile_shader_.set_vec2("uUVOrigin", slot_u + u0 * slot_size, slot_v + v0 * slot_size);
         tile_shader_.set_vec2("uUVScale", du * slot_size, du * slot_size);
         tile_shader_.set_float("uTileGain", found->second.gain);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
+        glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);
         if (overlay) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

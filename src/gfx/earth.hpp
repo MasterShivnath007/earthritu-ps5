@@ -78,7 +78,12 @@ private:
     // Tiles live in one big atlas.  Creating a texture per tile costs the
     // driver a tiled-layout allocation of about two megabytes and the better
     // part of a frame; writing into an atlas is a plain sub-image copy.
-    static constexpr int kAtlasCols = 16;   // 16 x 16 slots of 256 px
+    // Small atlases, not one big one: this driver re-lays-out the whole
+    // surface on a partial update, so a 1024-square atlas costs a 4 MB copy
+    // per tile while a 4096-square one cost 64 MB.
+    static constexpr int kAtlasCount = 8;
+    static constexpr int kAtlasSide = 1024;
+    static constexpr int kAtlasCols = 4;    // 4 x 4 slots of 256 px each
     struct TileSlot {
         int slot = -1;
         double last_used = 0;
@@ -130,9 +135,9 @@ private:
     Texture2D ocean_;
     Texture2D weather_tex_;
     Texture2D empty_overlay_;
-    Texture2D tile_atlas_;
-    std::array<bool, kAtlasCols * kAtlasCols> atlas_used_{};
-    std::array<uint64_t, kAtlasCols * kAtlasCols> atlas_key_{};
+    std::array<Texture2D, kAtlasCount> tile_atlases_{};
+    std::array<bool, kAtlasCount * kAtlasCols * kAtlasCols> atlas_used_{};
+    std::array<uint64_t, kAtlasCount * kAtlasCols * kAtlasCols> atlas_key_{};
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
     // Decoded tiles waiting for a texture slot.  Uploading a tile on this
