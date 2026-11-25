@@ -52,7 +52,7 @@ for name in ('tile.vert', 'tile.frag', 'earth.frag', 'flare.frag',
     with open('assets/shaders/' + name, 'rb') as f:
         ftp.storbinary('STOR ' + name, f)
 ftp.cwd(base + '/assets')
-for name in ('admin1.bin', 'admin1.tsv'):
+for name in ('admin1.bin', 'admin1.tsv', 'borders.bin'):
     with open('assets/' + name, 'rb') as f:
         ftp.storbinary('STOR ' + name, f, blocksize=512 * 1024)
 ftp.cwd(base + '/tilepack')

@@ -337,12 +337,14 @@ void App::draw_city_labels() {
     // Country names, the anchor of the map at every zoom.  They shrink a
     // little as the camera descends and only the larger countries survive
     // when the whole planet is in view.
-    const float country_alpha = static_cast<float>(smoothstep(1.6e7, 9.0e6, camera_.height));
+    // Country names only once the camera is inside 5000 km: at orbital
+    // distance they dominated the planet and said nothing.
+    const float country_alpha = static_cast<float>(smoothstep(5.0e6, 3.6e6, camera_.height));
     if (country_alpha > 0.02f) {
         const int min_population = camera_.height > 8.0e6 ? 30000000
                                                           : camera_.height > 3.0e6 ? 8000000 : 2000000;
         const float size = static_cast<float>(
-            20.0 + 8.0 * smoothstep(9.0e6, 1.5e7, camera_.height));
+            16.0 + 8.0 * smoothstep(4.5e6, 1.2e6, camera_.height));
         for (const Country &country : hub_.places().countries()) {
             if (country.population < min_population) continue;
             const Vec3 point = latlon_to_unit(country.label_lat, country.label_lon) *

@@ -16,7 +16,7 @@ namespace {
 // The orbital globe hands over to imagery somewhere below 5000 km.  The band
 // is wide enough that the two maps cross-fade instead of cutting.
 constexpr double kTileBlendHigh = 5.0e6;
-constexpr double kTileBlendLow = 4.1e6;
+constexpr double kTileBlendLow = 4.6e6;
 
 
 std::string layer_name(int layer) {
@@ -497,7 +497,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     const double cos_lat = std::max(0.08, std::cos(camera.lat * kDeg));
     // Aim one level sharper than the textbook 1:1 ratio: a 256 px tile on a
     // 4K panel is otherwise stretched by more than 2x and reads as blur.
-    const double ideal = std::log2(156543.03392 * cos_lat / mpp) + 1.0;
+    const double ideal = std::log2(156543.03392 * cos_lat / mpp) + 2.0;
     int z = static_cast<int>(std::lround(ideal));
     // Hysteresis: a slow zoom deliberately lingers inside one level instead of
     // flipping between two every few frames.
@@ -1006,7 +1006,9 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
                                  {0.0f, 1.3f},  {0.0f, -1.3f}};
     for (int pass = 0; pass < 5; ++pass) {
         line_shader_.set_vec2("uNdcOffset", offsets[pass][0] * px_x, offsets[pass][1] * px_y);
-        line_shader_.set_float("uAlpha", static_cast<float>(line_alpha) * (pass == 0 ? 1.0f : 0.62f));
+        const float pass_alpha = static_cast<float>(line_alpha) * (pass == 0 ? 1.0f : 0.62f) *
+                                 (1.0f - 0.40f * wide);
+        line_shader_.set_float("uAlpha", pass_alpha);
         if (coastlines_visible_ && coastline_mesh_.vertex_count > 0) coastline_mesh_.draw();
         if (borders_visible_ && border_mesh_.vertex_count > 0) border_mesh_.draw();
     }
