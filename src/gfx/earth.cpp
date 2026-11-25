@@ -611,7 +611,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         int height = b1 - b0 + 1;
         if (width > n) width = n;
         if (height > n) height = n;
-        if (width * height <= 240 || z <= 3) {
+        if (width * height <= 180 || z <= 3) {
             x0 = a0;
             x1 = a0 + width - 1;
             y0 = std::clamp(b0, 0, n - 1);
@@ -818,9 +818,21 @@ int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
             oldest = i;
         }
     }
-    // Every slot is on screen: better to wait than to evict what is being
-    // looked at and start a reload storm.
-    if (oldest < 0) return -1;
+    // Every slot on screen and the queue still needs a home: take the least
+    // recently used one anyway.  Refusing here deadlocked the map - nothing
+    // refreshed until the view changed and freed a slot.
+    if (oldest < 0) {
+        for (int i = 0; i < slots; ++i) {
+            const uint64_t key = atlas_key_[i];
+            const auto found = tiles_.find(key);
+            const double stamp = found == tiles_.end() ? 0.0 : found->second.last_used;
+            if (stamp < oldest_time) {
+                oldest_time = stamp;
+                oldest = i;
+            }
+        }
+        if (oldest < 0) return -1;
+    }
     const uint64_t victim = atlas_key_[oldest];
     if (victim != 0) tiles_.erase(victim);
     atlas_key_[oldest] = keep_key;

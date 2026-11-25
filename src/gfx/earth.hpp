@@ -81,7 +81,7 @@ private:
     // Small atlases, not one big one: this driver re-lays-out the whole
     // surface on a partial update, so a 1024-square atlas costs a 4 MB copy
     // per tile while a 4096-square one cost 64 MB.
-    static constexpr int kAtlasCount = 8;
+    static constexpr int kAtlasCount = 12;
     static constexpr int kAtlasSide = 1024;
     static constexpr int kAtlasCols = 4;    // 4 x 4 slots of 256 px each
     struct TileSlot {
