@@ -13,14 +13,17 @@ out vec3 vWorld;
 out vec3 vNormal;
 
 void main() {
-    float u = aUV.x;
-    float v = aUV.y;
+    // Overlap neighbours by a fraction of a pixel: two quads that meet exactly
+    // can leave a hairline crack where the globe shows through, which reads as
+    // a dark seam over bright terrain.
+    float u = mix(-0.0012, 1.0012, aUV.x);
+    float v = mix(-0.0012, 1.0012, aUV.y);
     float lon = radians(mix(uLon0, uLon1, u));
     float merc = mix(uMerc0, uMerc1, v);
     float lat = atan(sinh(merc));
     vec3 unit = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
     vWorld = unit * uRadius;
     vNormal = unit;
-    vUV = vec2(u, v);
+    vUV = aUV;
     gl_Position = uViewProj * vec4(vWorld, 1.0);
 }

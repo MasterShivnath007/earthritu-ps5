@@ -217,17 +217,26 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         pack_root.resize(pack_root.size() - assets_suffix.size());
     else if (pack_root == "assets")
         pack_root = ".";
-    if (FILE *pack = std::fopen((pack_root + "/tilepack/region.txt").c_str(), "r")) {
+    // Detailed coverage can be several boxes at different depths: a small
+    // sharp core and a wider, shallower ring around it.  Each is one line of
+    // "lat0 lon0 lat1 lon1 max_zoom"; the legacy single region still works.
+    for (const char *name : {"/tilepack/regions.txt", "/tilepack/region.txt"}) {
+        FILE *pack = std::fopen((pack_root + name).c_str(), "r");
+        if (!pack) continue;
         double lat0 = 0, lon0 = 0, lat1 = 0, lon1 = 0;
         int max_zoom = 5;
-        if (std::fscanf(pack, "%lf %lf %lf %lf %d", &lat0, &lon0, &lat1, &lon1, &max_zoom) == 5) {
-            pack_lat0_ = lat0;
-            pack_lon0_ = lon0;
-            pack_lat1_ = lat1;
-            pack_lon1_ = lon1;
-            pack_max_zoom_ = std::clamp(max_zoom, 0, 14);
+        while (std::fscanf(pack, "%lf %lf %lf %lf %d", &lat0, &lon0, &lat1, &lon1,
+                           &max_zoom) == 5) {
+            PackRegion region;
+            region.lat0 = std::min(lat0, lat1);
+            region.lat1 = std::max(lat0, lat1);
+            region.lon0 = std::min(lon0, lon1);
+            region.lon1 = std::max(lon0, lon1);
+            region.max_zoom = std::clamp(max_zoom, 0, 14);
+            pack_regions_.push_back(region);
         }
         std::fclose(pack);
+        break;
     }
     asset_dir_ = asset_dir;
     data_dir_ = data_dir;
@@ -416,7 +425,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // it holds the world to z6 (imagery) / z5 (terrain), so the whole map
         // is local and there is never a download to wait for.
         const int outside_cap = basemap_ == 1 ? 5 : 6;
-        const int cap = in_pack_region(camera.lat, camera.lon) ? pack_max_zoom_ : outside_cap;
+        const int inside_cap = pack_cap(camera.lat, camera.lon);
+        const int cap = inside_cap >= 0 ? inside_cap : outside_cap;
         z = std::min(z, cap);
     }
     int x0 = 0, x1 = -1, y0 = 0, y1 = -1;

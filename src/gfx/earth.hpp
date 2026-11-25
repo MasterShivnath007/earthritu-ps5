@@ -150,11 +150,21 @@ private:
     bool clouds_visible_ = true;
     MapStyle style_ = MapStyle::Globe;
     int basemap_ = 0;
-    // The region covered by the shipped tile pack, and how deep it goes.
-    double pack_lat0_ = -90.0, pack_lon0_ = -180.0, pack_lat1_ = 90.0, pack_lon1_ = 180.0;
-    int pack_max_zoom_ = 5;
-    bool in_pack_region(double lat, double lon) const {
-        return lat >= pack_lat0_ && lat <= pack_lat1_ && lon >= pack_lon0_ && lon <= pack_lon1_;
+    // The regions covered by the shipped tile pack, and how deep they go.
+    struct PackRegion {
+        double lat0 = -90, lon0 = -180, lat1 = 90, lon1 = 180;
+        int max_zoom = 0;
+    };
+    std::vector<PackRegion> pack_regions_;
+    // Finest level the shipped pack can serve at this point, or -1.
+    int pack_cap(double lat, double lon) const {
+        int best = -1;
+        for (const PackRegion &region : pack_regions_) {
+            if (lat >= region.lat0 && lat <= region.lat1 && lon >= region.lon0 &&
+                lon <= region.lon1)
+                best = std::max(best, region.max_zoom);
+        }
+        return best;
     }
     std::string data_dir_;
     std::string asset_dir_;
