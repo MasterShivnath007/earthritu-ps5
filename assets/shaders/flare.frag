@@ -35,20 +35,25 @@ void main() {
                  exp(-pow((r - 0.068) / 0.012, 2.0)) * 0.06;
     col += vec3(1.0, 0.86, 0.70) * halo;
 
-    // Aperture ghosts, strung along the line through the optical centre.
+    // Aperture ghosts: a chain of soft, tinted blobs strung along the line
+    // through the optical centre, the way a real multi-element lens throws
+    // them.  They are the part of the flare that reads at a glance.
     vec2 c = vec2(0.5 * uAspect, 0.5);
     vec2 axis = s - c;
-    for (int i = 0; i < 6; ++i) {
-        float t = 0.70 + float(i) * 0.44;
-        float rad = 0.010 + 0.006 * float(i);
+    for (int i = 0; i < 10; ++i) {
+        float t = 0.42 + float(i) * 0.28;
+        float rad = 0.018 + 0.0135 * float(i);
         vec2 gp = s - axis * t * 1.45;
         float gl = length(p - gp);
-        float disc = smoothstep(rad, rad * 0.25, gl);
+        float disc = smoothstep(rad, rad * 0.12, gl);
         float ring = exp(-pow((gl - rad) / (rad * 0.24), 2.0));
-        vec3 tint = vec3(0.35, 0.55, 1.0);
-        if (i % 3 == 1) tint = vec3(1.0, 0.42, 0.72);
-        else if (i % 3 == 2) tint = vec3(0.42, 1.0, 0.72);
-        col += tint * (disc * 0.055 + ring * 0.035);
+        vec3 tint = vec3(0.36, 0.56, 1.0);
+        int k = i % 4;
+        if (k == 1) tint = vec3(1.0, 0.42, 0.72);
+        else if (k == 2) tint = vec3(0.40, 1.0, 0.78);
+        else if (k == 3) tint = vec3(1.0, 0.78, 0.42);
+        // A warmer, brighter rim: the chromatic edge of the ghost.
+        col += tint * disc * 0.30 + mix(tint, vec3(1.0), 0.45) * ring * 0.42;
     }
 
     // Very soft wash, so the flare tints the frame instead of floating in it.
