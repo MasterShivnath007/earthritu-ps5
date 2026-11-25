@@ -341,8 +341,8 @@ void App::draw_city_labels() {
     // distance they dominated the planet and said nothing.
     const float country_alpha = static_cast<float>(smoothstep(5.0e6, 3.6e6, camera_.height));
     if (country_alpha > 0.02f) {
-        const int min_population = camera_.height > 8.0e6 ? 30000000
-                                                          : camera_.height > 3.0e6 ? 8000000 : 2000000;
+        // Every country, not just the large ones.
+        const int min_population = 0;
         const float size = static_cast<float>(
             16.0 + 8.0 * smoothstep(4.5e6, 1.2e6, camera_.height));
         for (const Country &country : hub_.places().countries()) {
@@ -377,10 +377,10 @@ void App::draw_city_labels() {
     // are large enough on screen to be worth reading.
     const float region_alpha = static_cast<float>(smoothstep(4.8e6, 2.8e6, camera_.height));
     if (region_alpha > 0.02f) {
-        const float min_area = camera_.height > 2.5e6 ? 6.0f
-                               : camera_.height > 1.2e6 ? 2.2f : 0.8f;
+        const float min_area = camera_.height > 3.0e6 ? 3.0f
+                               : camera_.height > 1.5e6 ? 0.8f : 0.25f;
         const auto regions = hub_.places().label_regions(camera_.lat, camera_.lon, half_lat,
-                                                        half_lon, min_area, 26);
+                                                        half_lon, min_area, 140);
         for (const Region *region : regions) {
             const Vec3 point = latlon_to_unit(region->lat, region->lon) *
                                static_cast<float>(kEarthRadius);
@@ -429,6 +429,31 @@ void App::draw_city_labels() {
             ui_.rounded_rect(box, 7, paper(0.48f * names_alpha));
             ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.96f * names_alpha)),
                               capital.name, sx + 10, sy - 25, hex(0x000000, 0.30f * names_alpha));
+        }
+    }
+
+    // State and province capitals: a small dot as soon as the state layer is
+    // visible, names once the camera is close enough to read them.
+    const float state_cap_dots = static_cast<float>(smoothstep(4.5e6, 3.0e6, camera_.height));
+    if (state_cap_dots > 0.02f) {
+        const float names_alpha = static_cast<float>(smoothstep(2.4e6, 1.4e6, camera_.height));
+        for (const StateCapital &capital : hub_.places().state_capitals()) {
+            const Vec3 point = latlon_to_unit(capital.lat, capital.lon) *
+                               static_cast<float>(kEarthRadius);
+            float sx = 0, sy = 0;
+            if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+            if (sx < 36 || sy < 110 || sx > ui_.virtual_width() - 36 ||
+                sy > ui_.virtual_height() - 70)
+                continue;
+            ui_.circle(sx, sy, 2.1f, hex(0x2FC7B4, 0.85f * state_cap_dots));
+            if (names_alpha <= 0.02f) continue;
+            const float size = 11.5f;
+            const float width = ui_.text_width(ui_.font_semibold(), size, capital.name);
+            const Rect box(sx + 3, sy - 22, width + 10, 19);
+            if (!free_space(box)) continue;
+            used.push_back(box);
+            ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.85f * names_alpha)),
+                              capital.name, sx + 8, sy - 21, paper(0.45f * names_alpha));
         }
     }
 

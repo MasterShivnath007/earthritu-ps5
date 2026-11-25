@@ -1,0 +1,2331 @@
+name	country	state	lat	lon	population
+Mumbai	India	Maharashtra	19.0189	72.8550	18978000
+São Paulo	Brazil	São Paulo	-23.5567	-46.6270	18845000
+Shanghai	China	Shanghai	31.2184	121.4346	14987000
+Kolkata	India	West Bengal	22.4969	88.3227	14787000
+Karachi	Pakistan	Sind	24.8719	66.9881	12130000
+Rio de Janeiro	Brazil	Rio de Janeiro	-22.9231	-43.2270	11748000
+Ōsaka	Japan	Osaka	34.7520	135.4582	11294000
+Istanbul	Turkey	Istanbul	41.1069	29.0081	10061000
+Guangzhou	China	Guangdong	23.1469	113.3231	8829000
+Wuhan	China	Hubei	30.5820	114.2681	7243000
+Tianjin	China	Tianjin	39.1320	117.1981	7180000
+Chennai	India	Tamil Nadu	13.0919	80.2781	7163000
+Bengaluru	India	Karnataka	12.9719	77.5581	6787000
+Lahore	Pakistan	Punjab	31.5619	74.3481	6577000
+Chongqing	China	Chongqing	29.5669	106.5930	6461000
+Hyderabad	India	Telangana	17.4019	78.4780	6376000
+Amaravati	India	Andhra Pradesh	16.5337	80.5243	5800000
+Belo Horizonte	Brazil	Minas Gerais	-19.9131	-43.9169	5575000
+Ho Chi Minh City	Vietnam	H? Chí Minh city	10.7820	106.6931	5314000
+Toronto	Canada	Ontario	43.7019	-79.4220	5213000
+Barcelona	Spain	Cataluña	41.3852	2.1814	4920000
+Shenyeng	China	Liaoning	41.8069	123.4480	4787000
+Sydney	Australia	New South Wales	-33.9181	151.1832	4630000
+St.  Petersburg	Russia	City of St. Petersburg	59.9410	30.3141	4553000
+Chattogram	Bangladesh	Chittagong	22.3319	91.7980	4529000
+Atlanta	United States of America	Georgia	33.8320	-84.4019	4506000
+Boston	United States of America	Massachusetts	42.3319	-71.0720	4467000
+Guadalajara	Mexico	Jalisco	20.6720	-103.3320	4198000
+Melbourne	Australia	Victoria	-37.8181	144.9731	4170000
+Chengdu	China	Sichuan	30.6719	104.0681	4123000
+Xian	China	Shaanxi	34.2770	108.8931	4009000
+Porto Alegre	Brazil	Rio Grande do Sul	-30.0481	-51.2020	3917000
+New Taipei	Taiwan	New Taipei City	25.0128	121.4650	3893740
+Monterrey	Mexico	Nuevo León	25.6719	-100.3319	3712000
+Yokohama	Japan	Kanagawa	35.4307	139.6020	3697894
+Nanjing	China	Jiangsu	32.0520	118.7780	3679000
+Guiyang	China	Guizhou	26.5820	106.7181	3662000
+Recife	Brazil	Pernambuco	-8.0737	-34.9176	3651000
+Harbin	China	Heilongjiang	45.7519	126.6480	3621000
+Fortaleza	Brazil	Ceará	-3.7481	-38.5819	3602319
+Ürümqi	China	Xinjiang Uygur	43.8070	87.5731	3575000
+Phoenix	United States of America	Arizona	33.5419	-112.0719	3551000
+Salvador	Brazil	Bahia	-12.9680	-38.4819	3484000
+Busan	South Korea	Busan	35.0970	129.0081	3480000
+Medellín	Colombia	Antioquia	6.2769	-75.5770	3297000
+Nagoya	Japan	Aichi	35.1569	136.9130	3230000
+Changchun	China	Jilin	43.8670	125.3380	3183000
+Casablanca	Morocco	Grand Casablanca	33.6019	-7.6183	3181000
+Kano	Nigeria	Kano	12.0019	8.5181	3140000
+Curitiba	Brazil	Paraná	-25.4181	-49.3219	3084000
+Hangzhou	China	Zhejiang	30.2519	120.1681	3007000
+Milan	Italy	Lombardia	45.4719	9.2031	2945000
+Stuttgart	Germany	Baden-Württemberg	48.7800	9.2000	2944700
+Kunming	China	Yunnan	25.0719	102.6780	2931000
+Jaipur	India	Rajasthan	26.9231	75.8080	2917000
+Taiyuan	China	Shanxi	37.8770	112.5431	2913000
+Surabaya	Indonesia	Jawa Timur	-7.2473	112.7489	2845000
+Jinan	China	Shandong	36.6769	116.9931	2798000
+Fukuoka	Japan	Fukuoka	33.5970	130.4081	2792000
+Kaohsiung	Taiwan	Kaohsiung City	22.6333	120.2666	2769072
+Katowice	Poland	Silesian	50.2604	19.0200	2746000
+Lucknow	India	Uttar Pradesh	26.8570	80.9131	2695000
+Zhengzhou	China	Henan	34.7569	113.6631	2636000
+Taichung	Taiwan	Taichung City	24.1521	120.6817	2629323
+Ibadan	Nigeria	Oyo	7.3820	3.9280	2628000
+Fuzhou	China	Fujian	26.0819	119.2981	2606000
+Changsha	China	Hunan	28.2019	112.9680	2604000
+İzmir	Turkey	Izmir	38.4381	27.1498	2587000
+Lanzhou	China	Gansu	36.0580	103.7901	2561000
+Incheon	South Korea	Inch'on-gwangyoksi	37.4781	126.6403	2550000
+Sapporo	Japan	Hokkaido	43.0769	141.3381	2544000
+Guayaquil	Ecuador	Guayas	-2.2181	-79.9220	2514000
+George Town	Malaysia	Pulau Pinang	5.4136	100.3294	2500000
+San Juan	Puerto Rico		18.4400	-66.1300	2478905
+Mashhad	Iran	Razavi Khorasan	36.2720	59.5681	2469000
+Daegu	South Korea	Taegu-gwangyoksi	35.8687	128.6050	2460000
+Shijiazhuang	China	Hebei	38.0520	114.4780	2417000
+Omdurman	Sudan	Khartoum	15.6167	32.4800	2395159
+Bandung	Indonesia	Jawa Barat	-6.9481	107.5681	2394000
+Nanchang	China	Jiangxi	28.6819	115.8781	2350000
+Denver	United States of America	Colorado	39.7411	-104.9860	2313000
+Cali	Colombia	Valle del Cauca	3.4019	-76.5019	2254000
+Sendai	Japan	Miyagi	38.2891	141.0198	2250000
+Naples	Italy	Campania	40.8420	14.2431	2250000
+Puebla	Mexico	Puebla	19.0519	-98.2020	2195000
+Nanning	China	Guangxi	22.8219	108.3181	2167000
+Belém	Brazil	Pará	-1.4481	-48.4820	2167000
+Patna	India	Bihar	25.6269	85.1281	2158000
+Medan	Indonesia	Sumatera Utara	3.5819	98.6481	2115000
+Santa Cruz	Bolivia	Santa Cruz	-17.7520	-63.2279	2102998
+Maracaibo	Venezuela	Zulia	10.7319	-71.6619	2072000
+Dammam	Saudi Arabia	Ash Sharqiyah	26.4301	50.0977	2054710
+Haikou	China	Hainan	20.0500	110.3200	2046189
+Hiroshima	Japan	Hiroshima	34.3898	132.4410	2045000
+Hefei	China	Anhui	31.8520	117.2781	2035000
+Goiânia	Brazil	Goiás	-16.7181	-49.3020	2022000
+Haiphong	Vietnam	Qu?ng Ninh	20.8320	106.6781	1969000
+Douala	Cameroon	Littoral	4.0624	9.7080	1906000
+Tainan	Taiwan	Tainan City	23.0000	120.2000	1876312
+Brisbane	Australia	Queensland	-27.4531	153.0331	1860000
+Barranquilla	Colombia	Atlántico	10.9619	-74.8019	1798000
+Valencia	Venezuela	Carabobo	10.2319	-67.9820	1770000
+Hamburg	Germany	Hamburg	53.5520	9.9981	1757000
+Manaus	Brazil	Amazonas	-3.0981	-60.0020	1753000
+Palembang	Indonesia	Sumatera Selatan	-2.9781	104.7481	1749000
+Bhopal	India	Madhya Pradesh	23.2519	77.4080	1727000
+Hohhot	China	Nei Mongol	40.8219	111.6581	1726000
+Vitória	Brazil	Espírito Santo	-20.3220	-40.3679	1704000
+Turin	Italy	Piemonte	45.0723	7.6680	1652000
+Kumasi	Ghana	Ashanti	6.6919	-1.6320	1646000
+Isfahan	Iran	Esfahan	32.7020	51.6981	1628000
+Sacramento	United States of America	California	38.5770	-121.4720	1604000
+Khulna	Bangladesh	Khulna	22.8419	89.5581	1553000
+Santiago	Dominican Republic	Santiago	19.5000	-70.6700	1550753
+Perth	Australia	Western Australia	-31.9531	115.8381	1532000
+Toluca	Mexico	México	19.3323	-99.6719	1531000
+Kōbe	Japan	Hyogo	34.6800	135.1700	1528478
+Niterói	Brazil	Rio de Janeiro	-22.9000	-43.1000	1500513
+Florence	Italy	Toscana	43.7800	11.2500	1500000
+Bursa	Turkey	Bursa	40.2019	29.0681	1492000
+Fushun	China	Liaoning	41.8673	123.8681	1470000
+Daejeon	South Korea	Daejeon	36.3375	127.4231	1468000
+Kharkiv	Ukraine	Kharkiv	50.0019	36.2481	1461000
+Córdoba	Argentina	Córdoba	-31.3980	-64.1842	1452000
+Kaduna	Nigeria	Kaduna	10.5220	7.4381	1442000
+Gwangju	South Korea	Kwangju-gwangyoksi	35.1729	126.9085	1440000
+Indianapolis	United States of America	Indiana	39.7519	-86.1720	1436000
+Lyon	France	Rhône-Alpes	45.7720	4.8281	1423000
+Tabriz	Iran	East Azarbaijan	38.0882	46.2993	1413000
+Marseille	France	Provence-Alpes-Côte-d'Azur	43.2919	5.3731	1400000
+Semarang	Indonesia	Jawa Tengah	-6.9647	110.4181	1396000
+Novosibirsk	Russia	Novosibirsk	55.0319	82.9581	1389000
+Dubai	United Arab Emirates	Dubay	25.2319	55.2780	1379000
+Auckland	New Zealand	Auckland	-36.8481	174.7630	1377200
+Lubumbashi	Congo (Kinshasa)	Katanga	-11.6781	27.4781	1352000
+Porto	Portugal	Porto	41.1520	-8.6219	1337000
+Mosul	Iraq	Ninawa	36.3469	43.1431	1316000
+Yekaterinburg	Russia	Sverdlovsk	56.8520	60.5980	1313000
+Peshawar	Pakistan	N.W.F.P.	34.0070	71.5331	1303000
+Mandalay	Myanmar	Mandalay	21.9719	96.0831	1300000
+Mbuji-Mayi	Congo (Kinshasa)	Kasaï-Oriental	-6.1481	23.5981	1295000
+Adana	Turkey	Adana	36.9969	35.3181	1293000
+Nizhny Novgorod	Russia	Nizhegorod	56.3350	43.9981	1278000
+Providence	United States of America	Rhode Island	41.8230	-71.4169	1277000
+Munich	Germany	Bayern	48.1319	11.5730	1275000
+Columbus	United States of America	Ohio	39.9819	-82.9920	1270000
+Makassar	Indonesia	Sulawesi Selatan	-5.1380	119.4301	1262000
+Shiraz	Iran	Fars	29.6319	52.5681	1240000
+Geneva	Switzerland	Genève	46.2100	6.1400	1240000
+Düsseldorf	Germany	Nordrhein-Westfalen	51.2204	6.7800	1220000
+Seville	Spain	Andalucía	37.4050	-5.9800	1212045
+Almaty	Kazakhstan	Almaty	43.3269	76.9131	1209000
+Benin City	Nigeria	Edo	6.3424	5.6181	1190000
+Maceió	Brazil	Alagoas	-9.6181	-35.7319	1186000
+Banghazi	Libya	Benghazi	32.1187	20.0648	1180000
+Raleigh	United States of America	North Carolina	35.8188	-78.6447	1163515
+Austin	United States of America	Texas	30.2689	-97.7447	1161000
+Adelaide	Australia	South Australia	-34.9330	138.5981	1145000
+Srinagar	India	Jammu and Kashmir	34.1019	74.8131	1140000
+Samara	Russia	Samara	53.1970	50.1493	1137000
+Omsk	Russia	Omsk	54.9919	73.3980	1135000
+Nampo	North Korea	Namp'o-si	38.7689	125.4505	1127000
+Can Tho	Vietnam	d?ng b?ng sông C?u Long	10.0500	105.7700	1121000
+Barquisimeto	Venezuela	Lara	10.0519	-69.3019	1116000
+Kazan	Russia	Tatarstan	55.7519	49.1244	1115000
+Zürich	Switzerland	Zürich	47.3819	8.5481	1108000
+Sharjah	United Arab Emirates	Sharjah	25.3714	55.4065	1103027
+Huambo	Angola	Huambo	-12.7480	15.7581	1100000
+Chelyabinsk	Russia	Chelyabinsk	55.1569	61.4367	1091000
+Natal	Brazil	Rio Grande do Norte	-5.7781	-35.2420	1088000
+Suwon	South Korea	Gyeonggi-do	37.2597	127.0089	1078000
+Ulsan	South Korea	Ulsan	35.5487	129.3150	1061000
+Edmonton	Canada	Alberta	53.5520	-113.5019	1058000
+Rostov	Russia	Rostov	47.2366	39.7107	1052000
+Dnipro	Ukraine	Dnipropetrovs'k	48.4819	34.9981	1050000
+Xining	China	Gansu	36.6219	101.7681	1048000
+Lille	France	Nord-Pas-de-Calais	50.6519	3.0781	1044000
+Gaziantep	Turkey	Gaziantep	37.0769	37.3830	1044000
+Ranchi	India	Jharkhand	23.3720	85.3281	1044000
+São Luís	Brazil	Maranhão	-2.5140	-44.2679	1038000
+Florianópolis	Brazil	Santa Catarina	-27.5780	-48.5220	1023000
+Port Harcourt	Nigeria	Rivers	4.8119	7.0081	1020000
+Ufa	Russia	Bashkortostan	54.7919	56.0381	1018000
+Haifa	Israel	Haifa	32.8224	34.9781	1011000
+Medina	Saudi Arabia	Al Madinah	24.5019	39.5781	1010000
+Bucaramanga	Colombia	Santander	7.1320	-73.1278	1009000
+Fez	Morocco	Fès - Boulemane	34.0565	-5.0023	1002000
+Cochabamba	Bolivia	Cochabamba	-17.4100	-66.1700	1000000
+Da Nang	Vietnam	Ðà N?ng	16.0600	108.2500	1000000
+Aden	Yemen	`Adan	12.7797	45.0095	1000000
+Kitakyūshū	Japan	Fukuoka	33.8704	130.8200	997536
+Perm	Russia	Perm'	58.0019	56.2480	997000
+Ahvaz	Iran	Khuzestan	31.2819	48.7181	996000
+San Luis Potosí	Mexico	San Luis Potosí	22.1719	-101.0019	992000
+Odessa	Ukraine	Odessa	46.4920	30.7081	991000
+Yinchuan	China	Ningxia Hui	38.4699	106.2711	991000
+Donetsk	Ukraine	Donets'k	48.0019	37.8280	988000
+Duhok	Iraq	Dihok	36.8667	43.0000	986000
+Volgograd	Russia	Volgograd	48.7120	44.4980	984000
+Chandigarh	India	Chandigarh	30.7219	76.7781	979000
+Qom	Iran	Qom	34.6520	50.9481	973000
+Salt Lake City	United States of America	Utah	40.7770	-111.9320	966000
+Mérida	Mexico	Yucatán	20.9686	-89.6186	965000
+Querétaro	Mexico	Querétaro	20.6320	-100.3819	961000
+Kelang	Malaysia	Selangor	3.0223	101.5481	956000
+João Pessoa	Brazil	Paraíba	-7.0992	-34.8780	956000
+Thiruvananthapuram	India	Kerala	8.5019	76.9481	954000
+Hue	Vietnam	Th?a Thiên - Hu?	16.4700	107.5800	950000
+Irbil	Iraq	Arbil	36.1810	44.0067	926000
+Krasnoyarsk	Russia	Krasnoyarsk	56.0159	92.8641	925000
+Antwerpen	Belgium	Antwerp	51.2223	4.4131	920000
+Konya	Turkey	Konya	37.8770	32.4731	919000
+Hartford	United States of America	Connecticut	41.7720	-72.6819	913000
+Richmond	United States of America	Virginia	37.5520	-77.4519	912000
+Teresina	Brazil	Piauí	-5.0931	-42.7820	907000
+Naha	Japan	Okinawa	26.2072	127.6730	905238
+Maiduguri	Nigeria	Borno	11.8519	13.1581	896000
+Az Zarqa	Jordan	Zarqa	32.0700	36.1000	894691
+Mendoza	Argentina	Mendoza	-32.8814	-68.8186	893000
+Concepción	Chile	Bío-Bío	-36.8300	-73.0500	889725
+Cartagena	Colombia	Bolívar	10.4017	-75.5163	887000
+Mexicali	Mexico	Baja California	32.6519	-115.4820	885000
+Mombasa	Kenya	Coast	-4.0381	39.6880	882000
+Bandar Lampung	Indonesia	Lampung	-5.4496	105.3000	881801
+Nashville	United States of America	Tennessee	36.1719	-86.7819	877000
+Callao	Peru	Lima	-12.0700	-77.1350	876877
+Johor Bahru	Malaysia	Johor	1.4820	103.7281	875000
+Raipur	India	Chhattisgarh	21.2369	81.6331	875000
+Marrakesh	Morocco	Marrakech - Tensift - Al Haouz	31.6319	-8.0019	872000
+Albany	United States of America	New York	42.6700	-73.8199	870716
+Basra	Iraq	Al-Basrah	30.5155	47.8116	870000
+Aguascalientes	Mexico	Aguascalientes	21.8814	-102.2924	869000
+Okayama	Japan	Okayama	34.6720	133.9171	866092
+Bandar Lampung	Indonesia	Lampung	-5.4281	105.2681	865000
+Palermo	Italy	Sicily	38.1270	13.3481	863000
+Padang	Indonesia	Sumatera Barat	-0.9581	100.3581	855000
+Toulouse	France	Midi-Pyrénées	43.6219	1.4480	847000
+Voronezh	Russia	Voronezh	51.7319	39.2681	844000
+Bhubaneswar	India	Orissa	20.2724	85.8254	844000
+Saratov	Russia	Saratov	51.5819	46.0281	843000
+Cuernavaca	Mexico	Morelos	18.9211	-99.2400	834001
+Basel	Switzerland	Basel-Stadt	47.5804	7.5900	830000
+Tucumán	Argentina	Tucumán	-26.8141	-65.2186	830000
+Kermanshah	Iran	Kermanshah	34.3820	47.0581	828313
+Thessaloniki	Greece	Kentriki Makedonia	40.6981	22.8831	828000
+Braga	Portugal	Braga	41.5550	-8.4213	826833
+Agadir	Morocco	Souss - Massa - Draâ	30.4400	-9.6200	825467
+Jos	Nigeria	Plateau	9.9300	8.8900	816824
+Arequipa	Peru	Arequipa	-16.4180	-71.5320	815000
+Rajshahi	Bangladesh	Rajshahi	24.3769	88.6031	810000
+Zhaotang	China	Yunnan	27.3223	103.7181	809000
+Culiacán	Mexico	Sinaloa	24.8319	-107.3819	809000
+Valencia	Spain	Comunidad Valenciana	39.4870	-0.4020	808000
+Cuiabá	Brazil	Mato Grosso	-15.5677	-56.0869	806000
+Qui Nhon	Vietnam	Bình Ð?nh	13.7800	109.1800	805290
+Lviv	Ukraine	L'viv	49.8350	24.0300	803880
+Bordeaux	France	Aquitaine	44.8520	-0.5970	803000
+Pekanbaru	Indonesia	Riau	0.5669	101.4231	799000
+Chihuahua	Mexico	Chihuahua	28.6469	-106.0869	793000
+Malacca	Malaysia	Melaka	2.2064	102.2465	788706
+Zaporizhzhya	Ukraine	Zaporizhzhya	47.8592	35.1749	788000
+Oklahoma City	United States of America	Oklahoma	35.4720	-97.5206	788000
+Honolulu	United States of America	Hawaii	21.3088	-157.8599	786000
+Antalya	Turkey	Antalya	36.8919	30.6980	783000
+Al Hudaydah	Yemen	Al Hudaydah	14.7999	42.9510	780000
+Campo Grande	Brazil	Mato Grosso do Sul	-20.4481	-54.6186	778000
+Cheongju	South Korea	Chungcheongbuk-do	36.6439	127.5012	775096
+Hamhung	North Korea	Hamgyong-namdo	39.9120	127.5435	773000
+Ilorin	Nigeria	Kwara	8.4920	4.5480	771000
+Saarbrücken	Germany	Saarland	49.2504	6.9700	770001
+Quetta	Pakistan	Baluchistan	30.2219	67.0230	768000
+Trujillo	Peru	La Libertad	-8.1200	-79.0200	765171
+Kananga	Congo (Kinshasa)	Kasaï-Occidental	-5.8881	22.3981	765000
+Trabzon	Turkey	Trabzon	40.9800	39.7200	764714
+Łódź	Poland	Lódz	51.7769	19.4494	758000
+Kraków	Poland	Lesser Poland	50.0619	19.9581	756000
+Saltillo	Mexico	Coahuila	25.4219	-101.0069	754000
+Taizz	Yemen	Ta`izz	13.6064	44.0375	751000
+Pietermaritzburg	South Africa	KwaZulu-Natal	-29.6100	30.3900	750845
+Tangier	Morocco	Tanger - Tétouan	35.7473	-5.8327	750060
+Changhua	Taiwan	Changhua	24.0734	120.5134	750000
+Hsinchu	Taiwan	Hsinchu City	24.8168	120.9767	750000
+Fargona	Uzbekistan	Ferghana	40.3900	71.7800	750000
+Namangan	Uzbekistan	Namangan	41.0000	71.6700	750000
+Liège	Belgium	Liege	50.6300	5.5800	749110
+Gdańsk	Poland	Pomeranian	54.3600	18.6400	740000
+St.  Paul	United States of America	Minnesota	44.9440	-93.0850	734854
+Denpasar	Indonesia	Bali	-8.6500	115.2200	732344
+Sokoto	Nigeria	Sokoto	13.0600	5.2400	732178
+Bremen	Germany	Bremen	53.0800	8.8000	724909
+As Sulaymaniyah	Iraq	As-Sulaymaniyah	35.5613	45.4309	723170
+Hanover	Germany	Niedersachsen	52.3670	9.7167	722490
+Cúcuta	Colombia	Norte de Santander	7.9200	-72.5200	722146
+Moshi	Tanzania	Kilimanjaro	-3.3396	37.3400	721018
+Kumamoto	Japan	Kumamoto	32.8009	130.7006	718232
+Kandahar	Afghanistan	Kandahar	31.6100	65.6949	715542
+Dehra Dun	India	Uttaranchal	30.3204	78.0500	714223
+Jeonju	South Korea	Jeollabuk-do	35.8314	127.1404	711424
+Samarkand	Uzbekistan	Samarkand	39.6700	66.9450	708000
+Shizuoka	Japan	Shizuoka	34.9858	138.3854	701561
+Bulawayo	Zimbabwe	Bulawayo	-20.1700	28.5800	699385
+Meknes	Morocco	Meknès - Tafilalet	33.9004	-5.5600	697628
+La Plata	Argentina	Ciudad de Buenos Aires	-34.9096	-57.9600	694253
+Enugu	Nigeria	Enugu	6.4500	7.5000	688862
+Aracaju	Brazil	Sergipe	-10.9000	-37.1200	685356
+San Pedro Sula	Honduras	Cortés	15.5000	-88.0300	680091
+Ipoh	Malaysia	Perak	4.6000	101.0650	673318
+Chongjin	North Korea	Hamgyong-bukto	41.7846	129.7900	672614
+Utsunomiya	Japan	Tochigi	36.5500	139.8700	667752
+Najaf	Iraq	An-Najaf	32.0003	44.3354	665552
+Pointe-Noire	Congo (Brazzaville)	Kouilou	-4.7700	11.8800	659084
+Ismaïlia	Egypt	Al Isma`iliyah	30.5903	32.2600	656135
+Biên Hòa	Vietnam	Ðông Nam B?	10.9700	106.8301	652646
+Irbid	Jordan	Irbid	32.5500	35.8500	650000
+Andijan	Uzbekistan	Andijon	40.7900	72.3400	650000
+Krasnodar	Russia	Krasnodar	45.0200	39.0000	649851
+Zaragoza	Spain	Aragón	41.6500	-0.8900	649404
+Genoa	Italy	Liguria	44.4100	8.9300	647497
+Diyarbakır	Turkey	Diyarbakir	37.9204	40.2300	644763
+Morelia	Mexico	Michoacán	19.7334	-101.1895	644306
+Ulyanovsk	Russia	Ul'yanovsk	54.3300	48.4100	640680
+Utrecht	Netherlands	Utrecht	52.1003	5.1200	640000
+Yogyakarta	Indonesia	Yogyakarta	-7.7800	110.3750	636660
+Wrocław	Poland	Lower Silesian	51.1104	17.0300	634893
+Winnipeg	Canada	Manitoba	49.8830	-97.1660	632063
+Izhevsk	Russia	Udmurt	56.8500	53.2300	631038
+Québec	Canada	Québec	46.8400	-71.2456	624177
+Poznań	Poland	Greater Poland	52.4058	16.8999	623997
+Bur Said	Egypt	Bur Sa`id	31.2600	32.2900	623864
+Dresden	Germany	Sachsen	51.0500	13.7500	617515
+Wiesbaden	Germany	Hessen	50.0804	8.2500	617126
+Icel	Turkey	Mersin	36.8000	34.6200	616990
+Palu	Indonesia	Sulawesi Tengah	-0.9070	119.8330	612445
+Samsun	Turkey	Samsun	41.2800	36.3437	609339
+Pontianak	Indonesia	Kalimantan Barat	-0.0300	109.3200	607311
+Yaroslavl	Russia	Yaroslavl'	57.6200	39.8700	606730
+Constantine	Algeria	Constantine	36.3600	6.5999	605179
+Bandjarmasin	Indonesia	Kalimantan Selatan	-3.3300	114.5801	603576
+Kirkuk	Iraq	At-Ta'mim	35.4722	44.3923	601433
+Barcelona	Venezuela	Anzoátegui	10.1304	-64.7200	600954
+El Mansura	Egypt	Ad Daqahliyah	31.0504	31.3800	600000
+Sohag	Egypt	Suhaj	26.5504	31.7000	600000
+Barnaul	Russia	Altay	53.3550	83.7450	599579
+Zahedan	Iran	Sistan and Baluchestan	29.5000	60.8300	598887
+Jalalabad	Afghanistan	Nangarhar	34.4415	70.4361	597971
+Chiclayo	Peru	Lambayeque	-6.7629	-79.8366	596792
+Hermosillo	Mexico	Sonora	29.0989	-110.9541	595811
+Al Hillah	Iraq	Babil	32.4721	44.4217	594605
+Rasht	Iran	Gilan	37.3000	49.6300	594590
+Nagano	Japan	Nagano	36.6500	138.1700	594311
+Vinh	Vietnam	Ngh? An	18.7000	105.6800	593645
+Abeokuta	Nigeria	Ogun	7.1604	3.3500	593100
+Kayseri	Turkey	Kayseri	38.7350	35.4900	592840
+Samarinda	Indonesia	Kalimantan Timur	-0.5000	117.1500	592228
+Vladivostok	Russia	Primor'ye	43.1300	131.9100	587022
+Irkutsk	Russia	Irkutsk	52.3200	104.2450	586695
+Blantyre	Malawi	Blantyre	-15.7900	34.9899	584877
+Khabarovsk	Russia	Khabarovsk	48.4550	135.1200	579000
+Kisangani	Congo (Kinshasa)	Orientale	0.5200	25.2200	578470
+Kerman	Iran	Kerman	30.3000	57.0800	577514
+Urmia	Iran	West Azarbaijan	37.5300	45.0000	577307
+Quetzaltenango	Guatemala	Quezaltenango	14.8300	-91.5200	575263
+Kuching	Malaysia	Sarawak	1.5300	110.3300	570407
+Niigata	Japan	Niigata	37.9200	139.0400	569797
+Pereira	Colombia	Risaralda	4.8104	-75.6800	568750
+Bouaké	Ivory Coast	Vallée du Bandama	7.6900	-5.0300	567481
+Santiago de Cuba	Cuba	Santiago de Cuba	20.0250	-75.8213	555865
+Kagoshima	Japan	Kagoshima	31.5860	130.5611	555352
+Makhachkala	Russia	Dagestan	42.9800	47.5000	554981
+Uyo	Nigeria	Akwa Ibom	5.0080	7.8500	554906
+Kenitra	Morocco	Gharb - Chrarda - Béni Hssen	34.2704	-6.5800	551786
+Kanazawa	Japan	Ishikawa	36.5600	136.6400	551249
+Orenburg	Russia	Orenburg	51.7800	55.1100	550204
+Tabuk	Saudi Arabia	Tabuk	28.3838	36.5550	547957
+Latakia	Syria	Lattakia (Al Ladhiqiyah)	35.5400	35.7800	539147
+Göteborg	Sweden	Västra Götaland	57.7500	12.0000	537797
+Ōtsu	Japan	Shiga	35.0064	135.8674	536976
+Tomsk	Russia	Tomsk	56.4950	84.9750	535479
+Matsuyama	Japan	Ehime	33.8455	132.7658	533541
+Rouen	France	Haute-Normandie	49.4304	1.0800	532559
+Oaxaca	Mexico	Oaxaca	17.0827	-96.6700	530728
+Beira	Mozambique	Sofala	-19.8200	34.8700	530604
+Ṭarābulus	Lebanon	North Lebanon	34.4220	35.8680	530000
+Harrisburg	United States of America	Pennsylvania	40.2736	-76.8847	528892
+Hamadan	Iran	Hamadan	34.7960	48.5150	528256
+Kota Kinabalu	Malaysia	Sabah	5.9800	116.1100	527671
+Ryazan	Russia	Ryazan'	54.6200	39.7200	520173
+Tyumen	Russia	Tyumen'	57.1400	65.5300	519119
+Lipetsk	Russia	Lipetsk	52.6200	39.6400	515655
+Eskişehir	Turkey	Eskisehir	39.7950	30.5300	514869
+Banda Aceh	Indonesia	Aceh	5.5500	95.3200	513698
+Salta	Argentina	Salta	-24.7834	-65.4166	512686
+Penza	Russia	Penza	53.1800	45.0000	512602
+Blida	Algeria	Blida	36.4203	2.8300	511348
+Mykolayiv	Ukraine	Mykolayiv	46.9677	31.9843	510840
+Karbala	Iraq	Karbala'	32.6149	44.0245	510692
+Kota Baharu	Malaysia	Kelantan	6.1200	102.2300	505583
+Tlaxcala	Mexico	Tlaxcala	19.3200	-98.2300	503878
+Arak	Iran	Markazi	34.0804	49.7000	503647
+Pingtung	Taiwan	Pingtung	22.6817	120.4817	503530
+Annaba	Algeria	Annaba	36.9200	7.7600	503524
+Astrakhan	Russia	Astrakhan'	46.3487	48.0550	502533
+Bari	Italy	Apulia	41.1142	16.8728	500577
+Taoyuan	Taiwan	Taoyuan	24.9889	121.3111	500000
+Keelung	Taiwan	Keelung City	25.1333	121.7333	500000
+Awka	Nigeria	Anambra	6.2104	7.0700	500000
+Damanhûr	Egypt	Al Buhayrah	31.0504	30.4700	500000
+Tsu	Japan	Mie	34.7171	136.5167	500000
+Chiayi	Taiwan	Chiayi City	23.4755	120.4351	500000
+Thái Nguyên	Vietnam	Thái Nguyên	21.6000	105.8300	500000
+El Minya	Egypt	Al Minya	28.0900	30.7500	500000
+Mataram	Indonesia	Nusa Tenggara Barat	-8.5795	116.1350	499409
+Macapá	Brazil	Amapá	0.0330	-51.0500	499166
+Mwanza	Tanzania	Mwanza	-2.5200	32.9300	493944
+Port Sudan	Sudan	Red Sea	19.6158	37.2164	489725
+Santa Fe	Argentina	Santa Fe	-31.6239	-60.6900	489505
+Tula	Russia	Tula	54.2000	37.6299	489486
+Beni Suef	Egypt	Bani Suwayf	29.0804	31.0900	489450
+Bologna	Italy	Emilia-Romagna	44.5004	11.3400	488172
+Shah Alam	Malaysia	Selangor	3.0667	101.5500	481654
+Tuxtla Gutiérrez	Mexico	Chiapas	16.7500	-93.1500	481128
+Herat	Afghanistan	Hirat	34.3300	62.1700	481009
+Homyel	Belarus	Homyel'	52.4300	31.0000	480951
+Ostrava	Czechia	Moravskoslezský	49.8304	18.2500	478963
+Yazd	Iran	Yazd	31.9201	54.3700	477905
+Kemerovo	Russia	Kemerovo	55.3400	86.0900	477090
+İzmit	Turkey	Kocaeli	40.7760	29.9306	466504
+Shymkent	Kazakhstan	South Kazakhstan	42.3200	69.5950	465392
+Qazvin	Iran	Qazvin	36.2700	50.0000	464551
+Calabar	Nigeria	Cross River	4.9604	8.3300	461796
+Malatya	Turkey	Malatya	38.3704	38.3000	461574
+Bandar-e-Abbas	Iran	Hormozgan	27.2041	56.2721	461499
+Hamah	Syria	Hamah	35.1503	36.7300	460602
+Iquitos	Peru	Loreto	-3.7500	-73.2500	458729
+Mazar-i-Sharif	Afghanistan	Balkh	36.7000	67.1000	458151
+Kirov	Russia	Kirov	58.5901	49.6700	457437
+Durango	Mexico	Durango	24.0311	-104.6700	457140
+Jambi	Indonesia	Jambi	-1.5900	103.6100	457090
+Xalapa	Mexico	Veracruz	19.5300	-96.9200	452186
+Luhansk	Ukraine	Luhans'k	48.5698	39.3344	452000
+Manado	Indonesia	Sulawesi Utara	1.4800	124.8500	451893
+Qaraghandy	Kazakhstan	Qaraghandy	49.8850	73.1150	451800
+An Nasiriyah	Iraq	Dhi-Qar	31.0429	46.2676	451547
+Şanlıurfa	Turkey	Sanliurfa	37.1700	38.7950	449549
+Ōita	Japan	Oita	33.2432	131.5979	448907
+San Juan	Argentina	San Juan	-31.5500	-68.5200	447048
+Cheboksary	Russia	Chuvash	56.1300	47.2500	446781
+Ado Ekiti	Nigeria	Ekiti	7.6304	5.2200	446749
+Bamenda	Cameroon	Nord-Ouest	5.9600	10.1500	445299
+Gent	Belgium	East Flanders	51.0300	3.7000	444336
+Tokushima	Japan	Tokushima	34.0674	134.5525	443760
+Wakayama	Japan	Wakayama	34.2231	135.1677	440006
+Strasbourg	France	Alsace	48.5800	7.7500	439972
+Mawlamyine	Myanmar	Mon	16.5004	97.6700	438861
+San Cristóbal	Venezuela	Táchira	7.7700	-72.2500	438798
+Nantes	France	Pays de la Loire	47.2104	-1.5900	438537
+Khujand	Tajikistan	Leninabad	40.2900	69.6199	437684
+Garoua	Cameroon	Nord	9.3000	13.3900	436899
+Bukavu	Congo (Kinshasa)	Sud-Kivu	-2.5100	28.8400	436779
+Nagasaki	Japan	Nagasaki	32.7650	129.8850	435455
+Kaliningrad	Russia	Kaliningrad	54.7000	20.4973	434954
+Spanish Town	Jamaica	Saint Catherine	17.9833	-76.9500	432704
+San Luis	Argentina	San Luis	-33.3000	-66.3500	432310
+Katsina	Nigeria	Katsina	12.9904	7.6000	432149
+Santa Marta	Colombia	Magdalena	11.2472	-74.2017	431781
+Villahermosa	Mexico	Tabasco	18.0000	-92.9000	428564
+Bryansk	Russia	Bryansk	53.2600	34.4300	427236
+Bengkulu	Indonesia	Bengkulu	-3.8000	102.2700	426673
+Baton Rouge	United States of America	Louisiana	30.4579	-91.1402	422072
+Ibagué	Colombia	Tolima	4.4389	-75.2322	421685
+Ivanovo	Russia	Ivanovo	57.0100	41.0100	420839
+Erzurum	Turkey	Erzurum	39.9204	41.2900	420691
+Akure	Nigeria	Ondo	7.2504	5.2000	420594
+Asyut	Egypt	Asyut	27.1900	31.1799	420585
+Kolwezi	Congo (Kinshasa)	Katanga	-10.7167	25.4724	418000
+Ardabil	Iran	Ardebil	38.2500	48.3000	414603
+Gifu	Japan	Gifu	35.4231	136.7628	412895
+Huancayo	Peru	Junín	-12.0800	-75.2000	412733
+Nha Trang	Vietnam	Khánh Hòa	12.2500	109.1700	411556
+Maturín	Venezuela	Monagas	9.7500	-63.1700	410972
+Kursk	Russia	Kursk	51.7400	36.1900	409431
+Oujda	Morocco	Oriental	34.6900	-1.9100	409391
+Metz	France	Lorraine	49.1203	6.1800	409186
+Jeju	South Korea	Jeju	33.5101	126.5219	408364
+Oshogbo	Nigeria	Osun	7.7704	4.5600	408245
+Szczecin	Poland	West Pomeranian	53.4204	14.5300	407811
+Murcia	Spain	Región de Murcia	37.9800	-1.1300	406807
+Tanta	Egypt	Al Gharbiyah	30.7904	31.0000	404901
+Zanzibar	Tanzania	Zanzibar West	-6.1600	39.2000	403658
+Mbale	Uganda	Bungokho	1.0904	34.1700	402368
+Kassala	Sudan	Kassala	15.4600	36.3900	401477
+Tver	Russia	Tver'	56.8600	35.8900	400212
+Buraydah	Saudi Arabia	Al Quassim	26.3664	43.9628	398581
+Khmelnytskyy	Ukraine	Khmel'nyts'kyy	49.4249	27.0015	398346
+Columbia	United States of America	South Carolina	34.0400	-80.9000	398093
+Chiang Mai	Thailand	Chiang Mai	18.8000	98.9800	397211
+Piura	Peru	Piura	-5.2100	-80.6300	396932
+Ndola	Zambia	Copperbelt	-12.9999	28.6500	396339
+Kisumu	Kenya	Nyanza	-0.0900	34.7500	395615
+Al-Ubayyid	Sudan	North Kurdufan	13.1833	30.2167	393311
+Nyala	Sudan	South Darfur	12.0600	24.8900	392373
+Osh	Kyrgyzstan	Osh	40.5404	72.7900	391277
+Samut Prakan	Thailand	Samut Prakan	13.6069	100.6115	388920
+Nampula	Mozambique	Nampula	-15.1360	39.2930	388526
+Brno	Czechia	Kraj Vysocina	49.2004	16.6100	388277
+Alajuela	Costa Rica	Alajuela	10.0200	-84.2300	387743
+Resistencia	Argentina	Chaco	-27.4600	-58.9900	387158
+Qarshi	Uzbekistan	Kashkadarya	38.8704	65.8000	386361
+Misrata	Libya	Misratah	32.3800	15.1000	386120
+Hail	Saudi Arabia	Ha'il	27.5236	41.7001	385257
+Béjaïa	Algeria	Béjaïa	36.7604	5.0700	384937
+Pasto	Colombia	Nariño	1.2136	-77.2811	382236
+Des Moines	United States of America	Iowa	41.5800	-93.6200	380655
+Sevastopol	Russia	Crimea	44.6000	33.4650	379200
+Las Palmas	Spain		28.1000	-15.4300	378495
+Kahramanmaraş	Turkey	K. Maras	37.6100	36.9450	376045
+Manizales	Colombia	Caldas	5.0600	-75.5200	375848
+Palma	Spain	Islas Baleares	39.5743	2.6542	375773
+Shillong	India	Meghalaya	25.5705	91.8800	375527
+Khorramabad	Iran	Lorestan	33.4804	48.3500	375198
+Villavicencio	Colombia	Meta	4.1533	-73.6350	374763
+Kaunas	Lithuania	Kauno	54.9504	23.8800	374643
+Seremban	Malaysia	Negeri Sembilan	2.7105	101.9400	372917
+Denizli	Turkey	Denizli	37.7704	29.0800	372344
+Van	Turkey	Van	38.4954	43.4000	371713
+Najran	Saudi Arabia	Najran	17.5065	44.1316	369609
+Mahilyow	Belarus	Mahilyow	53.8985	30.3246	369200
+Trenton	United States of America	New Jersey	40.2170	-74.7434	366513
+Bydgoszcz	Poland	Kuyavian-Pomeranian	53.1204	18.0100	366452
+Kuantan	Malaysia	Pahang	3.8300	103.3200	366229
+Nakuru	Kenya	Rift Valley	-0.2800	36.0700	364727
+Vladikavkaz	Russia	North Ossetia	43.0504	44.6700	364630
+Christchurch	New Zealand	Canterbury	-43.5350	172.6300	363200
+Stavropol	Russia	Stavropol'	45.0500	41.9800	363064
+Cusco	Peru	Cusco	-13.5250	-71.9722	361182
+Tamale	Ghana	Northern	9.4004	-0.8400	360579
+Ulan-Ude	Russia	Buryat	51.8250	107.6250	360278
+Bobo Dioulasso	Burkina Faso	Houet	11.1800	-4.2900	360106
+Lublin	Poland	Lublin	51.2504	22.5727	360044
+Halifax	Canada	Nova Scotia	44.6500	-63.6000	359111
+Ad Diwaniyah	Iraq	Al-Qadisiyah	31.9889	44.9240	358408
+Taraz	Kazakhstan	Zhambyl	42.9000	71.3650	358153
+Simferopol	Russia	Crimea	44.9492	34.0987	358108
+Zanjan	Iran	Zanjan	36.6700	48.5000	357471
+Encarnación	Paraguay	Itapúa	-27.3472	-55.8739	357119
+Posadas	Argentina	Misiones	-27.3578	-55.8851	357119
+Cà Mau	Vietnam	Cà Mau	9.1774	105.1500	356636
+Archangel	Russia	Arkhangel'sk	64.5750	40.5450	356051
+Ambon	Indonesia	Maluku	-3.7167	128.2000	355596
+Santiago del Estero	Argentina	Santiago del Estero	-27.7833	-64.2667	354692
+Mito	Japan	Ibaraki	36.3704	140.4800	353892
+Safi	Morocco	Doukkala - Abda	32.3200	-9.2400	353476
+Neiva	Colombia	Huila	2.9310	-75.3302	352855
+Vinnytsya	Ukraine	Vinnytsya	49.2254	28.4816	352115
+Hualien	Taiwan	Hualien	23.9837	121.6000	350468
+Kuala Terengganu	Malaysia	Trengganu	5.3304	103.1200	350210
+Việt Trì	Vietnam	Phú Th?	21.3304	105.4300	350000
+Long Xuyen	Vietnam	An Giang	10.3804	105.4200	350000
+Haarlem	Netherlands	Noord-Holland	52.3804	4.6300	349957
+Buon Me Thuot	Vietnam	Dak Lak	12.6670	108.0500	349945
+Sanandaj	Iran	Kordestan	35.3000	47.0200	349176
+Linz	Austria	Oberösterreich	48.3192	14.2888	349161
+Mbombela	South Africa	Mpumalanga	-25.4696	30.9800	348138
+Camagüey	Cuba	Camagüey	21.3808	-77.9169	347562
+Mérida	Venezuela	Mérida	8.4000	-71.1300	345489
+Belgorod	Russia	Belgorod	50.6300	36.5999	345289
+Kosti	Sudan	White Nile	13.1700	32.6600	345068
+Al Amarah	Iraq	Maysan	31.8416	47.1512	345007
+Maebashi	Japan	Gunma	36.3927	139.0727	344871
+Kurgan	Russia	Kurgan	55.4600	65.3450	343129
+Vitsyebsk	Belarus	Vitsyebsk	55.1887	30.1853	342700
+Arusha	Tanzania	Arusha	-3.3600	36.6700	341136
+Corrientes	Argentina	Corrientes	-27.4900	-58.8100	340823
+Plovdiv	Bulgaria	Plovdiv	42.1540	24.7540	340494
+Kaluga	Russia	Kaluga	54.5204	36.2700	338978
+Kaesong	North Korea	Kaesong	37.9640	126.5644	338155
+Boise	United States of America	Idaho	43.6086	-116.2275	338071
+Ciudad Bolívar	Venezuela	Bolívar	8.1000	-63.6000	338000
+Phan Thiet	Vietnam	Bình Thu?n	10.9337	108.1001	336846
+Alor Setar	Malaysia	Kedah	6.1133	100.3729	336475
+Santa Cruz de Tenerife	Spain		28.4700	-16.2500	336061
+Kōchi	Japan	Kochi	33.5624	133.5375	335570
+Nakhon Ratchasima	Thailand	Nakhon Ratchasima	15.0000	102.1000	334984
+Orel	Russia	Orel	52.9700	36.0700	334552
+Takamatsu	Japan	Kagawa	34.3447	134.0448	334223
+Toyama	Japan	Toyama	36.7000	137.2300	332812
+Medani	Sudan	Gezira	14.4000	33.5200	332714
+Wonsan	North Korea	Kangwon-do	39.1605	127.4308	329207
+Pavlodar	Kazakhstan	Pavlodar	52.3000	76.9500	329002
+Madison	United States of America	Wisconsin	43.0730	-89.4011	327447
+Montpellier	France	Languedoc-Roussillon	43.6104	3.8700	327254
+Sousse	Tunisia	Sousse	35.8300	10.6250	327004
+Iași	Romania	Iasi	47.1683	27.5749	325914
+Birjand	Iran	South Khorasan	32.8800	59.2199	324703
+Yoshkar Ola	Russia	Mariy-El	56.6354	47.8749	324406
+Miyazaki	Japan	Miyazaki	31.9182	131.4184	324384
+Valladolid	Spain	Castilla y León	41.6500	-4.7500	322304
+Al Kut	Iraq	Wasit	32.4907	45.8304	321521
+Smolensk	Russia	Smolensk	54.7827	32.0473	320991
+Ciudad del Este	Paraguay	Alto Paran	-25.5167	-54.6161	320872
+Kherson	Ukraine	Crimea	46.6325	32.6007	320477
+Maroua	Cameroon	Extrême-Nord	10.5956	14.3247	319941
+Pachuca	Mexico	Hidalgo	20.1704	-98.7300	319581
+Bukhara	Uzbekistan	Bukhoro	39.7800	64.4300	319476
+Murmansk	Russia	Murmansk	68.9700	33.1000	319263
+Holguín	Cuba	Holguín	20.8872	-76.2631	319102
+Oskemen	Kazakhstan	East Kazakhstan	49.9900	82.6149	319067
+Tepic	Mexico	Nayarit	21.5054	-104.8800	318781
+Vladimir	Russia	Vladimir	56.1300	40.4099	318648
+Poltava	Ukraine	Poltava	49.5740	34.5703	317847
+Cumaná	Venezuela	Sucre	10.4500	-64.1800	317603
+Hrodna	Belarus	Hrodna	53.6779	23.8341	317365
+El Faiyum	Egypt	Al Fayyum	29.3100	30.8400	316772
+Cluj-Napoca	Romania	Cluj	46.7884	23.5984	316748
+Bauchi	Nigeria	Bauchi	10.3104	9.8400	316149
+Armenia	Colombia	Quindío	4.5343	-75.6811	315328
+Timișoara	Romania	Timis	45.7588	21.2234	315053
+Aswan	Egypt	Aswan	24.0875	32.8989	313442
+Varna	Bulgaria	Varna	43.2156	27.8953	312770
+Qurghonteppa	Tajikistan	Khatlon	37.8373	68.7713	311574
+Semey	Kazakhstan	East Kazakhstan	50.4350	80.2750	311353
+Galați	Romania	Galati	45.4559	28.0459	311156
+Brașov	Romania	Brasov	45.6475	25.6072	311044
+Pucallpa	Peru	Ucayali	-8.3689	-74.5350	310750
+Antofagasta	Chile	Antofagasta	-23.6500	-70.4000	309832
+Dayr az Zawr	Syria	Dayr Az Zawr	35.3304	40.1300	309141
+Chita	Russia	Chita	52.0550	113.4650	308500
+Valledupar	Colombia	Cesar	10.4800	-73.2500	308237
+Nalchik	Russia	Kabardin-Balkar	43.4981	43.6179	307866
+Chernihiv	Ukraine	Chernihiv	51.5049	31.3015	307684
+Porto Velho	Brazil	Rondônia	-8.7500	-63.9000	306180
+San Salvador de Jujuy	Argentina	Jujuy	-24.1833	-65.3000	305891
+Craiova	Romania	Dolj	44.3263	23.8259	304142
+Los Teques	Venezuela	Distrito Capital	10.4200	-67.0200	303470
+Constanța	Romania	Constanta	44.2027	28.6100	303399
+Saransk	Russia	Mordovia	54.1704	45.1800	303394
+Batman	Turkey	Batman	37.8904	41.1400	302074
+Qena	Egypt	Qina	26.1505	32.7200	302027
+Jinja	Uganda	Jinja	0.4404	33.1999	301619
+Tambov	Russia	Tambov	52.7300	41.4300	301482
+Brest	Belarus	Brest	52.1000	23.7000	300715
+Rạch Giá	Vietnam	Kiên Giang	10.0154	105.0914	300000
+Sóc Trăng	Vietnam	Sóc Trang	9.6037	105.9800	300000
+Qyzylorda	Kazakhstan	Qyzylorda	44.8000	65.4650	300000
+Kanggye	North Korea	Chagang-do	40.9732	126.6032	299514
+Baqubah	Iraq	Diyala	33.7476	44.6573	299479
+Dumyat	Egypt	Dumyat	31.4204	31.8200	299459
+Aomori	Japan	Aomori	40.8250	140.7100	298394
+Chernivtsi	Ukraine	Chernivtsi	48.3053	25.9216	298251
+Cherkasy	Ukraine	Cherkasy	49.4347	32.0709	297568
+Morioka	Japan	Iwate	39.7200	141.1300	295172
+Ar Ramadi	Iraq	Al-Anbar	33.4200	43.3000	295121
+Vologda	Russia	Vologda	59.2100	39.9200	294889
+Sumy	Ukraine	Sumy	50.9243	34.7809	294456
+Fukushima	Japan	Fukushima	37.7400	140.4700	294237
+Thiès	Senegal	Thiès	14.8104	-16.9300	293001
+Makurdi	Nigeria	Benue	7.7300	8.5300	292645
+Minna	Nigeria	Niger	9.6200	6.5500	291905
+Białystok	Poland	Podlachian	53.1504	23.1700	291855
+Mbeya	Tanzania	Mbeya	-8.8900	33.4300	291649
+Cagliari	Italy	Sardegna	39.2224	9.1040	291511
+Bafoussam	Cameroon	Ouest	5.4904	10.4099	290768
+Victoria	Canada	British Columbia	48.4333	-123.3500	289625
+Sinuiju	North Korea	P'yongan-bukto	40.0859	124.4213	288112
+Cuenca	Ecuador	Azuay	-2.9000	-79.0000	286878
+Sakarya	Turkey	Sakarya	40.7667	30.4000	286787
+Sekondi	Ghana	Western	4.9433	-1.7040	286248
+Zagazig	Egypt	Ash Sharqiyah	30.5833	31.5167	285097
+Bago	Myanmar	Bago	17.3200	96.5150	284318
+Barinas	Venezuela	Barinas	8.6000	-70.2500	284289
+Aizawl	India	Mizoram	23.7104	92.7200	283021
+Kupang	Indonesia	Nusa Tenggara Timur	-10.1787	123.5830	282396
+Zhytomyr	Ukraine	Zhytomyr	50.2456	28.6622	282192
+Cap-Haïtien	Haiti	Nord	19.7592	-72.2125	281487
+Ambato	Ecuador	Napo	-1.2696	-78.6200	281425
+Gorgan	Iran	Golestan	36.8303	54.4800	281023
+Batna	Algeria	Batna	35.5700	6.1700	280798
+Tacna	Peru	Tacna	-18.0000	-70.2500	280098
+Lansing	United States of America	Michigan	42.7335	-84.5467	279952
+Rize	Turkey	Rize	41.0208	40.5219	279450
+Ica	Peru	Ica	-14.0680	-75.7255	279420
+Sumqayt	Azerbaijan	Sumqayit	40.5800	49.6300	279159
+Kaolack	Senegal	Kaolack	14.1500	-16.1000	277812
+Kostroma	Russia	Kostroma	57.7700	40.9400	277656
+Komsomolsk na Amure	Russia	Khabarovsk	50.5550	137.0200	275908
+Montería	Colombia	Córdoba	8.7575	-75.8900	275198
+Mbandaka	Congo (Kinshasa)	Équateur	0.0400	18.2600	274996
+Ciudad Victoria	Mexico	Tamaulipas	23.7200	-99.1300	274900
+Sétif	Algeria	SZtif	36.1800	5.4000	274744
+Pamplona	Spain	Comunidad Foral de Navarra	42.8200	-1.6500	274545
+Ubon Ratchathani	Thailand	Ubon Ratchathani	15.2500	104.8300	273893
+Guantánamo	Cuba	Guantánamo	20.1453	-75.2061	272801
+Yamagata	Japan	Yamagata	38.2705	140.3200	272209
+Elâzığ	Turkey	Elazig	38.6800	39.2300	271492
+Sari	Iran	Mazandaran	36.5504	53.1000	271467
+Little Rock	United States of America	Arkansas	34.7361	-92.3311	270893
+Venice	Italy	Veneto	45.4387	12.3350	270816
+Gombe	Nigeria	Gombe	10.2904	11.1700	270366
+Kiel	Germany	Schleswig-Holstein	54.3304	10.1300	269427
+Malmö	Sweden	Skåne	55.5833	13.0333	269349
+Nancy	France	Lorraine	48.6837	6.2000	268976
+Temuco	Chile	La Araucanía	-38.7300	-72.5800	265901
+Lausanne	Switzerland	Vaud	46.5304	6.6500	265702
+Petrozavodsk	Russia	Karelia	61.8500	34.2800	265025
+Imphal	India	Manipur	24.8000	93.9500	264986
+Umuahia	Nigeria	Abia	5.5320	7.4860	264662
+Sivas	Turkey	Sivas	39.7454	37.0350	264022
+Graz	Austria	Steiermark	47.0778	15.4100	263234
+Kindu	Congo (Kinshasa)	Maniema	-2.9639	25.9100	262914
+Aqtobe	Kazakhstan	Aqtöbe	50.2800	57.1700	262457
+Paraná	Argentina	Entre Ríos	-31.7333	-60.5333	262295
+Balıkesir	Turkey	Balikesir	39.6504	27.8900	261516
+Sincelejo	Colombia	Sucre	9.2904	-75.3800	261187
+Kondoz	Afghanistan	Kunduz	36.7280	68.8725	259809
+Popayán	Colombia	Cauca	2.4200	-76.6100	258750
+Nonthaburi	Thailand	Nonthaburi	13.8337	100.4833	258550
+Al Mukalla	Yemen	Hadramawt	14.5412	49.1259	258132
+Rio Branco	Brazil	Acre	-9.9666	-67.8000	257642
+Mendefera	Eritrea	Maekel	14.8860	38.8163	257390
+Chimoio	Mozambique	Manica	-19.1200	33.4700	256936
+Da Lat	Vietnam	Lâm Ð?ng	11.9304	108.4200	256019
+Damaturu	Nigeria	Yobe	11.7490	11.9660	255895
+Daloa	Ivory Coast	Haut-Sassandra	6.8900	-6.4500	255168
+Rivne	Ukraine	Rivne	50.6166	26.2528	255106
+Fort-de-France	France	Martinique	14.6104	-61.0800	253995
+El Fasher	Sudan	Northern Darfur	13.6300	25.3500	252609
+Khon Kaen	Thailand	Khon Kaen	16.4200	102.8300	251056
+Morogoro	Tanzania	Morogoro	-6.8200	37.6600	250902
+Jackson	United States of America	Mississippi	32.2988	-90.1850	250902
+Santa Clara	Cuba	Villa Clara	22.4000	-79.9667	250512
+Luzern	Switzerland	Lucerne	47.0504	8.2800	250000
+Quảng Ngãi	Vietnam	Qu?ng Ngãi	15.1504	108.8300	250000
+Arua	Uganda	Arua Municipality	3.0204	30.9000	250000
+Kirovohrad	Ukraine	Kirovohrad	48.5041	32.2603	249454
+Mutare	Zimbabwe	Manicaland	-18.9700	32.6500	249365
+Jalal Abad	Kyrgyzstan	Jalal-Abad	40.9429	73.0025	248899
+Vung Tau	Vietnam	Bà R?a - Vung Tàu	10.3554	107.0850	248767
+Fukui	Japan	Fukui	36.0704	136.2200	248707
+Miskolc	Hungary	Borsod-Abaúj-Zemplén	48.1004	20.7800	247757
+Udon Thani	Thailand	Udon Thani	17.4048	102.7893	247231
+Oruro	Bolivia	Oruro	-17.9799	-67.1300	246501
+Lincoln	United States of America	Nebraska	40.8200	-96.6800	246220
+Matadi	Congo (Kinshasa)	Bas-Congo	-5.8166	13.4500	245862
+Rzeszów	Poland	Subcarpathian	50.0705	22.0000	245686
+Ternopil	Ukraine	Ternopil'	49.5360	25.5821	244768
+Thu Dau Mot	Vietnam	Bình Duong	10.9691	106.6527	244277
+Manisa	Turkey	Manisa	38.6304	27.4400	243971
+Neuquén	Argentina	Neuquén	-38.9500	-68.0600	242092
+Ivano-Frankivsk	Ukraine	Ivano-Frankivs'k	48.9348	24.7094	241239
+Pathein	Myanmar	Ayeyarwady	16.7704	94.7500	237089
+Sylhet	Bangladesh	Sylhet	24.9036	91.8736	237000
+Oostanay	Kazakhstan	Qostanay	53.2209	63.6283	236901
+Košice	Slovakia	Košický	48.7304	21.2500	236563
+Oviedo	Spain	Principado de Asturias	43.3505	-5.8300	235651
+Yakutsk	Russia	Sakha (Yakutia)	62.0350	129.7350	235600
+Jizzax	Uzbekistan	Jizzakh	40.1004	67.8300	235352
+Palmas	Brazil	Tocantins	-10.2377	-48.2878	235315
+Boa Vista	Brazil	Roraima	2.8161	-60.6660	235150
+Kismaayo	Somalia	Jubbada Hoose	-0.3566	42.5183	234852
+Ibb	Yemen	Ibb	13.9759	44.1709	234837
+Türkmenabat	Turkmenistan	Chardzhou	39.1100	63.5800	234817
+Zacatecas	Mexico	Zacatecas	22.7704	-102.5800	234481
+Santa Ana	El Salvador	Santa Ana	13.9946	-89.5598	234478
+Rancagua	Chile	Libertador General Bernardo O'Higgins	-34.1700	-70.7400	233268
+Clermont-Ferrand	France	Auvergne	45.7800	3.0800	233050
+Niamey	Niger	Maradi	13.4916	7.0964	232555
+Ploiești	Romania	Prahova	44.9469	26.0365	232542
+Nakhon Si Thammarat	Thailand	Nakhon Si Thammarat	8.4000	99.9700	232335
+Ngaoundéré	Cameroon	Adamaoua	7.3204	13.5800	231357
+Debrecen	Hungary	Hajdú-Bihar	47.5305	21.6300	231286
+Syktyvkar	Russia	Komi	61.6600	50.8200	230910
+Zinder	Niger	Zinder	13.8000	8.9833	230358
+Nukus	Uzbekistan	Karakalpakstan	42.4700	59.6150	230006
+Magdeburg	Germany	Sachsen-Anhalt	52.1304	11.6200	229826
+Tlimcen	Algeria	Tlemcen	34.8904	-1.3200	229777
+Salem	United States of America	Oregon	44.9281	-123.0239	229010
+Petropavlovsk	Kazakhstan	North Kazakhstan	54.8800	69.2200	228238
+Iquique	Chile	Tarapacá	-20.2500	-70.1300	227499
+Hyeson	North Korea	Ryanggang	41.3927	128.1927	227461
+Puducherry	India	Puducherry	11.9350	79.8300	227411
+Gusau	Nigeria	Zamfara	12.1704	6.6600	226857
+Chon Buri	Thailand	Chon Buri	13.4004	101.0000	226618
+Chuncheon	South Korea	Gangwon-do	37.8747	127.7342	226509
+Grozny	Russia	Chechnya	43.3187	45.6987	226100
+Sikasso	Mali	Sikasso	11.3204	-5.6800	225753
+Skikda	Algeria	Skikda	36.8804	6.9000	225181
+Bạc Liêu	Vietnam	B?c Liêu	9.2804	105.7200	225000
+Tanga	Tanzania	Tanga	-5.0700	39.0900	224876
+Vitoria	Spain	País Vasco	42.8500	-2.6700	224578
+Haeju	North Korea	Hwanghae-namdo	38.0394	125.7144	224231
+Adıyaman	Turkey	Adiyaman	37.7704	38.2799	223744
+Colima	Mexico	Colima	19.2300	-103.7200	223287
+Arar	Saudi Arabia	Al Hudud ash Shamaliyah	30.9900	41.0207	222016
+Gueckedou	Guinea	Nzerekore	8.5540	-10.1510	221715
+Formosa	Argentina	Formosa	-26.1728	-58.1828	221383
+Blagoveshchensk	Russia	Amur	50.2666	127.5333	221296
+Tallahassee	United States of America	Florida	30.4500	-84.2800	221222
+Saint-Louis	Mauritania	Trarza	16.0200	-16.5100	220792
+Polokwane	South Africa	Limpopo	-23.8900	29.4500	220045
+Lhasa	China	Xizang	29.6450	91.1000	219599
+Gabès	Tunisia	Gabès	33.9004	10.1000	219517
+Baghlan	Afghanistan	Baghlan	36.1393	68.6993	218748
+Velikiy Novgorod	Russia	Novgorod	58.5000	31.3300	218717
+Bertoua	Cameroon	Est	4.5804	13.6800	218111
+Potsdam	Germany	Brandenburg	52.4004	13.0700	218095
+San Pedro de Macorís	Dominican Republic	San Pedro de Macorís	18.4504	-69.3000	217899
+Orléans	France	Centre	47.9004	1.9000	217301
+Gilgit	Pakistan	Northern Areas	35.9171	74.3000	216760
+Groningen	Netherlands	Groningen	53.2204	6.5800	216688
+Trieste	Italy	Friuli-Venezia Giulia	45.6504	13.8000	216035
+Kielce	Poland	Swietokrzyskie	50.8904	20.6600	215733
+Owerri	Nigeria	Imo	5.4930	7.0260	215038
+Navoi	Uzbekistan	Navoi	40.1104	65.3550	214828
+Split	Croatia	Splitsko-Dalmatinska	43.5204	16.4700	214741
+Oradea	Romania	Bihor	47.0500	21.9200	213830
+Lutsk	Ukraine	Volyn	50.7472	25.3334	213661
+Portoviejo	Ecuador	Manabi	-1.0600	-80.4600	213601
+Bergen	Norway	Hordaland	60.3910	5.3245	213585
+Brăila	Romania	Braila	45.2920	27.9690	213569
+Machala	Ecuador	El Oro	-3.2600	-79.9600	213034
+Abha	Saudi Arabia	`Asir	18.2301	42.5001	210886
+San-Pedro	Ivory Coast	Bas-Sassandra	4.7704	-6.6400	210273
+Toamasina	Madagascar	Toamasina	-18.1818	49.4050	210226
+Thái Bình	Vietnam	ThMi Bmnh	20.4503	106.3330	210000
+Oral	Kazakhstan	West Kazakhstan	51.2711	51.3350	209788
+Rennes	France	Bretagne	48.1000	-1.6700	209375
+Santander	Spain	Cantabria	43.3805	-3.8000	208763
+Sidi bel Abbes	Algeria	Sidi Bel Abbès	35.1903	-0.6400	208604
+Bojnurd	Iran	North Khorasan	37.4700	57.3200	208582
+La Romana	Dominican Republic	La Romana	18.4170	-68.9666	208437
+Hajjah	Yemen	Hajjah	15.6917	43.6021	208287
+Beer Sheva	Israel	HaDarom	31.2500	34.8300	206408
+Salzburg	Austria	Salzburg	47.8105	13.0400	206279
+Campeche	Mexico	Campeche	19.8300	-90.5000	205212
+Lampang	Thailand	Lampang	18.2916	99.4813	204081
+Colón	Panama	Colón	9.3650	-79.8750	204000
+Las Tunas	Cuba	Las Tunas	20.9601	-76.9544	203684
+Agartala	India	Tripura	23.8354	91.2800	203264
+Erfurt	Germany	Thüringen	50.9701	11.0300	203254
+Timon	Brazil	Maranh	-5.1150	-42.8450	203157
+Djougou	Benin	Donga	9.7004	1.6800	202810
+Barishal	Bangladesh	Barisal	22.7004	90.3750	202242
+Biskra	Algeria	Biskra	34.8600	5.7300	202103
+Pskov	Russia	Pskov	57.8300	28.3299	201990
+Al Khums	Libya	Al Marqab	32.6604	14.2600	201943
+San Miguel	El Salvador	San Miguel	13.4833	-88.1833	201563
+Lashkar Gah	Afghanistan	Hilmand	31.5830	64.3600	201546
+Daşoguz	Turkmenistan	Tashauz	41.8400	59.9650	201424
+Gedaref	Sudan	Gedarif	14.0400	35.3800	201282
+Zhubei	Taiwan	Hsinchu	24.8333	121.0119	200000
+Rivera	Uruguay	Rivera	-30.8996	-55.5600	200000
+Kasama	Zambia	Northern	-10.1996	31.1799	200000
+Nema	Mauritania	Hodh ech Chargui	16.6171	-7.2500	200000
+Az Zawiyah	Libya	Az Zawiyah	32.7604	12.7200	200000
+Pokhara	Nepal	Gorkha	28.2640	83.9720	200000
+Meymaneh	Afghanistan	Faryab	35.9302	64.7701	199795
+Bacău	Romania	Bacau	46.5784	26.9196	199668
+Taza	Morocco	Taza - Al Hoceima - Taounate	34.2204	-4.0200	199633
+Aydın	Turkey	Aydin	37.8500	27.8500	198857
+Montgomery	United States of America	Alabama	32.3616	-86.2792	198325
+Thanh Hóa	Vietnam	Thanh H	19.8200	105.8000	197551
+Kōfu	Japan	Yamanashi	35.6504	138.5833	197540
+Talca	Chile	Maule	-35.4550	-71.6700	197479
+Cartago	Costa Rica	Cartago	9.8700	-83.9300	196946
+Reims	France	Champagne-Ardenne	49.2504	4.0300	196565
+Burgas	Bulgaria	Burgas	42.5146	27.4746	195966
+Gandhinagar	India	Dadra and Nagar Haveli	23.3004	72.6399	195891
+Coro	Venezuela	Falcón	11.4200	-69.6800	195227
+Brikama	The Gambia	Banjul	13.2804	-16.6599	195136
+Al Jahra	Kuwait	Al Jahrah	29.3375	47.6581	194193
+Bongor	Chad	Mayo-Kebbi Est	10.2859	15.3872	193941
+Klaipėda	Lithuania	Klaipedos	55.7204	21.1199	192307
+Ziguinchor	Senegal	Ziguinchor	12.5900	-16.2900	191716
+Dhamar	Yemen	Dhamar	14.5575	44.3875	191259
+Caen	France	Basse-Normandie	49.1838	-0.3500	190099
+St.-Denis	France	La Réunion	-20.8789	55.4481	190047
+La Paz	Mexico	Baja California Sur	24.1400	-110.3200	189767
+Đồng Hới	Vietnam	Qu?ng Bình	17.4833	106.6000	189265
+Mwene-Ditu	Congo (Kinshasa)	Kasaï-Oriental	-7.0000	23.4400	189177
+Kabwe	Zambia	Central	-14.4400	28.4500	188979
+Quelimane	Mozambique	Zambezia	-17.8800	36.8900	188964
+Cork	Ireland	Cork	51.8986	-8.4958	188907
+Parakou	Benin	Borgou	9.3400	2.6200	188853
+Catamarca	Argentina	Catamarca	-28.4700	-65.7800	188812
+Mostaganem	Algeria	Mostaganem	35.9404	0.0900	188354
+Szeged	Hungary	Csongrád	46.2504	20.1500	187765
+Petropavlovsk-Kamchatsky	Russia	Kamchatka	53.0620	158.6230	187282
+Pinar del Rio	Cuba	Pinar del Río	22.4175	-83.6981	186990
+Olsztyn	Poland	Warmian-Masurian	53.8000	20.4800	186670
+Cienfuegos	Cuba	Cienfuegos	22.1444	-80.4403	186644
+Pécs	Hungary	Baranya	46.0804	18.2200	186262
+Ad Damazīn	Sudan	Blue Nile	11.7704	34.3500	186051
+Arica	Chile	Arica y Parinacota	-18.5000	-70.2900	185999
+Kütahya	Turkey	Kütahya	39.4200	29.9300	185008
+Yei	South Sudan	Central Equatoria	4.0904	30.6800	185000
+Mainz	Germany	Rheinland-Pfalz	49.9825	8.2732	184997
+Ruse	Bulgaria	Ruse	43.8537	25.9733	184270
+Tiarat	Algeria	Tiaret	35.3804	1.3200	184195
+Fianarantsoa	Madagascar	Fianarantsoa	-21.4333	47.0833	184184
+Dese	Ethiopia	Amhara	11.1300	39.6300	183802
+Corum	Turkey	Çorum	40.5200	34.9500	183418
+Gweru	Zimbabwe	Midlands	-19.4500	29.8200	183358
+Shibin el Kom	Egypt	Al Minufiyah	30.5920	30.9000	182900
+Atyrau	Kazakhstan	Atyrau	47.1127	51.9200	182753
+Chilpancingo	Mexico	Guerrero	17.5500	-99.5000	182387
+Biratnagar	Nepal	Bhojpur	26.4837	87.2833	182324
+Ceerigaabo	Somaliland		10.5833	47.3333	180000
+Potosí	Bolivia	Potosí	-19.5696	-65.7500	179901
+Phan Rang	Vietnam	Ninh Thu?n	11.5670	108.9833	179773
+Sittwe	Myanmar	Rakhine	20.1400	92.8800	179032
+Mary	Turkmenistan	Mary	37.6000	61.8333	178708
+El Arish	Egypt	Shamal Sina'	31.1249	33.8006	178651
+Korhogo	Ivory Coast	Savanes	9.4600	-5.6400	177711
+Termiz	Uzbekistan	Surkhandarya	37.2329	67.2729	177687
+Ar Raqqah	Syria	Ar Raqqah	35.9304	39.0200	177636
+Kadugli	Sudan	South Kordufan	11.0100	29.7000	176931
+Nyíregyháza	Hungary	Szabolcs-Szatmár-Bereg	47.9653	21.7187	176880
+Yuzhno Sakhalinsk	Russia	Sakhalin	46.9650	142.7400	176484
+Ouargla	Algeria	Ouargla	31.9700	5.3400	176271
+Regina	Canada	Saskatchewan	50.4500	-104.6170	176183
+Turku	Finland	Finland Proper	60.4539	22.2550	175945
+Les Cayes	Haiti	Sud	18.2004	-73.7500	175457
+Entebbe	Uganda	Wakiso	0.0604	32.4600	175128
+Taitung	Taiwan	Taitung	22.7554	121.1400	175000
+Harar	Ethiopia	Addis Ababa	9.3200	42.1500	174994
+As Samawah	Iraq	Al-Muthannia	31.3099	45.2803	174978
+Tomakomai	Japan	Hokkaido	42.6504	141.5500	174806
+Puerto Montt	Chile	Los Lagos	-41.4700	-72.9300	174629
+Bo	Sierra Leone	Southern	7.9700	-11.7400	174354
+Saida	Lebanon	South Lebanon	33.5630	35.3688	173894
+Simla	India	Himachal Pradesh	31.1000	77.1666	173503
+Stavanger	Norway	Rogaland	58.9700	5.6800	173132
+Esmeraldas	Ecuador	Esmeraldas	0.9304	-79.6700	173101
+Bata	Equatorial Guinea	Litoral	1.8700	9.7700	173046
+Hong Gai	Vietnam	Qu?ng Ninh	20.9604	107.1000	172915
+Riobamba	Ecuador	Chimborazo	-1.6700	-78.6500	172464
+Isparta	Turkey	Isparta	37.7700	30.5300	172334
+Tébessa	Algeria	TZbessa	35.4104	8.1200	171742
+Pitești	Romania	Arges	44.8563	24.8758	171021
+Rijeka	Croatia	Primorsko-Goranska	45.3300	14.4500	170992
+Djelfa	Algeria	Djelfa	34.6800	3.2500	170901
+Uvira	Congo (Kinshasa)	Sud-Kivu	-3.3700	29.1400	170391
+Dijon	France	Bourgogne	47.3304	5.0300	169946
+Jayapura	Indonesia	Papua	-2.5330	140.7000	169341
+Sarh	Chad	Mandoul	9.1500	18.3900	169196
+Arad	Romania	Arad	46.1700	21.3200	169065
+Bandar-e Bushehr	Iran	Bushehr	28.9200	50.8300	169060
+Sonsonate	El Salvador	Sonsonate	13.7200	-89.7300	168947
+Nzérékoré	Guinea	Nzerekore	7.7600	-8.8300	168121
+Jamalpur	Bangladesh	Dhaka	24.9004	89.9500	167900
+Abakan	Russia	Krasnoyarsk	53.7037	91.4450	167289
+Benha	Egypt	Al Qalyubiyah	30.4667	31.1833	167029
+Gonaïves	Haiti	L'Artibonite	19.4504	-72.6832	166678
+Ayacucho	Peru	Ayacucho	-13.1750	-74.2200	166314
+Livingstone	Zambia	Southern	-17.8600	25.8600	165480
+Hà Tĩnh	Vietnam	Ha Tinh	18.3338	105.9000	165396
+Kendari	Indonesia	Sulawesi Tenggara	-3.9553	122.5973	165377
+Kimberley	South Africa	Northern Cape	-28.7468	24.7700	165264
+Elbasan	Albania	Elbasan	41.1215	20.0838	165010
+Nantou	Taiwan	Nantou	23.9167	120.6833	165000
+León	Nicaragua	León	12.4356	-86.8794	164441
+Kigoma	Tanzania	Kigoma	-4.8796	29.6100	164268
+Hawalli	Kuwait	Hawalli	29.3333	48.0000	164212
+Pizen	Czechia	Karlovarský	49.7404	13.3600	164180
+Phitsanulok	Thailand	Phitsanulok	16.8283	100.2729	164017
+Patra	Greece	Dytiki Ellada	38.2300	21.7300	163360
+La Vega	Dominican Republic	La Vega	19.2166	-70.5166	163197
+Geneina	Sudan	West Darfur	13.4500	22.4400	162981
+Tartus	Syria	Tartus	34.8846	35.8866	162980
+La Rioja	Argentina	La Rioja	-29.4099	-66.8500	162620
+Settat	Morocco	Chaouia - Ouardigha	33.0104	-7.6200	161748
+Tunja	Colombia	Boyacá	5.5504	-73.3700	161412
+Bhisho	South Africa	Eastern Cape	-32.8700	27.3900	160997
+Ras al Khaymah	United Arab Emirates	Ras Al Khaymah	25.7915	55.9428	160849
+Malakal	South Sudan	Upper Nile	9.5369	31.6560	160765
+Taunggyi	Myanmar	Shan	20.7820	97.0380	160115
+Valdivia	Chile	Los Ríos	-39.7950	-73.2450	159599
+Tarija	Bolivia	Tarija	-21.5167	-64.7500	159269
+Punta del Este	Uruguay	Maldonado	-34.9700	-54.9500	159000
+Samarra	Iraq	Sala ad-Din	34.1940	43.8750	158508
+Maykop	Russia	Adygey	44.6100	40.1200	158451
+Abéché	Chad	Ouaddaï	13.8400	20.8300	158317
+Huánuco	Peru	Huánuco	-9.9200	-76.2400	158145
+Surat Thani	Thailand	Surat Thani	9.1501	99.3401	157627
+Hurghada	Egypt	Al Bahr al Ahmar	27.2300	33.8300	157204
+Tiraspol	Moldova	Bender	46.8531	29.6400	157000
+Afyon	Turkey	Afyon	38.7504	30.5500	156992
+Olympia	United States of America	Washington	47.0380	-122.8994	156984
+Zonguldak	Turkey	Zinguldak	41.4304	31.7800	156918
+Matsue	Japan	Shimane	35.4670	133.0666	156811
+Moundou	Chad	Logone Oriental	8.5500	16.0900	156705
+Koforidua	Ghana	Eastern	6.0904	-0.2600	156653
+Gondar	Ethiopia	Amhara	12.6100	37.4600	156230
+Shkodër	Albania	Shkodër	42.0685	19.5189	155767
+Sibiu	Romania	Sibiu	45.7971	24.1371	155565
+Innsbruck	Austria	Tirol	47.2804	11.4100	155214
+Ordu	Turkey	Ordu	41.0004	37.8699	155117
+Sariwon	North Korea	Hwanghae-bukto	38.5070	125.7620	154942
+Antakya	Turkey	Hatay	36.2333	36.1167	154803
+Battambang	Cambodia	Batdâmbâng	13.1000	103.2000	154773
+Mahajanga	Madagascar	Mahajanga	-15.6700	46.3450	154657
+La Serena	Chile	Coquimbo	-29.9000	-71.2500	154521
+Chetumal	Mexico	Quintana Roo	18.5000	-88.3000	154517
+Pathum Thani	Thailand	Pathum Thani	14.0171	100.5333	154412
+San Cristóbal	Dominican Republic	San Cristóbal	18.4160	-70.1090	154040
+Lemosos	Cyprus	Limassol	34.6754	33.0333	154000
+Ilam	Iran	Ilam	33.6304	46.4300	152894
+Uşak	Turkey	Usak	38.6804	29.4200	152862
+San Francisco de Macorís	Dominican Republic	Duarte	19.3000	-70.2500	152538
+Limoges	France	Limousin	45.8300	1.2500	152199
+El Manaqil	Sudan	Gezira	14.2504	32.9800	151827
+Guanare	Venezuela	Portuguesa	9.0500	-69.7500	151642
+Nazareth	Israel	HaZafon	32.7040	35.2955	151459
+Bălți	Moldova	Balti	47.7591	27.9053	151355
+Benguela	Angola	Benguela	-12.5783	13.4072	151226
+Uzhgorod	Ukraine	Transcarpathia	48.6300	22.2500	150832
+Urgentch	Uzbekistan	Khorezm	41.5600	60.6400	150110
+Pattani	Thailand	Pattani	6.8640	101.2500	150000
+M'sila	Algeria	M'Sila	35.7000	4.5450	150000
+Yilan	Taiwan	Yilan	24.7500	121.7500	150000
+Tororo	Uganda	Tororo	0.7104	34.1700	150000
+Keren	Eritrea	Semenawi Keyih Bahri	15.6804	38.4500	150000
+Miaoli	Taiwan	Miaoli	24.5700	120.8200	150000
+Cao Lãnh	Vietnam	Ð?ng Tháp	10.4670	105.6360	149837
+Tirgu Mures	Romania	Mures	46.5582	24.5578	149433
+Perugia	Italy	Umbria	43.1104	12.3900	149125
+Gyumri	Armenia	Shirak	40.7894	43.8475	148381
+Palangkaraya	Indonesia	Kalimantan Tengah	-2.2096	113.9100	148289
+Hamilton	New Zealand	Waikato	-37.7783	175.2896	148200
+Yala	Thailand	Yala	6.5505	101.2851	148140
+Diourbel	Senegal	Diourbel	14.6604	-16.2400	148024
+Lạng Sơn	Vietnam	L?ng Son	21.8460	106.7570	148000
+Jijel	Algeria	Jijel	36.8220	5.7660	148000
+Trang	Thailand	Trang	7.5634	99.6080	147820
+Médéa	Algeria	Médéa	36.2704	2.7700	147707
+Mangyshlak	Kazakhstan	Mangghystau	43.6905	51.1417	147443
+El Progreso	Guatemala	El Progreso	14.8500	-90.0167	147197
+Trondheim	Norway	Sør-Trøndelag	63.4167	10.4167	147139
+Man	Ivory Coast	Dix-Huit Montagnes	7.4004	-7.5500	146974
+Gulu	Uganda	Aswa	2.7800	32.2800	146858
+Gharyan	Libya	Mizdah	32.1704	13.0200	146810
+Ibarra	Ecuador	Imbabura	0.3604	-78.1300	146741
+Matanzas	Cuba	Matanzas	23.0415	-81.5775	146733
+Tabora	Tanzania	Tabora	-5.0200	32.8000	146495
+Dar'a	Syria	Dar`a	32.6250	36.1050	146481
+Brugge	Belgium	Brugge	51.2204	3.2300	146469
+Dawei	Myanmar	Tanintharyi	14.0980	98.1950	146212
+La Ceiba	Honduras	Atlántida	15.7631	-86.7970	145926
+Ayutthaya	Thailand	Phra Nakhon Si Ayutthaya	14.3588	100.5684	145615
+Qairouan	Tunisia	Kairouan	35.6804	10.1000	144522
+Székesfehérvár	Hungary	Fejér	47.1947	18.4081	144319
+Goma	Congo (Kinshasa)	Nord-Kivu	-1.6788	29.2218	144124
+Tizi-Ouzou	Algeria	Tizi Ouzou	36.7117	4.0461	144000
+Kafr el Sheikh	Egypt	Kafr ash Shaykh	31.1090	30.9360	143970
+Ajdabiya	Libya	Ajdabiya	30.7700	20.2200	143833
+Logroño	Spain	La Rioja	42.4704	-2.4300	143698
+Stara Zagora	Bulgaria	Stara Zagora	42.4231	25.6227	143431
+Béchar	Algeria	Béchar	31.6111	-2.2300	143382
+Kenema	Sierra Leone	Eastern	7.8804	-11.1900	143137
+Amiens	France	Picardie	49.9004	2.3000	143086
+Cape Coast	Ghana	Central	5.1104	-1.2500	143015
+Play Ku	Vietnam	Gia Lai	13.9833	108.0000	142900
+Cajamarca	Peru	Cajamarca	-7.1500	-78.5300	142665
+Massawa	Eritrea	Debub	15.6101	39.4500	142564
+Durrës	Albania	Durrës	41.3178	19.4482	142432
+Saïda	Algeria	Saïda	34.8404	0.1400	142213
+Ciego de Ávila	Cuba	Ciego de Ávila	21.8400	-78.7619	142027
+Arnhem	Netherlands	Gelderland	51.9880	5.9230	141674
+Phuket	Thailand	Phuket	7.8765	98.3815	141618
+Melilla	Spain	Melilla	35.3000	-2.9500	141308
+Ghazni	Afghanistan	Ghazni	33.5633	68.4178	141000
+As Salt	Jordan	Balqa	32.0392	35.7272	140689
+Labé	Guinea	Labe	11.3200	-12.3000	140575
+Bordj Bou Arréridj	Algeria	Bordj Bou Arreridj	36.0777	4.7647	140000
+Bizerte	Tunisia	Bizerte	37.2904	9.8550	139843
+Myitkyina	Myanmar	Kachin	25.3596	97.3928	139100
+Chinandega	Nicaragua	Chinandega	12.6304	-87.1300	139023
+Tan An	Vietnam	Long An	10.5337	106.4167	137498
+Cerro de Pasco	Peru	Pasco	-10.6900	-76.2700	137232
+Iraklio	Greece	Kriti	35.3250	25.1305	137154
+Oulu	Finland	Northern Ostrobothnia	65.0000	25.4700	136752
+Baia Mare	Romania	Maramures	47.6595	23.5791	136553
+Győr	Hungary	Gyor-Moson-Sopron	47.7004	17.6300	136081
+Lira	Uganda	Lira	2.2604	32.8900	135445
+May Pen	Jamaica	Clarendon	17.9666	-77.2333	135142
+Springfield	United States of America	Illinois	39.8200	-89.6500	134715
+'s-Hertogenbosch	Netherlands	Noord-Brabant	51.6833	5.3167	134520
+Šiauliai	Lithuania	Šiauliai	55.9386	23.3250	133528
+Riohacha	Colombia	La Guajira	11.5403	-72.9100	133186
+Musoma	Tanzania	Mara	-1.4896	33.8000	133156
+Uppsala	Sweden	Uppsala	59.8601	17.6400	133117
+Awasa	Ethiopia	Southern Nations, Nationalities and Peoples	7.0600	38.4770	133097
+Moçâmedes	Angola	Namibe	-15.1900	12.1600	132900
+Topeka	United States of America	Kansas	39.0500	-95.6700	132091
+St. John's	Canada	Newfoundland and Labrador	47.5850	-52.6810	131469
+Opole	Poland	Opole	50.6850	17.9313	131412
+Tra Vinh	Vietnam	TrM Vinh	9.9340	106.3340	131360
+Lae	Papua New Guinea	Morobe	-6.7330	146.9900	131052
+Buzău	Romania	Buzau	45.1565	26.8065	130954
+Ninh Bình	Vietnam	Ninh Bmnh	20.2543	105.9750	130517
+Florencia	Colombia	Caquetá	1.6104	-75.6200	130337
+Masaya	Nicaragua	Masaya	11.9690	-86.0950	130113
+Baydhabo	Somalia	Bay	3.1200	43.6500	129839
+Tokat	Turkey	Tokat	40.3060	36.5630	129702
+Erzincan	Turkey	Erzincan	39.7527	39.4928	129407
+Tete	Mozambique	Tete	-16.1700	33.5800	129316
+Copiapó	Chile	Atacama	-27.3600	-70.3400	129280
+Shahrekord	Iran	Chahar Mahall and Bakhtiari	32.3210	50.8540	129153
+Kokshetau	Kazakhstan	Aqmola	53.3000	69.4200	128873
+Idlib	Syria	Idlib	35.9297	36.6317	128840
+Xai-Xai	Mozambique	Gaza	-25.0400	33.6400	128805
+Larissa	Greece	Thessalia	39.6304	22.4200	128758
+Besançon	France	Franche-Comté	47.2300	6.0300	128426
+Sakakah	Saudi Arabia	Al Jawf	30.0000	40.1333	128332
+Jima	Ethiopia	Addis Ababa	7.6800	36.8300	128306
+Manzanillo	Cuba	Granma	20.3438	-77.1166	128188
+Al Hasakah	Syria	Hasaka (Al Haksa)	36.4833	40.7500	128100
+Darnah	Libya	Al Qubbah	32.7648	22.6391	127974
+Divo	Ivory Coast	Sud-Bandama	5.8390	-5.3600	127867
+Port Blair	India	Andaman and Nicobar	11.6670	92.7360	127562
+Elbląg	Poland	Warmian-Masurian	54.1900	19.4027	127558
+Panevežys	Lithuania	Panevezio	55.7400	24.3700	127405
+Wau	South Sudan	West Bahr-al-Ghazal	7.7000	27.9900	127384
+Lafia	Nigeria	Nassarawa	8.4904	8.5200	127236
+Sancti Spíritus	Cuba	Sancti Spíritus	21.9301	-79.4425	127069
+Gafsa	Tunisia	Gafsa	34.4204	8.7800	126803
+Edirne	Turkey	Edirne	41.6704	26.5700	126470
+Songea	Tanzania	Ruvuma	-10.6800	35.6500	126449
+Tây Ninh	Vietnam	Tây Ninh	11.3230	106.1470	126370
+Loja	Ecuador	Loja	-3.9900	-79.2100	126368
+Montego Bay	Jamaica	Saint James	18.4667	-77.9167	126008
+Magway	Myanmar	Magway	20.1445	94.9196	125973
+Malanje	Angola	Malanje	-9.5400	16.3400	125856
+Gashua	Nigeria	Yobe	12.8705	11.0400	125817
+Leeuwarden	Netherlands	Friesland	53.2504	5.7834	125778
+Lubango	Angola	Huíla	-14.9100	13.4900	125632
+Semnan	Iran	Semnan	35.5548	53.3743	124826
+Nueva San Salvador	El Salvador	La Libertad	13.6740	-89.2900	124694
+Mỹ Tho	Vietnam	B?n Tre	10.3504	106.3500	124143
+Charleston	United States of America	West Virginia	38.3497	-81.6327	123799
+Higuey	Dominican Republic	La Altagracia	18.6160	-68.7080	123787
+Guelma	Algeria	Guelma	36.4660	7.4280	123590
+Gagnoa	Ivory Coast	Fromager	6.1504	-5.8800	123184
+Ségou	Mali	Ségou	13.4400	-6.2600	122952
+San Fernando de Apure	Venezuela	Apure	7.9000	-67.4699	122701
+Maastricht	Netherlands	Limburg	50.8530	5.6770	122378
+Tekirdağ	Turkey	Tekirdag	40.9909	27.5100	122287
+Aalborg	Denmark	Nordjylland	57.0337	9.9166	122219
+Tauranga	New Zealand	Bay of Plenty	-37.6964	176.1536	121500
+Karaman	Turkey	Karaman	37.1815	33.2150	120399
+Puerto Plata	Dominican Republic	Puerto Plata	19.7902	-70.6902	119897
+Maxixe	Mozambique	Inhambane	-23.8660	35.3886	119868
+Tetovo	North Macedonia	Tetovo	42.0092	20.9701	119132
+Pleven	Bulgaria	Pleven	43.4238	24.6134	118675
+Zielona Góra	Poland	Lubusz	51.9504	15.5000	118433
+Anuradhapura	Sri Lanka	Anuradhapura	8.3500	80.3833	118302
+Bandundu	Congo (Kinshasa)	Bandundu	-3.3100	17.3800	118211
+Setúbal	Portugal	Lisboa	38.5300	-8.9000	117974
+Nakhon Pathom	Thailand	Nakhon Pathom	13.8180	100.0640	117927
+Sokodé	Togo	Centre	8.9905	1.1500	117811
+Agadez	Niger	Agadez	16.9959	7.9828	117770
+Jalingo	Nigeria	Taraba	8.9004	11.3600	117757
+Dunedin	New Zealand	Otago	-45.8854	170.4910	117700
+Punta Arenas	Chile	Magallanes y Antártica Chilena	-53.1650	-70.9400	117430
+Chiang Rai	Thailand	Chiang Rai	19.9119	99.8265	117127
+Kindia	Guinea	Kindia	10.0600	-12.8700	117062
+Gao	Mali	Gao	16.2666	-0.0500	116967
+Port-Gentil	Gabon	Ogooué-Maritime	-0.7200	8.7800	116836
+Puno	Peru	Callao	-15.8330	-70.0333	116552
+Boké	Guinea	Boke	10.9400	-14.3000	116270
+Cherkessk	Russia	Karachay-Cherkess	44.2904	42.0600	116224
+Tahoua	Niger	Tahoua	14.9000	5.2599	115956
+Inhambane	Mozambique	Inhambane	-23.8580	35.3398	115776
+Toliara	Madagascar	Toliary	-23.3568	43.6900	115319
+Goulimine	Morocco	Guelmim - Es-Semara	28.9800	-10.0700	115267
+Kulob	Tajikistan	Khatlon	37.9212	69.7757	115164
+Nabeul	Tunisia	Nabeul	36.4603	10.7300	115149
+Botoșani	Romania	Botosani	47.7484	26.6597	114783
+Kuito	Angola	Bié	-12.3800	16.9400	114286
+Siirt	Turkey	Siirt	37.9440	41.9330	114034
+Kankan	Guinea	Kankan	10.3900	-9.3100	114009
+Kecskemét	Hungary	Bács-Kiskun	46.9000	19.7000	113895
+Laghouat	Algeria	Laghouat	33.8100	2.8800	113872
+Bærum	Norway	Akershus	59.9135	11.3472	113659
+Satu Mare	Romania	Satu Mare	47.7920	22.8850	112490
+Guanajuato	Mexico	Guanajuato	21.0204	-101.2800	112200
+Nakhon Sawan	Thailand	Nakhon Sawan	15.7000	100.0700	111915
+Iringa	Tanzania	Iringa	-7.7696	35.6900	111820
+Zwolle	Netherlands	Overijssel	52.5240	6.0970	111805
+Kandy	Sri Lanka	Kandy	7.2800	80.6700	111701
+Santa Rosa	Argentina	La Pampa	-36.6200	-64.3000	111424
+Jawhar	Somalia	Shabeellaha Dhexe	2.7670	45.5166	111308
+Balkanabat	Turkmenistan	Balkan	39.5124	54.3649	110827
+Pemba	Mozambique	Cabo Delgado	-12.9830	40.5323	110643
+Volos	Greece	Thessalia	39.3700	22.9500	110632
+Manzini	eSwatini	Manzini	-26.4950	31.3880	110537
+Mzuzu	Malawi	Mzimba	-11.4600	34.0200	110201
+Bouïra	Algeria	Bouira	36.3805	3.9000	110144
+David	Panama	Chiriquí	8.4333	-82.4333	110037
+Lichinga	Mozambique	Nassa	-13.3000	35.2400	109839
+Kandi	Benin	Alibori	11.1304	2.9400	109701
+Szombathely	Hungary	Vas	47.2253	16.6287	109518
+Siem Reap	Cambodia	Siemréab	13.3666	103.8500	109398
+Szolnok	Hungary	Jász-Nagykun-Szolnok	47.1864	20.1794	109261
+Tumbes	Peru	Tumbes	-3.5700	-80.4600	109223
+Matagalpa	Nicaragua	Matagalpa	12.9171	-85.9167	109089
+Soubré	Ivory Coast	Bas-Sassandra	5.7904	-6.6100	108933
+Kaposvár	Hungary	Somogy	46.3670	17.8000	108528
+Mopti	Mali	Mopti	14.4900	-4.1800	108456
+Trincomalee	Sri Lanka	Trincomalee	8.5690	81.2330	108420
+Kyzyl	Russia	Tuva	51.7067	94.3831	108240
+Mascara	Algeria	Mascara	35.4004	0.1400	108230
+Birnin Kebbi	Nigeria	Kebbi	12.4504	4.1999	108164
+Estelí	Nicaragua	Estelí	13.0900	-86.3600	107839
+Trento	Italy	Trentino-Alto Adige	46.0804	11.1200	107808
+Escuintla	Guatemala	Escuintla	14.3004	-90.7800	107638
+Rimnicu Vilcea	Romania	Vâlcea	45.1100	24.3830	107558
+Shinyanga	Tanzania	Shinyanga	-3.6596	33.4200	107362
+Västerås	Sweden	Västmanland	59.6300	16.5400	107194
+Louangphrabang	Laos	Louangphrabang	19.8845	102.1416	107142
+Pardubice	Czechia	Královéhradecký	50.0404	15.7600	107064
+Ratchaburi	Thailand	Ratchaburi	13.5419	99.8215	106996
+Elista	Russia	Kalmyk	46.3287	44.2087	106971
+Douliou	Taiwan	Yunlin	23.7075	120.5439	106653
+Burco	Somaliland		9.5204	45.5400	106593
+Coimbra	Portugal	Coimbra	40.2004	-8.4167	106582
+Drobeta-Turnu Severin	Romania	Mehedinti	44.6459	22.6659	106578
+Namur	Belgium	Namur	50.4704	4.8700	106284
+Suceava	Romania	Suceava	47.6377	26.2593	105796
+Salto	Uruguay	Salto	-31.3903	-57.9687	105690
+Sadah	Yemen	Sa`dah	16.9398	43.8498	105542
+Assab	Eritrea	Debubawi Keyih Bahri	13.0100	42.7300	105496
+Kon Tum	Vietnam	Qu?ng Nam	14.3838	107.9833	105489
+Hoa Binh	Vietnam	Hòa Bình	20.8137	105.3383	105260
+Granada‎	Nicaragua	Granada	11.9337	-85.9500	105219
+Jizan	Saudi Arabia	Jizan	16.9066	42.5566	105198
+Focșani	Romania	Vrancea	45.6966	27.1865	105112
+Nong Khai	Thailand	Nong Khai	17.8733	102.7479	104505
+Mmabatho	South Africa	North West	-25.8300	25.6100	104428
+Zhezqazghan	Kazakhstan	Qaraghandy	47.7800	67.7700	104357
+Abengourou	Ivory Coast	Moyen-Comoe	6.7304	-3.4900	104020
+Ad-Damir	Sudan	River Nile	17.5900	33.9600	103941
+Loubomo	Congo (Brazzaville)	Niari	-4.1796	12.6700	103894
+Gardiz	Afghanistan	Paktya	33.6001	69.2146	103601
+Matruh	Egypt	Matruh	31.3504	27.2300	103470
+Vĩnh Long	Vietnam	Vinh Long	10.2560	105.9640	103314
+Pedro Juan Caballero	Paraguay	Amambay	-22.5446	-55.7600	102787
+Pakxe	Laos	Champasak	15.1221	105.8183	102775
+Piatra-Neamt	Romania	Neamt	46.9400	26.3830	102688
+Liberec	Czechia	Liberecký	50.8000	15.0800	102175
+Olomouc	Czechia	Moravskoslezský	49.6300	17.2500	101268
+Tartu	Estonia	Tartu	58.3839	26.7099	101092
+Oum el Bouaghi	Algeria	Oum el Bouaghi	35.8500	7.1500	100821
+Ancona	Italy	Marche	43.6004	13.4999	100507
+Bukoba	Tanzania	Kagera	-1.3196	31.8000	100504
+Kpalimé	Togo	Plateaux	6.9004	0.6300	100479
+Sabha	Libya	Sabha	27.0333	14.4333	100249
+Chanthaburi	Thailand	Chanthaburi	12.6133	102.0979	99819
+Galle	Sri Lanka	Galle	6.0300	80.2400	99478
+Choluteca	Honduras	Choluteca	13.3007	-87.1908	99429
+Giresun	Turkey	Giresun	40.9130	38.3900	98864
+České Budějovice	Czechia	Jihoceský	48.9800	14.4600	98851
+Örebro	Sweden	Orebro	59.2803	15.2200	98573
+Jyväskylä	Finland	Central Finland	62.2603	25.7500	98136
+Slavonski Brod	Croatia	Brodsko-Posavska	45.1603	18.0156	97718
+Mangochi	Malawi	Mangochi	-14.4596	35.2700	97711
+L'Ariana	Tunisia	Manubah	36.8667	10.2000	97687
+Târgu Jiu	Romania	Gorj	45.0450	23.2740	97179
+Yasuj	Iran	Kohgiluyeh and Buyer Ahmad	30.6590	51.5940	96786
+Linköping	Sweden	Östergötland	58.4100	15.6299	96732
+Schwerin	Germany	Mecklenburg-Vorpommern	53.6333	11.4167	96641
+Bolu	Turkey	Bolu	40.7363	31.6061	96629
+Mtwara	Tanzania	Mtwara	-10.2696	40.1900	96602
+Yên Bái	Vietnam	Yên Bái	21.7050	104.8750	96540
+Half Way Tree	Jamaica	Saint Andrew	18.0333	-76.8000	96494
+Sliven	Bulgaria	Sliven	42.6794	26.3300	96368
+Yola	Nigeria	Adamawa	9.2100	12.4800	96006
+Mekele	Ethiopia	Tigray	13.5000	39.4700	95856
+Guliston	Uzbekistan	Sirdaryo	40.4957	68.7907	95520
+Magadan	Russia	Maga Buryatdan	59.5750	150.8100	95282
+Catanzaro	Italy	Calabria	38.9004	16.6000	95251
+Hradec Králové	Czechia	Královéhradecký	50.2060	15.8120	95195
+Osijek	Croatia	Osjecko-Baranjska	45.5504	18.6800	95077
+Al Aqabah	Jordan	Aqaba	29.5270	35.0777	95048
+Latacunga	Ecuador	Cotopaxi	-0.9296	-78.6100	94972
+Dobrich	Bulgaria	Dobrich	43.5851	27.8400	94831
+Naxcivan	Azerbaijan	Naxçivan	39.2092	45.4122	94788
+Prešov	Slovakia	Prešov	48.9997	21.2394	94718
+Kırşehir	Turkey	Kirsehir	39.1420	34.1710	94336
+Al Fujayrah	United Arab Emirates	Fujayrah	25.1234	56.3375	94163
+Usti Nad Labem	Czechia	Liberecký	50.6630	14.0810	94105
+Nazran	Russia	Ingush	43.2330	44.7830	93357
+Sheberghan	Afghanistan	Jawzjan	36.6580	65.7383	93241
+Darwin	Australia	Northern Territory	-12.4254	130.8500	93080
+Ho	Ghana	Volta	6.6004	0.4700	93044
+Quibdó	Colombia	Chocó	5.6904	-76.6600	92780
+Santa Fe	United States of America	New Mexico	35.6869	-105.9372	92681
+Tulcea	Romania	Constanta	45.1993	28.7967	92475
+Santiago de Compostela	Spain	Galicia	42.8829	-8.5411	92430
+Dhangarhi	Nepal	Achham	28.6950	80.5930	92294
+Kohima	India	Nagaland	25.6670	94.1166	92113
+Kuopio	Finland	Eastern Finland	62.8943	27.6949	91900
+Cabinda	Angola	Cabinda	-5.5596	12.1900	91791
+Mons	Belgium	Hainaut	50.4460	3.9390	91277
+Niğde	Turkey	Nigde	37.9760	34.6940	91039
+Drammen	Norway	Buskerud	59.7572	10.1907	90722
+Klagenfurt	Austria	Kärnten	46.6203	14.3100	90610
+Phetchaburi	Thailand	Phetchaburi	13.1133	99.9412	90497
+Barahona	Dominican Republic	Barahona	18.2004	-71.1000	90128
+Buea	Cameroon	Sud-Ouest	4.1550	9.2310	90088
+Limerick	Ireland	Limerick	52.6647	-8.6230	90054
+Francistown	Botswana	Central	-21.1700	27.5000	89979
+Jönköping	Sweden	Jönköping	57.7713	14.1650	89780
+Vlorë	Albania	Vlorë	40.4774	19.4982	89546
+Ad Dakhla	Morocco	Oued el Dahab	23.7141	-15.9368	89292
+Tambacounda	Senegal	Tambacounda	13.7804	-13.6800	89212
+Sumbawanga	Tanzania	Rukwa	-7.9596	31.6200	89161
+Târgoviște	Romania	Dâmbovita	44.9380	25.4590	88435
+Taldyqorghan	Kazakhstan	Almaty	45.0000	78.4000	88380
+Coronel Oviedo	Paraguay	Caaguazú	-25.4500	-56.4400	88101
+Yozgat	Turkey	Yozgat	39.8180	34.8150	87881
+Ebolowa	Cameroon	Sud	2.9000	11.1500	87875
+Ağrı	Turkey	Agri	39.7198	43.0513	87854
+Çanakkale	Turkey	Çanakkale	40.1459	26.4064	87791
+San Juan De Los Morros	Venezuela	Guárico	9.9010	-67.3540	87739
+Makeni	Sierra Leone	Northern	8.8804	-12.0500	87679
+Žilina	Slovakia	Žilinský	49.2198	18.7494	87625
+Gitarama	Rwanda	Southern	-2.0696	29.7600	87613
+Koudougou	Burkina Faso	Boulkiemdé	12.2505	-2.3700	87347
+Shumen	Bulgaria	Shumen	43.2700	26.9294	87283
+Lokossa	Benin	Mono	6.6150	1.7150	86971
+Huaraz	Peru	Ancash	-9.5300	-77.5300	86934
+Nouadhibou	Mauritania	Dakhlet Nouadhibou	20.9000	-17.0560	86738
+Ruhengeri	Rwanda	Northern	-1.4996	29.6300	86685
+Bitola	North Macedonia	Bitola	41.0391	21.3395	86528
+Ioanina	Greece	Ipeiros	39.6679	20.8509	86304
+Huehuetenango	Guatemala	Huehuetenango	15.3204	-91.4700	85992
+Chipata	Zambia	Eastern	-13.6296	32.6400	85963
+Poitier	France	Poitou-Charentes	46.5833	0.3333	85960
+Río Gallegos	Argentina	Santa Cruz	-51.6333	-69.2166	85700
+Chumphon	Thailand	Chumphon	10.5127	99.1872	85686
+Louga	Senegal	Louga	15.6104	-16.2500	85075
+Limón	Costa Rica	Limón	10.0000	-83.0333	85001
+Savannakhet	Laos	Savannakhét	16.5376	104.7730	84898
+Sumenep	Indonesia	Jawa Timur	-7.0049	113.8496	84656
+Trinidad	Bolivia	El Beni	-14.8334	-64.9000	84259
+Mbarara	Uganda	Kashari	-0.5996	30.6500	83700
+Gisenyi	Rwanda	Western	-1.6847	29.2629	83623
+Ouidah	Benin	Atlantique	6.3604	2.0900	83503
+Reșița	Romania	Caras-Severin	45.2970	21.8865	83324
+Kampong Cham	Cambodia	Kâmpóng Cham	12.0004	105.4500	83233
+Tulcán	Ecuador	Carchi	0.8220	-77.7320	83000
+Antsiranana	Madagascar	Antsiranana	-12.2765	49.3115	82937
+Amasya	Turkey	Amasya	40.6537	35.8330	82896
+Muş	Turkey	Mus	38.7490	41.4969	82536
+Nan	Thailand	Nan	18.7868	100.7715	82483
+Pernik	Bulgaria	Pernik	42.6100	23.0227	82467
+Chimaltenango	Guatemala	Chimaltenango	14.6620	-90.8200	82370
+Banská Bystrica	Slovakia	Banskobystrický	48.7333	19.1500	82336
+Kilis	Turkey	Gaziantep	36.7204	37.1200	82301
+Fier	Albania	Fier	40.7300	19.5730	82297
+Asela	Ethiopia	Addis Ababa	7.9504	39.1399	82240
+Bolgatanga	Ghana	Upper East	10.7904	-0.8500	82177
+Abomey	Benin	Zou	7.1904	1.9900	82154
+Agboville	Ivory Coast	Agnéby	5.9403	-4.2800	81770
+Bistrița	Romania	Bistrita-Nasaud	47.1380	24.5130	81318
+Annapolis	United States of America	Maryland	38.9783	-76.4925	81300
+Zomba	Malawi	Zomba	-15.3900	35.3100	80932
+Natitingou	Benin	Atakora	10.3204	1.3900	80892
+Hobart	Australia	Tasmania	-42.8500	147.2950	80870
+Atakpamé	Togo	Plateaux	7.5300	1.1200	80683
+Bingöl	Turkey	Bingöl	38.8850	40.4980	80568
+Al Karak	Jordan	Karak	31.1851	35.7047	80062
+Nabatiye et Tahta	Lebanon	An Nabatiyah	33.3833	35.4500	80000
+Prachin Buri	Thailand	Prachin Buri	14.0572	101.3768	79757
+Khaskovo	Bulgaria	Haskovo	41.9438	25.5633	79699
+Erdenet	Mongolia	Orhon	49.0533	104.1183	79647
+Ouahigouya	Burkina Faso	Yatenga	13.5704	-2.4200	79504
+Paysandú	Uruguay	Paysandú	-32.3300	-58.0800	79016
+Slatina	Romania	Olt	44.4350	24.3710	78988
+Sagaing	Myanmar	Sagaing	21.8800	95.9620	78739
+Hania	Greece	Kriti	35.5122	24.0156	78728
+Ceuta	Spain	Ceuta	35.8890	-5.3070	78674
+Umeå	Sweden	Västerbotten	63.8300	20.2400	78197
+Zahlé	Lebanon	Mount Lebanon	33.8501	35.9042	78145
+Wa	Ghana	Upper West	10.0604	-2.5000	78107
+Gangtok	India	Sikkim	27.3333	88.6166	77900
+Hakkâri	Turkey	Hakkari	37.5744	43.7408	77699
+Kars	Turkey	Kars	40.6085	43.0975	77486
+Kayes	Mali	Kayes	14.4500	-11.4400	77207
+San Carlos	Venezuela	Cojedes	9.6580	-68.5900	77192
+Butare	Rwanda	Southern	-2.5896	29.7300	77000
+Thakhek	Laos	Khammouan	17.4112	104.8361	76928
+San Felipe	Venezuela	Yaracuy	10.3360	-68.7460	76766
+Uttaradit	Thailand	Uttaradit	17.6316	100.0972	76630
+Masvingo	Zimbabwe	Masvingo	-20.0596	30.8200	76311
+Babahoyo	Ecuador	Los Rios	-1.7996	-79.5400	76279
+Kasserine	Tunisia	Kasssrine	35.2167	8.7167	76243
+Tuban	Indonesia	Jawa Timur	-6.8995	112.0500	76242
+Sakhon Nakhon	Thailand	Sakon Nakhon	17.1679	104.1479	76237
+Birobidzhan	Russia	Yevrey	48.7974	132.9508	76146
+Dover	United States of America	Delaware	39.1581	-75.5247	76039
+Tamanrasset	Algeria	Tamanghasset	22.7850	5.5228	76000
+Galway	Ireland	Galway	53.2724	-9.0488	75594
+Nevşehir	Turkey	Nevsehir	38.6240	34.7240	75527
+Kompong Chhnang	Cambodia	Kâmpóng Chhnang	12.2505	104.6666	75244
+Bombo	Uganda	Bamunanika	0.5833	32.5333	75000
+Toledo	Spain	Castilla-La Mancha	39.8670	-4.0167	74632
+Karlstad	Sweden	Värmland	59.3671	13.4999	74141
+Prey Veng	Cambodia	Prey Ving	11.4840	105.3240	74000
+Kiffa	Mauritania	Assaba	16.6200	-11.4000	73930
+Farah	Afghanistan	Farah	32.3917	62.0968	73647
+Onitsha	Nigeria	Anambra	6.1404	6.7800	73374
+Skien	Norway	Telemark	59.2000	9.6000	73330
+Bonao	Dominican Republic	Monseñor Nouel	18.9420	-70.4090	73269
+Călărași	Romania	Calarasi	44.2063	27.3259	73224
+Nekemte	Ethiopia	Addis Ababa	9.0905	36.5300	73018
+San Juan	Dominican Republic	San Juan	18.8089	-71.2309	72950
+Cheyenne	United States of America	Wyoming	41.1400	-104.8197	72927
+Quảng Trị	Vietnam	Qu?ng Tr?	16.7504	107.2000	72722
+As Suwayda	Syria	As Suwayda'	32.7004	36.5666	72248
+Chalkida	Greece	Stereá Elláda	38.4640	23.6124	71842
+Kalamata	Greece	Peloponnisos	37.0389	22.1142	71823
+Vratsa	Bulgaria	Vratsa	43.2100	23.5625	71633
+Monastir	Tunisia	Monastir	35.7307	10.7673	71546
+Çankırı	Turkey	Çankiri	40.6070	33.6210	71379
+Mardin	Turkey	Mardin	37.3115	40.7427	71373
+Zadar	Croatia	Zadarska	44.1201	15.2623	71258
+Salima	Malawi	Salima	-13.7829	34.4333	71181
+Mamou	Guinea	Mamou	10.3804	-12.1000	71153
+Comayagua	Honduras	Comayagua	14.4604	-87.6500	71142
+Muyinga	Burundi	Muyinga	-2.8523	30.3173	71076
+Saraburi	Thailand	Saraburi	14.5304	100.8800	70769
+Debre Markos	Ethiopia	Amhara	10.3400	37.7200	70758
+Byumba	Rwanda	Northern	-1.5796	30.0600	70593
+Saint Gallen	Switzerland	Sankt Gallen	47.4230	9.3620	70572
+Tatabánya	Hungary	Komárom-Esztergom	47.5500	18.4330	70541
+Kastamonu	Turkey	Kastamonu	41.3890	33.7830	70402
+Sunyani	Ghana	Brong Ahafo	7.3360	-2.3360	70299
+Châu Đốc	Vietnam	An Giang	10.7004	105.1167	70239
+Karakol	Kyrgyzstan	Ysyk-Köl	42.4920	78.3818	70171
+Lobatse	Botswana	South-East	-25.2196	25.6800	69804
+Trnava	Slovakia	Trnavský	48.3666	17.6000	69785
+Totonicapán	Guatemala	Totonicapán	14.9140	-91.3580	69734
+Arba Minch	Ethiopia	Southern Nations, Nationalities and Peoples	6.0400	37.5500	69622
+Tuy Hòa	Vietnam	Phú Yên	13.0820	109.3160	69596
+Kolda	Senegal	Kolda	12.9104	-14.9500	69267
+Arauca	Colombia	Arauca	7.0907	-70.7616	69264
+Vaslui	Romania	Vaslui	46.6333	27.7333	69225
+Hasselt	Belgium	Limburg	50.9640	5.4840	69222
+Azogues	Ecuador	Cañar	-2.7400	-78.8400	69087
+Giurgiu	Romania	Giurgiu	43.9300	25.8400	69067
+Potenza	Italy	Basilicata	40.6420	15.7990	69060
+Timbuktu	Mali	Timbuktu	16.7666	-3.0166	68872
+Al Ahmadi	Kuwait	Al Ahmadi	29.0769	48.0838	68763
+Gävle	Sweden	Gävleborg	60.6670	17.1666	68635
+L'Aquila	Italy	Abruzzo	42.3504	13.3900	68503
+Türkmenbaşy	Turkmenistan	Balkan	40.0230	52.9697	68292
+Narathiwat	Thailand	Narathiwat	6.4318	101.8214	68112
+Garissa	Kenya	North-Eastern	-0.4396	39.6700	67861
+Deva	Romania	Hunedoara	45.8833	22.9167	67802
+Khanty Mansiysk	Russia	Khanty-Mansiy	61.0015	69.0015	67800
+Dimbokro	Ivory Coast	N'zi-Comoé	6.6505	-4.7100	67349
+Kasese	Uganda	Kasese	0.2325	29.9883	67269
+Lao Chi	Vietnam	Lào Cai	22.5014	103.9660	67206
+Puerto Maldonado	Peru	Madre de Dios	-12.6000	-69.1833	67155
+Mbaïki	Central African Republic	Lobaye	3.8704	18.0000	67132
+Kissidougou	Guinea	Faranah	9.1905	-10.1200	66815
+Baní	Dominican Republic	Peravia	18.2800	-70.3310	66709
+Lahij	Yemen	Lahij	13.0582	44.8838	66288
+Burdur	Turkey	Burdur	37.7167	30.2833	66158
+Hastings	New Zealand	Gisborne	-39.6382	176.8368	66100
+Alba Lulia	Romania	Alba	46.0770	23.5800	66085
+Panaji	India	Goa	15.4920	73.8180	65586
+Masaka	Uganda	Masaka	-0.3296	31.7300	65373
+Békéscsaba	Hungary	Békés	46.6720	21.1010	65206
+Cobán	Guatemala	Alta Verapaz	15.4700	-90.3800	65194
+Solwezi	Zambia	North-Western	-12.1796	26.4000	65000
+Saki	Azerbaijan	S?ki	41.1923	47.1705	64968
+Feyzabad	Afghanistan	Badakhshan	37.1298	70.5792	64704
+Mazatenango	Guatemala	Suchitepéquez	14.5304	-91.5100	64652
+Nepalganj	Nepal	Banke	28.0503	81.6167	64400
+Taloqan	Afghanistan	Takhar	36.7300	69.5400	64256
+Bismarck	United States of America	North Dakota	46.8083	-100.7833	63871
+Kangar	Malaysia	Perlis	6.4330	100.1900	63869
+Ramla	Israel	HaMerkaz	31.9167	34.8667	63860
+Kristiansand	Norway	Vest-Agder	58.1666	8.0000	63814
+Kanchanaburi	Thailand	Kanchanaburi	14.0174	99.5220	63699
+Samut Sakhon	Thailand	Samut Sakhon	13.5360	100.2740	63498
+Kakamega	Kenya	Western	0.2904	34.7300	63426
+Cahul	Moldova	Cahul	45.9079	28.1944	63407
+Bhairawa	Nepal	Lumbini	27.5333	83.3833	63367
+Molepolole	Botswana	Kweneng	-24.4000	25.5100	63248
+Zalău	Romania	Salaj	47.1750	23.0630	63232
+Bossangoa	Central African Republic	Ouham	6.4837	17.4500	63064
+Belize City	Belize	Belize	17.4987	-88.1884	63028
+Beledweyne	Somalia	Hiiraan	4.7400	45.2000	62945
+Bitlis	Turkey	Bitlis	38.3940	42.1230	62811
+Tataouine	Tunisia	Tataouine	33.0000	10.4667	62577
+Surin	Thailand	Surin	14.8868	103.4915	62536
+Singida	Tanzania	Singida	-4.8196	34.7400	62432
+Assen	Netherlands	Drenthe	53.0000	6.5500	62237
+Bambari	Central African Republic	Ouaka	5.7620	20.6672	62098
+Veszprém	Hungary	Veszprém	47.0910	17.9110	62023
+Madang	Papua New Guinea	Madang	-5.2248	145.7853	62023
+Zalaegerszeg	Hungary	Zala	46.8440	16.8400	61898
+Bamian	Afghanistan	Bamyan	34.8211	67.5210	61863
+Bassar	Togo	Kara	9.2610	0.7890	61845
+Moca	Dominican Republic	Espaillat	19.3970	-70.5230	61834
+Berbérati	Central African Republic	Mambéré-Kadéï	4.2500	15.7800	61815
+Chinhoyi	Zimbabwe	Mashonaland West	-17.3596	30.1800	61739
+Medenine	Tunisia	MUdenine	33.4000	10.4167	61705
+Cayenne	France	Guinaa	4.9330	-52.3300	61550
+Gaalkacyo	Somalia	Mudug	6.7700	47.4300	61200
+Yopal	Colombia	Casanare	5.3470	-72.4060	61029
+Bouaflé	Ivory Coast	Marahoué	6.9780	-5.7480	60962
+Nelson	New Zealand	Nelson	-41.2926	173.2474	60800
+San Fernando	Chile	Libertador General Bernardo O'Higgins	-34.5800	-70.9900	60746
+Sfintu-Gheorghe	Romania	Covasna	45.8680	25.7930	60677
+Lokoja	Nigeria	Kogi	7.8004	6.7399	60579
+Banfora	Burkina Faso	Komoé	10.6304	-4.7600	60288
+Mbanza-Congo	Angola	Zaire	-6.2696	14.2400	60182
+Laascaanood	Somaliland		8.4333	47.3167	60100
+Uíge	Angola	Uíge	-7.6200	15.0500	60008
+Gorno Altaysk	Russia	Gorno-Altay	51.9613	85.9577	59868
+Nkhotakota	Malawi	Nkhotakota	-12.9163	34.3000	59854
+Växjö	Sweden	Kronoberg	56.8837	14.8167	59600
+Leticia	Colombia	Amazonas	-4.2012	-69.9553	59575
+Béja	Tunisia	Béja	36.7304	9.1900	59567
+Truc Giang	Vietnam	B?n Tre	10.2350	106.3750	59442
+Kavala	Greece	Anatoliki Makedonia kai Thraki	40.9412	24.4018	59240
+Azua	Dominican Republic	Azua	18.4540	-70.7290	59139
+Viedma	Argentina	Ciudad de Buenos Aires	-40.8000	-63.0000	59122
+Concepción	Paraguay	Concepción	-23.4064	-57.4344	59118
+Mt.  Hagen	Papua New Guinea	Western Highlands	-5.8632	144.2168	59064
+Kamphaeng Phet	Thailand	Kamphaeng Phet	16.4730	99.5290	58787
+Embu	Kenya	Eastern	-0.5196	37.4500	58620
+Chaiyaphum	Thailand	Chaiyaphum	15.8040	102.0386	58350
+Bondoukou	Ivory Coast	Zanzan	8.0304	-2.8000	58297
+Korçë	Albania	Korçë	40.6167	20.7667	58259
+San Andrés	Colombia		12.5621	-81.6903	58257
+Kırklareli	Turkey	Kirklareli	41.7430	27.2260	58223
+Hai Duong	Vietnam	H?i Duong	20.9420	106.3310	58030
+Ushuaia	Argentina	Tierra del Fuego	-54.7900	-68.3100	58028
+Napier	New Zealand	Gisborne	-39.4900	176.9265	57800
+Lop Buri	Thailand	Lop Buri	14.8040	100.6186	57761
+Carson City	United States of America	Nevada	39.1638	-119.7664	57341
+Al Mafraq	Jordan	Mafraq	32.2833	36.2333	57118
+Puntarenas	Costa Rica	Puntarenas	9.9702	-84.8336	57102
+Mafetang	Lesotho	Mafeteng	-29.8166	27.2500	57059
+Vaasa	Finland	Western Finland	63.1000	21.6000	57014
+Rodos	Greece	Notio Aigaio	36.4412	28.2225	56969
+Adrar	Algeria	Adrar	27.8700	-0.2900	56910
+Kitgum	Uganda	Kitgum	3.3004	32.8700	56891
+Jijiga	Ethiopia	Somali	9.3504	42.7900	56821
+Eger	Hungary	Heves	47.8950	20.3830	56647
+Puerto Barrios	Guatemala	Izabal	15.7175	-88.5927	56605
+Kaga Bandoro	Central African Republic	Nana-Grébizi	6.9804	19.1800	56520
+Magong	Taiwan	Penghu	23.5667	119.5833	56435
+Seres	Greece	Kentriki Makedonia	41.0860	23.5497	55886
+Halmstad	Sweden	Halland	56.6718	12.8556	55657
+Évora	Portugal	Évora	38.5600	-7.9060	55620
+Melo	Uruguay	Cerro Largo	-32.3595	-54.1800	55494
+Maldonado	Uruguay	Maldonado	-34.9100	-54.9600	55478
+Nakhon Phanom	Thailand	Nakhon Phanom	17.3945	104.7695	55377
+Jefferson City	United States of America	Missouri	38.5766	-92.1733	55139
+Abancay	Peru	Apurímac	-13.6396	-72.8900	55111
+Kalasin	Thailand	Kalasin	16.4280	103.5090	55102
+Marzuq	Libya	Murzuq	25.9044	13.8972	55071
+Karlovac	Croatia	Karlovacka	45.4872	15.5478	55063
+Juigalpa	Nicaragua	Chontales	12.1100	-85.3800	54731
+Moquegua	Peru	Moquegua	-17.1900	-70.9400	54517
+Ajaccio	France	Corse	41.9271	8.7283	54364
+Tacuarembó	Uruguay	Tacuarembó	-31.7100	-55.9800	54277
+Aveiro	Portugal	Aveiro	40.6410	-8.6510	54162
+Jihlava	Czechia	Kraj Vysocina	49.4004	15.5833	53921
+Bắc Giang	Vietnam	B?c Giang	21.2670	106.2000	53728
+Yevlax	Azerbaijan	Yevlax	40.6172	47.1500	53716
+Charikar	Afghanistan	Parwan	35.0183	69.1679	53676
+Supham Buri	Thailand	Suphan Buri	14.4710	100.1290	53399
+Katerini	Greece	Kentriki Makedonia	40.2723	22.5025	53293
+Alexandroupoli	Greece	Anatoliki Makedonia kai Thraki	40.8486	25.8744	52979
+Slobozia	Romania	Ialomita	44.5700	27.3820	52693
+Mongu	Zambia	Western	-15.2796	23.1200	52534
+Puerto Ayacucho	Venezuela	Amazonas	5.6639	-67.6236	52526
+New Plymouth	New Zealand	Taranaki	-39.0556	174.0748	52500
+Pursat	Cambodia	Pouthisat	12.5337	103.9167	52476
+Tromsø	Norway	Troms	69.6351	18.9920	52436
+Mérida	Spain	Extremadura	38.9120	-6.3380	52423
+Fredericton	Canada	New Brunswick	45.9500	-66.6333	52337
+Naryn	Kyrgyzstan	Naryn	41.4263	75.9911	52300
+Whangarei	New Zealand	Northland	-35.7256	174.3230	52200
+Usulután	El Salvador	Usulután	13.3460	-88.4320	51910
+Maha Sarakham	Thailand	Maha Sarakham	16.1840	103.2980	51584
+Tucupita	Venezuela	Monagas	9.0605	-62.0600	51534
+Jendouba	Tunisia	Jendouba	36.5000	8.7500	51408
+Vejle	Denmark	Syddanmark	55.7090	9.5350	51177
+Séguéla	Ivory Coast	Worodougou	7.9504	-6.6700	51157
+Nyeri	Kenya	Central	-0.4170	36.9510	51084
+Jinotega	Nicaragua	Jinotega	13.0910	-86.0000	51073
+Kyustendil	Bulgaria	Kyustendil	42.2843	22.6911	51067
+Campobasso	Italy	Molise	41.5630	14.6560	50762
+Jutiapa	Guatemala	Jutiapa	14.2900	-89.9000	50681
+Phetchabun	Thailand	Phetchabun	16.4190	101.1590	50656
+Xanthi	Greece	Anatoliki Makedonia kai Thraki	41.1418	24.8836	50570
+Trujillo	Venezuela	Trujillo	9.3804	-70.4400	50353
+Ma'an	Jordan	Ma`an	30.1920	35.7360	50350
+Siguiri	Guinea	Kankan	11.4171	-9.1666	50159
+Kampot	Cambodia	Kâmpôt	10.6171	104.1833	50105
+Pa-an	Myanmar	Kayin	16.8500	97.6167	50000
+El Kharga	Egypt	Al Wadi at Jadid	25.4400	30.5500	49991
+Chake Chake	Tanzania	Kusini-Pemba	-5.2395	39.7700	49959
+Maun	Botswana	North-West	-19.9896	23.4200	49945
+Odienné	Ivory Coast	Denguélé	9.5104	-7.5800	49857
+Zaranj	Afghanistan	Nimroz	31.1120	61.8870	49851
+Dosso	Niger	Dosso	13.0500	3.2000	49750
+Chachoengsao	Thailand	Chachoengsao	13.6790	101.0760	49741
+Alexandria	Romania	Teleorman	43.9016	25.2867	49346
+Invercargill	New Zealand	Southland	-46.4094	168.3650	49200
+Larnaka	Cyprus	Larnaca	34.9170	33.6360	48947
+Luleå	Sweden	Norrbotten	65.5966	22.1584	48638
+Songkhla	Thailand	Songkhla (Songkhla Lake)	7.2100	100.5600	48616
+Serowe	Botswana	Central	-22.3900	26.7100	48573
+Cojutepeque	El Salvador	Cuscatlán	13.7167	-88.9333	48411
+Asadabad	Afghanistan	Kunar	34.8660	71.1500	48400
+Buchanan	Liberia	Grand Bassa	5.9161	-10.0525	48315
+Mao	Dominican Republic	Valverde	19.5520	-71.0750	48297
+Muğla	Turkey	Mugla	37.2164	28.3639	48183
+Kibuye	Rwanda	Western	-2.0500	29.3500	48024
+El Kef	Tunisia	Le Kef	36.1826	8.7148	47979
+Ratnapura	Sri Lanka	Ratnapura	6.6930	80.3860	47832
+Moyobamba	Peru	San Martín	-6.0496	-76.9667	47734
+Hlotse	Lesotho	Leribe	-28.8780	28.0560	47675
+Badulla	Sri Lanka	Badulla	6.9837	81.0499	47587
+Montana	Bulgaria	Montana	43.4140	23.2370	47445
+Buriram	Thailand	Buri Ram	15.0004	103.1166	47292
+Hämeenlinna	Finland	Tavastia Proper	60.9970	24.4720	47261
+Lamia	Greece	Stereá Elláda	38.8990	22.4340	47246
+Rosso	Mauritania	Trarza	16.5240	-15.8127	47203
+Mandeville	Jamaica	Manchester	18.0330	-77.5000	47115
+Busia	Uganda	Busia	0.4544	34.0758	47100
+Nacaome	Honduras	Valle	13.5300	-87.4900	47000
+Boosaaso	Somalia	Bari	11.2800	49.1800	46969
+Berat	Albania	Berat	40.7100	19.9720	46866
+Kanye	Botswana	Southern	-24.9696	25.3400	46831
+Aweil	South Sudan	North Bahr-al-Ghazal	8.7666	27.4000	46705
+Mikkeli	Finland	Southern Savonia	61.6900	27.2850	46550
+Middelburg	Netherlands	Zeeland	51.5020	3.6100	46485
+Kibungo	Rwanda	Eastern	-2.1667	30.5333	46240
+Östersund	Sweden	Jämtland	63.1833	14.6500	46178
+Mahdia	Tunisia	Mahdia	35.4839	11.0409	45977
+Santiago	Panama	Veraguas	8.1004	-80.9833	45955
+Gbarnga	Liberia	Bong	7.0104	-9.4900	45835
+Jalapa	Guatemala	Jalapa	14.6330	-89.9890	45834
+Coihaique	Chile	Aisén del General Carlos Ibáñez del Campo	-45.5700	-72.0700	45787
+Puttalan	Sri Lanka	Puttalam	8.0330	79.8260	45661
+Komatini	Greece	Anatoliki Makedonia kai Thraki	41.1333	25.4167	45631
+Liberia	Costa Rica	Guanacaste	10.6338	-85.4333	45380
+Sololá	Guatemala	Sololá	14.7730	-91.1830	45373
+Dédougou	Burkina Faso	Mou Houn	12.4550	-3.4640	45341
+Salcedo	Dominican Republic	Hermanas	19.3830	-70.4167	45299
+Leiria	Portugal	Leiria	39.7390	-8.8050	45112
+Iganga	Uganda	Iganga	0.6092	33.4686	45024
+Itanagar	India	Arunachal Pradesh	27.1004	93.6166	44971
+Sisaket	Thailand	Si Sa Ket	15.1203	104.3298	44751
+Concord	United States of America	New Hampshire	43.2081	-71.5380	44606
+Kabale	Uganda	Kabale	-1.2496	29.9800	44600
+Cobija	Bolivia	Acre	-11.0205	-68.7688	44437
+Umm al Qaywayn	United Arab Emirates	Umm Al Qaywayn	25.5653	55.5533	44411
+Huancavelica	Peru	Huancavelica	-12.7900	-74.9900	44388
+Bluefields	Nicaragua	Atlántico Sur	12.0000	-83.7649	44373
+Atar	Mauritania	Adrar	20.5166	-13.0500	44265
+Pärnu	Estonia	Pärnu	58.3747	24.5136	44192
+Chitré	Panama	Herrera	7.9700	-80.4200	44082
+Comendador	Dominican Republic	Elias Pina	18.8760	-71.7070	43894
+Phatthalung	Thailand	Phatthalung	7.6150	100.0810	43522
+Oyem	Gabon	Wouleu-Ntem	1.6166	11.5833	43423
+Whanganui	New Zealand	Manawatu-Wanganui	-39.9326	175.0393	43200
+Macenta	Guinea	Nzerekore	8.5504	-9.4800	43102
+Bilwi	Nicaragua	Atlántico Norte	14.0333	-83.3834	43001
+Franceville	Gabon	Haut-Ogooué	-1.6333	13.5833	42967
+Ventspils	Latvia	Ventspils	57.3899	21.5606	42884
+Fort Portal	Uganda	Kabarole	0.6710	30.2750	42670
+Famagusta	Northern Cyprus		35.1250	33.9500	42526
+Charlottetown	Canada	Prince Edward Island	46.2493	-63.1313	42402
+Mercedes	Uruguay	Soriano	-33.2595	-58.0300	42359
+Kapan	Azerbaijan	Z?ngilan	39.2015	46.4150	42288
+Mansa	Zambia	Luapula	-11.2000	28.8900	42277
+Lovec	Bulgaria	Lovech	43.1380	24.7190	42211
+Sdid Bouzid	Tunisia	Sidi Bou Zid	35.0167	9.5000	42098
+Miercurea Cuic	Romania	Harghita	46.3610	25.5240	42029
+Lindi	Tanzania	Lindi	-10.0000	39.7000	41912
+Artigas	Uruguay	Artigas	-30.4160	-56.4860	41909
+Cotuí	Dominican Republic	Sánchez Ramírez	19.0590	-70.1520	41641
+Chiquimula	Guatemala	Chiquimula	14.7970	-89.5440	41521
+Lushnjë	Albania	Fier	40.9400	19.7160	41469
+San	Mali	Ségou	13.3004	-4.9000	41386
+Faro	Portugal	Faro	37.0171	-7.9333	41355
+Saurimo	Angola	Lunda Sul	-9.6596	20.3900	41316
+Minas	Uruguay	Lavalleja	-34.3700	-55.2300	41180
+Villarrica	Paraguay	Guairá	-25.7500	-56.4333	41157
+Mityana	Uganda	Busujju	0.4004	32.0500	41131
+Cao Bằng	Vietnam	Cao B?ng	22.6640	106.2680	41112
+Huaura	Peru	Lima	-11.0600	-77.6000	40400
+Yambio	South Sudan	West Equatoria	4.5705	28.4163	40382
+Bilecik	Turkey	Bilecik	40.1500	29.9830	40285
+Arawa	Papua New Guinea	North Solomons	-6.2280	155.5660	40266
+Bozoum	Central African Republic	Ouham-Pendé	6.3170	16.3833	40201
+Ali Sabih	Djibouti	Ali Sabieh	11.1562	42.7125	40074
+Kaya	Burkina Faso	Sanmatenga	13.0904	-1.0900	40017
+Salamá	Guatemala	Baja Verapaz	15.1030	-90.3140	40000
+Pogradec	Albania	Kor	40.9000	20.6640	40000
+Daman	India	Dadra and Nagar Haveli	20.4170	72.8500	39737
+Mochudi	Botswana	Kgatleng	-24.3770	26.1520	39700
+Goroka	Papua New Guinea	Eastern Highlands	-6.0833	145.3855	39699
+Salgótarján	Hungary	Nógrád	48.1050	19.8260	39640
+Zacatecoluca	El Salvador	La Paz	13.5080	-88.8680	39613
+Tozeur	Tunisia	Tozeur	33.9304	8.1300	39504
+Antigua Guatemala	Guatemala	Sacatepéquez	14.5667	-90.7333	39368
+Roi Et	Thailand	Roi Et	16.0510	103.6550	39328
+Guiglo	Ivory Coast	Moyen-Cavally	6.5505	-7.4900	39134
+Toumodi	Ivory Coast	Lacs	6.5520	-5.0190	39005
+Xam Nua	Laos	Houaphan	20.4167	104.0333	38992
+Tønsberg	Norway	Vestfold	59.2640	10.4210	38914
+Dundalk	Ireland	Louth	54.0004	-6.4167	38884
+Helena	United States of America	Montana	46.5927	-112.0353	38725
+Phrae	Thailand	Phrae	18.1533	100.1629	38538
+Kerkira	Greece	Ionioi Nisoi	39.6154	19.9147	38517
+Tskhinvali	Georgia	Shida Kartli	42.2325	43.9750	38502
+Ruyigi	Burundi	Ruyigi	-3.4810	30.2440	38458
+Ha Giang	Vietnam	Hà Giang	22.8337	104.9833	38362
+Chur	Switzerland	Graubünden	46.8500	9.5000	38293
+Razgrad	Bulgaria	Razgrad	43.5340	26.5360	38285
+Tenkodogo	Burkina Faso	Boulgou	11.7804	-0.3697	38108
+Flores	Guatemala	Petén	16.9337	-89.8833	38035
+Salekhard	Russia	Yamal-Nenets	66.5350	66.6100	38025
+Al Bayda	Yemen	Al Bayda'	13.9790	45.5740	37821
+Dori	Burkina Faso	Séno	14.0340	-0.0280	37806
+Aboisso	Ivory Coast	Sud-Comoé	5.4667	-3.2000	37654
+Réo	Burkina Faso	Sanguié	12.3335	-2.4669	37535
+Juticalpa	Honduras	Olancho	14.6704	-86.2300	37442
+San Vicente	El Salvador	San Vicente	13.6410	-88.7850	37326
+'Ataq	Yemen	Shabwah	14.5500	46.8000	37315
+Šibenik	Croatia	Šibensko-Kninska	43.7272	15.9058	37112
+Rayong	Thailand	Rayong	12.6718	101.2815	37035
+Dubrovnik	Croatia	Dubrovacko-Neretvanska	42.6609	18.0914	36994
+Moss	Norway	Ãstfold	59.4370	10.6692	36901
+Frankfort	United States of America	Kentucky	38.2008	-84.8734	36688
+Retalhuleu	Guatemala	Retalhuleu	14.5371	-91.6770	36656
+San José de Mayo	Uruguay	San José	-34.3500	-56.7100	36529
+Kaniama	Congo (Kinshasa)	Katanga	-7.5696	24.1700	36481
+Falun	Sweden	Dalarna	60.6130	15.6470	36477
+Tuyên Quang	Vietnam	Tuyên Quang	21.8180	105.2110	36430
+Guaira	Brazil	Paraná	-24.0900	-54.2700	36426
+Zacapa	Guatemala	Zacapa	14.9720	-89.5290	36088
+Hato Mayor	Dominican Republic	Hato Mayor	18.7640	-69.2570	35999
+Paphos	Cyprus	Paphos	34.7559	32.4225	35961
+Beja	Portugal	Beja	38.0140	-7.8630	35854
+Ulaangom	Mongolia	Uvs	49.9833	92.0666	35796
+Phichit	Thailand	Phichit	16.4390	100.3490	35760
+Santa Rosa de Copán	Honduras	Copán	14.7700	-88.7800	35529
+Goycay	Azerbaijan	Göyçay	40.6534	47.7406	35348
+Loei	Thailand	Loei	17.4919	101.7315	35273
+Karlskrona	Sweden	Blekinge	56.2030	15.2960	35212
+Talas	Kyrgyzstan	Talas	42.5184	72.2429	35172
+La Asunción	Venezuela	Nueva Esparta	11.0333	-63.8833	35084
+Samut Songkhram	Thailand	Samut Songkhram	13.4130	100.0010	35065
+Kalmar	Sweden	Kalmar	56.6670	16.3666	35024
+Mayda Shahr	Afghanistan	Wardak	34.4500	68.8000	35008
+Taibao	Taiwan	Chiayi	23.4500	120.3333	35000
+Olgiy	Mongolia	Bayan-Ölgiy	48.9337	89.9500	34934
+Sinop	Turkey	Sinop	42.0230	35.1530	34834
+Viborg	Denmark	Midtjylland	56.4333	9.4000	34831
+Rovaniemi	Finland	Lapland	66.5000	25.7159	34781
+Adjumani	Uganda	Adjumani	3.3614	31.8097	34700
+Port-De-Paix	Haiti	Nord-Ouest	19.9318	-72.8295	34657
+Satun	Thailand	Satun	6.6167	100.0667	34544
+Bragança	Portugal	Bragança	41.8080	-6.7550	34375
+Bouar	Central African Republic	Nana-Mambéré	5.9500	15.6000	34372
+Goba	Ethiopia	Addis Ababa	7.0100	39.9700	34369
+Gisborne	New Zealand	Gisborne	-38.6633	178.0181	34300
+Babati	Tanzania	Arusha	-4.2195	35.7500	34291
+Sibut	Central African Republic	Kémo	5.7338	19.0833	34267
+Karonga	Malawi	Chitipa	-9.9329	33.9333	34207
+Szekszárd	Hungary	Tolna	46.3440	18.7130	34174
+Ahuachapán	El Salvador	Ahuachapán	13.9190	-89.8450	34102
+Bodø	Norway	Nordland	67.2764	14.4293	34073
+Owando	Congo (Brazzaville)	Cuvette	-0.4796	15.9200	34070
+Aosta	Italy	Valle d'Aosta	45.7370	7.3150	34062
+Durazno	Uruguay	Durazno	-33.4100	-56.5100	34037
+Kakata	Liberia	Margibi	6.5260	-10.3490	33945
+Ocotal	Nicaragua	Nueva Segovia	13.6300	-86.4730	33928
+Fada Ngourma	Burkina Faso	Gourma	12.0550	0.3610	33910
+Schaffhausen	Switzerland	Schaffhausen	47.7060	8.6330	33863
+Nagua	Dominican Republic	María Trinidad Sánchez	19.3760	-69.8470	33862
+Jacmel	Haiti	Sud-Est	18.2350	-72.5370	33563
+Prachuap Khiri Khan	Thailand	Prachuap Khiri Khan	11.8030	99.8000	33521
+Castelo Branco	Portugal	Castelo Branco	39.8110	-7.4880	33479
+Choibalsan	Mongolia	Dornod	48.0666	114.5060	33376
+Sumbe	Angola	Cuanza Sul	-11.2100	13.8500	33277
+Kampong Spoe	Cambodia	Kâmpóng Spœ	11.4520	104.5190	33231
+Tak	Thailand	Tak	16.8847	99.1293	33146
+Krong Koh Kong	Cambodia	Kaôh Kong	11.6175	102.9849	33134
+Rajbiraj	Nepal	Sagarmatha	26.5333	86.7333	33061
+Bangassou	Central African Republic	Mbomou	4.7338	22.8166	32841
+Fribourg	Switzerland	Fribourg	46.8000	7.1500	32827
+Harper	Liberia	Maryland	4.3754	-7.7170	32661
+Altai	Mongolia	Govi-Altay	46.3961	95.8450	32488
+Kudymkar	Russia	Komi-Permyak	59.0162	54.6330	32423
+Artvin	Turkey	Artvin	41.1830	41.8180	32272
+Gümüşhane	Turkey	Gümüshane	40.4640	39.4840	32250
+Florida	Uruguay	Florida	-34.0990	-56.2150	32234
+Kristianstad	Sweden	Skåne	56.0337	14.1333	32188
+Guarda	Portugal	Guarda	40.5410	-7.2620	32111
+Rumbek	South Sudan	Lakes	6.8000	29.6833	32083
+Koupéla	Burkina Faso	Kouritenga	12.1770	-0.3560	32052
+Rivas	Nicaragua	Nicaragua	11.4404	-85.8200	31941
+Masindi	Uganda	Masindi	1.6744	31.7150	31486
+Neuchâtel	Switzerland	Neuchâtel	46.9990	6.9230	31270
+Krabi	Thailand	Krabi	8.0520	98.9120	31219
+Kouvola	Finland	Southern Finland	60.8760	26.7090	31133
+Tena	Ecuador	Tungurahua	-0.9796	-77.8100	31126
+Lucapa	Angola	Lunda Norte	-8.4196	20.7400	31041
+Diffa	Niger	Diffa	13.3171	12.6089	30988
+Jérémie	Haiti	Grand'Anse	18.6339	-74.1184	30917
+Arendal	Norway	Aust-Agder	58.4648	8.7660	30916
+Leh	India	Ladakh	34.1616	77.5723	30870
+Pallisa	Uganda	Pallisa	1.1450	33.7094	30745
+Juneau	United States of America	Alaska	58.3141	-134.4200	30711
+Dund-Us	Mongolia	Hovd	48.0166	91.6333	30500
+Am Timan	Chad	Salamat	11.0333	20.2833	30443
+Nebbi	Uganda	Nebbi	2.4758	31.1025	30354
+Télimélé	Guinea	Kindia	10.9050	-13.0430	30311
+Ypacaraí	Paraguay	Asunción	-25.4100	-57.2800	30150
+Kombissiri	Burkina Faso	Bazéga	12.0640	-1.3340	30137
+Savanna-la-Mar	Jamaica	Westmoreland	18.1640	-77.9480	30000
+Khorugh	Tajikistan	Gorno-Badakhshan	37.4875	71.5476	30000
+Bafatá	Guinea Bissau	Bafatá	12.1670	-14.6660	29704
+Stoeng Treng	Cambodia	StMng Tr	13.5230	105.9740	29665
+Doba	Chad	Logone Oriental	8.6504	16.8500	29597
+Jinotepe	Nicaragua	Carazo	11.8460	-86.1950	29507
+Swakopmund	Namibia	Erongo	-22.6689	14.5350	29491
+Hamar	Norway	Hedmark	60.8200	11.0690	29479
+Santarém	Portugal	Santarém	39.2310	-8.6820	29385
+Mitilini	Greece	Voreio Aigaio	39.1104	26.5546	29328
+Chalatenango	El Salvador	Chalatenango	14.0720	-89.0940	29271
+Bắc Kạn	Vietnam	Ðông B?c	22.1333	105.8333	29227
+Tunceli	Turkey	Tunceli	39.1167	39.5333	29062
+Nouna	Burkina Faso	Kossi	12.7290	-3.8600	29048
+Boaco	Nicaragua	Boaco	12.4700	-85.6600	29046
+Bria	Central African Republic	Haute-Kotto	6.5333	21.9833	29027
+Tripoli	Greece	Peloponnisos	37.5091	22.3794	28970
+Penonome	Panama	Coclé	8.5100	-80.3600	28766
+Pilar	Paraguay	Peembucy	-26.8695	-58.3000	28435
+Ouésso	Congo (Brazzaville)	Sangha	1.6100	16.0500	28320
+Hillerød	Denmark	Hovedstaden	55.9333	12.3167	28313
+Caxito	Angola	Bengo	-8.5795	13.6600	28224
+Popondetta	Papua New Guinea	Northern	-8.7692	148.2484	28198
+Arvaikheer	Mongolia	Övörhangay	46.2500	102.7666	28053
+Sion	Switzerland	Valais	46.2390	7.3540	28045
+Gaoua	Burkina Faso	Poni	10.3250	-3.1740	28023
+Mouila	Gabon	Ngounié	-1.8662	11.0167	28000
+Guaranda	Ecuador	Bolivar	-1.6100	-79.0100	27866
+Mongo	Chad	Guéra	12.1837	18.7000	27763
+Mörön	Mongolia	Hövsgöl	49.6453	100.1544	27690
+Treinta y Tres	Uruguay	Treinta y Tres	-33.2300	-54.3800	27684
+El Tur	Egypt	Janub Sina'	28.2394	33.6148	27628
+Nyköping	Sweden	Södermanland	58.7640	17.0150	27582
+Touba	Ivory Coast	Bafing	8.2800	-7.6840	27504
+Silvassa	India	Dadra and Nagar Haveli	20.2666	73.0166	27359
+Sensuntepeque	El Salvador	Cabañas	13.8800	-88.6300	26989
+Siliana	Tunisia	Siliana	36.0833	9.3833	26960
+Bregenz	Austria	Vorarlberg	47.5167	9.7667	26928
+Hios	Greece	Voreio Aigaio	38.3681	26.1358	26891
+Leo	Burkina Faso	Sissili	11.0940	-2.0980	26884
+Rocha	Uruguay	Rocha	-34.4830	-54.3330	26874
+Nola	Central African Republic	Sangha-Mbaéré	3.5337	16.0666	26809
+La Unión	El Salvador	La Unión	13.3320	-87.8390	26807
+Bor	South Sudan	Jungoli	6.2072	31.5591	26782
+Kyrenia	Northern Cyprus		35.3260	33.3330	26701
+Voinjama	Liberia	Lofa	8.4167	-9.7500	26594
+Wete	Tanzania	Kaskazini-Pemba	-5.0635	39.7258	26450
+Dongola	Sudan	Northern	19.1666	30.4833	26404
+Tralee	Ireland	Kerry	52.2667	-9.7167	26384
+Viseu	Portugal	Viseu	40.6570	-7.9100	26364
+Rawson	Argentina	Chubut	-43.3000	-65.1000	26335
+Mendi	Papua New Guinea	Southern Highlands	-6.1444	143.6452	26252
+Bayankhongor	Mongolia	Bayanhongor	46.3000	100.9833	26252
+Arlon	Belgium	Arlon	49.6833	5.8167	26179
+Diapaga	Burkina Faso	Tapoa	12.0770	1.7960	26013
+Chachapoyas	Peru	Amazonas	-6.2296	-77.8700	25978
+Neiba	Dominican Republic	Bahoruco	18.4666	-71.4166	25731
+Zwedru	Liberia	GrandGedeh	6.0704	-8.1300	25678
+Qacha's Nek	South Africa	Eastern Cape	-30.1173	28.7020	25573
+Nueva Gerona	Cuba	Isla de la Juventud	21.8837	-82.8000	25566
+Tongue	Guinea	Labe	11.4400	-11.6700	25531
+Kariba	Zimbabwe	Mashonaland West	-16.5296	28.8000	25531
+At Tafilah	Jordan	Tafilah	30.8333	35.6000	25429
+Ati	Chad	Batha	13.2171	18.3333	25373
+Lambaréné	Gabon	Moyen-Ogooué	-0.6996	10.2166	25310
+Rehoboth	Namibia	Hardap	-23.3196	17.0800	25219
+Wewak	Papua New Guinea	East Sepik	-3.5535	143.6367	25143
+San Marcos	Guatemala	San Marcos	14.9660	-91.8000	25088
+Mohales Hoek	Lesotho	Mohale's Hoek	-30.1590	27.4800	24992
+Puyo	Ecuador	Pastaza	-1.4830	-77.9870	24881
+Ebebiyín	Gabon	Wouleu-Ntem	2.1530	11.3300	24831
+Otjiwarongo	Namibia	Otjozondjupa	-20.4595	16.6400	24815
+Ranong	Thailand	Ranong	9.9620	98.6380	24561
+Phnum Tbeng Meanchey	Cambodia	Preah Vihéar	13.8167	104.9667	24380
+Saint-Laurent-du-Maroni	France	Guinaa	5.4976	-54.0325	24287
+Fatick	Senegal	Fatick	14.3440	-16.4160	24243
+Suchboatar	Mongolia	Selenge	50.2500	106.2000	24235
+Moyeni	Lesotho	Quthing	-30.4110	27.7160	24130
+Augusta	United States of America	Maine	44.3106	-69.7800	24042
+Aybak	Afghanistan	Samangan	36.2610	68.0400	24000
+Svay Rieng	Cambodia	Svay Rieng	11.0800	105.8010	23956
+Koulikoro	Mali	Bamako	12.8833	-7.5500	23919
+Zorgo	Burkina Faso	Ganzourgou	12.2430	-0.6110	23892
+Fria	Guinea	Boke	10.3804	-13.5500	23729
+Macas	Ecuador	Morona Santiago	-2.3096	-78.1200	23687
+Kibaha	Tanzania	Pwani	-6.7667	38.9167	23651
+Dudinka	Russia	Taymyr	69.4182	86.2250	23619
+Santa Cruz Del Quiche	Guatemala	Quiché	15.0333	-91.1333	23618
+El Seibo	Dominican Republic	El Seybo	18.7640	-69.0350	23547
+Gjirokastër	Albania	Gjirokastër	40.0790	20.1490	23437
+Zug	Switzerland	Zug	47.1790	8.4870	23435
+Baglung	Nepal	Dhawalagiri	28.2667	83.5833	23296
+Fray Bentos	Uruguay	Río Negro	-33.1390	-58.3040	23279
+Whitehorse	Canada	Yukon	60.7167	-135.0500	23276
+Dubăsari	Moldova	Transnistria	47.2631	29.1608	23254
+Gitega	Burundi	Muramvya	-3.4260	29.8436	23167
+Yako	Burkina Faso	Passoré	12.9540	-2.2630	22904
+Sibiti	Congo (Brazzaville)	Lékoumou	-3.6896	13.3500	22811
+Madingou	Congo (Brazzaville)	Bouenza	-4.1640	13.5540	22760
+Visby	Sweden	Gotland	57.6337	18.3000	22593
+Moyo	Uganda	Moyo	3.6504	31.7200	22434
+Pirgos	Greece	Dytiki Ellada	37.6837	21.4500	22399
+Baraki Barak	Afghanistan	Logar	33.9667	68.9667	22305
+Djibo	Burkina Faso	Soum	14.0990	-1.6270	22223
+Uthai Thani	Thailand	Uthai Thani	15.3819	100.0264	22219
+Tadjoura	Djibouti	Tadjourah	11.7833	42.9000	22193
+San José del Guaviare	Colombia	Meta	2.5700	-72.6400	22136
+Nkhata Bay	Malawi	Nkhata Bay	-11.5996	34.3000	22108
+Mocoa	Colombia	Putumayo	1.1500	-76.6300	22035
+Frauenfeld	Switzerland	Thurgau	47.5680	9.1080	21979
+Heredia	Costa Rica	Heredia	9.9920	-84.1200	21947
+Vannersborg	Sweden	Västra Götaland	58.3630	12.3300	21835
+Nsanje	Malawi	Nsanje	-16.9167	35.2667	21774
+Colonia del Sacramento	Uruguay	Colonia	-34.4800	-57.8400	21714
+Kayunga	Uganda	Kayunga	0.7025	32.8886	21704
+Caacupé	Paraguay	Cordillera	-25.3870	-57.1400	21696
+Gavarr	Armenia	Gegharkunik	40.3589	45.1267	21680
+Naryan Mar	Russia	Nenets	67.6474	53.0574	21658
+Kaédi	Senegal	Matam	16.1500	-13.5000	21656
+Yasothon	Thailand	Yasothon	15.7880	104.1510	21643
+Trat	Thailand	Trat	12.2370	102.5090	21590
+Kilkenny	Ireland	Kilkenny	52.6546	-7.2523	21589
+Ngozi	Burundi	Ngozi	-2.9120	29.8250	21506
+Nakhon Nayok	Thailand	Nakhon Nayok	14.2000	101.2160	21309
+Krujë	Albania	Durrës	41.5190	19.7970	21286
+Luena	Angola	Moxico	-11.7900	19.9000	21115
+Trinidad	Uruguay	Flores	-33.5440	-56.9010	21093
+Phayao	Thailand	Phayao	19.1707	99.9083	21058
+Sotouboua	Togo	Centre	8.5570	0.9850	21054
+Rutana	Burundi	Rutana	-3.9310	29.9930	20893
+Okahandja	Namibia	Otjozondjupa	-21.9796	16.9100	20879
+Impfondo	Congo (Brazzaville)	Likouala	1.6404	18.0400	20859
+Orange Walk	Belize	Orange Walk	18.0904	-88.5600	20835
+Artashat	Armenia	Ararat	39.9539	44.5506	20562
+Bururi	Burundi	Bururi	-3.9507	29.6166	20393
+Somoto	Nicaragua	Madriz	13.4760	-86.5830	20316
+Viljandi	Estonia	Viljandi	58.3639	25.5900	20309
+Sligo	Ireland	Sligo	54.2671	-8.4833	20228
+Pita	Guinea	Mamou	11.0800	-12.4010	20052
+Sing Buri	Thailand	Sing Buri	14.8870	100.4010	20046
+Hakha	Myanmar	Chin	22.6500	93.6167	20000
+Tidjikdja	Mauritania	Tagant	18.5500	-11.4166	19981
+Kracheh	Cambodia	Krâchéh	12.4690	106.0240	19975
+Kampong Thum	Cambodia	Kâmpóng Thum	12.7120	104.8890	19951
+Cyangugu	Rwanda	Western	-2.4796	28.9000	19900
+Kebili	Tunisia	Kebili	33.6900	8.9710	19875
+Tsetserleg	Mongolia	Arhangay	47.4769	101.4502	19812
+Kavieng	Papua New Guinea	New Ireland	-2.5813	150.8130	19728
+Canelones	Uruguay	Canelones	-34.5380	-56.2840	19698
+Makamba	Burundi	Makamba	-4.1333	29.8000	19642
+Lillehammer	Norway	Oppland	61.1333	10.5000	19542
+Faranah	Guinea	Faranah	10.0404	-10.7500	19469
+Sin-Ni	North Korea	P'yongan-namdo	39.4880	125.4640	19463
+Kayanza	Burundi	Kayanza	-2.9000	29.5667	19443
+Mobaye	Central African Republic	Basse-Kotto	4.3200	21.1800	19431
+Laï	Chad	Tandjilé	9.3950	16.3050	19382
+Tchibanga	Gabon	Nyanga	-2.8570	11.0270	19365
+Mzimba	Malawi	Mzimba	-11.9000	33.6000	19308
+Tillabéri	Niger	Niamey	14.2120	1.4531	19262
+Yellowknife	Canada	Northwest Territories	62.4420	-114.3970	19234
+Lumphat	Cambodia	Rôtânôkiri	13.5070	106.9810	19205
+Sơn La	Vietnam	Son La	21.3280	103.9100	19054
+Dandeldhura	Nepal	Mahakali	29.3000	80.6000	19014
+Mubende	Uganda	Mubende	0.5904	31.3700	18936
+Paraguarí	Paraguay	Paraguarí	-25.6200	-57.1600	18881
+Hun	Libya	Al Jufrah	29.1167	15.9333	18878
+Kimbe	Papua New Guinea	West New Britain	-5.5500	150.1430	18847
+Ashtarak	Armenia	Aragatsotn	40.3017	44.3592	18779
+Lezhë	Albania	Lezhë	41.7880	19.6540	18695
+Mansa Konko	The Gambia	Lower River	13.3773	-15.6786	18672
+Orodara	Burkina Faso	Kénédougou	10.9740	-4.9080	18632
+Molde	Norway	Møre og Romsdal	62.7483	7.1833	18594
+Hinche	Haiti	Centre	19.1430	-72.0040	18590
+Mchinji	Malawi	Mchinji	-13.8000	32.9000	18305
+Muramvya	Burundi	Muramvya	-3.2610	29.6120	18041
+Keetmanshoop	Namibia	Karas	-26.5739	18.1300	18039
+Mao	Chad	Kanem	14.1194	15.3133	18031
+Pô	Burkina Faso	Nahouri	11.1690	-1.1350	17924
+Kukës	Albania	Kukës	42.0830	20.4340	17832
+Obock	Djibouti	Obock	11.9734	43.2856	17776
+Dzuunmod	Mongolia	Töv	47.7110	106.9470	17738
+Đông Hà	Vietnam	Qu?ng Tr?	16.8500	107.1333	17662
+Tougan	Burkina Faso	Sourou	13.0690	-3.0700	17590
+La Paz	Honduras	La Paz	14.3200	-87.6840	17555
+Ilam	Nepal	Mechi	26.9080	87.9260	17491
+Boulsa	Burkina Faso	Namentenga	12.6570	-0.5690	17489
+Bulgan	Mongolia	Bulgan	48.8106	103.5317	17348
+Mehtar Lam	Afghanistan	Laghman	34.6500	70.1667	17345
+Loikaw	Myanmar	Kayah	19.6650	97.2060	17293
+Kangaba	Mali	Bamako	11.9404	-8.4400	17232
+Dutse	Nigeria	Jigawa	11.7992	9.3503	17129
+Makokou	Gabon	Ogooué-Ivindo	0.5671	12.8666	17070
+Härnösand	Sweden	Västernorrland	62.6340	17.9340	17016
+Vila Real	Portugal	Vila Real	41.2940	-7.7370	17001
+Monte Cristi	Dominican Republic	Monte Cristi	19.8670	-71.6500	17001
+El Cayo	Belize	Cayo	17.1560	-89.0610	16977
+Zaghouan	Tunisia	Zaghouan	36.4000	10.1470	16911
+Marib	Yemen	Ma'rib	15.4210	45.3340	16794
+Bellinzona	Switzerland	Ticino	46.1970	9.0200	16572
+Akureyri	Iceland	Akureyri	65.6666	-18.1000	16563
+Cuilapa	Guatemala	Santa Rosa	14.2790	-90.2980	16484
+Mulanje	Malawi	Mulanje	-16.0333	35.5000	16483
+Ntungamo	Uganda	Ntungamo	-0.8794	30.2642	16400
+Dajabón	Dominican Republic	Dajabón	19.5480	-71.7050	16398
+Sabaneta	Dominican Republic	Santiago Rodríguez	19.5050	-71.3450	16380
+Butha-Buthe	Lesotho	Leribe	-28.7500	28.2500	16330
+Gobabis	Namibia	Omaheke	-22.4550	18.9630	16321
+Koulamoutou	Gabon	Ogooué-Lolo	-1.1329	12.4833	16222
+Xaignabouri	Laos	Xaignabouri	19.2505	101.7501	16200
+Sparti	Greece	Peloponnisos	37.0737	22.4297	16187
+San Francisco Gotera	El Salvador	Morazán	13.7000	-88.1000	16152
+Dispur	India	Assam	26.1440	91.7666	16140
+Nieuw Nickerie	Suriname	Nickerie	5.9504	-56.9900	15992
+Baruun-Urt	Mongolia	Sühbaatar	46.7000	113.2833	15805
+Yoro	Honduras	Yoro	15.0600	-87.2900	15774
+Dedza	Malawi	Dedza	-14.3667	34.3333	15608
+Portalegre	Portugal	Portalegre	39.2900	-7.4230	15581
+Viana Do Castelo	Portugal	Viana do Castelo	41.6962	-8.8441	15555
+Monte Plata	Dominican Republic	Monte Plata	18.8070	-69.7840	15532
+Aarau	Switzerland	Aargau	47.3900	8.0340	15501
+Chainat	Thailand	Chai Nat	15.1790	100.1260	15469
+Kuala Lipis	Malaysia	Pahang	4.1840	102.0420	15448
+Herisau	Switzerland	Appenzell Ausserrhoden	47.3833	9.2833	15438
+Kérouané	Guinea	Kankan	9.2704	-9.0200	15406
+Burrel	Albania	Dibër	41.6260	20.0160	15405
+Zamora	Ecuador	Zamora Chinchipe	-4.0696	-78.9700	15276
+Takéo	Cambodia	Tak	10.9838	104.7833	15264
+Daru	Papua New Guinea		-9.1092	143.2337	15214
+Manga	Burkina Faso	Zoundwéogo	11.6620	-1.0650	15173
+Sarandë	Albania	Vlorë	39.8770	20.0000	15147
+Lüderitz	Namibia	Karas	-26.6480	15.1594	15137
+Santa Bárbara	Honduras	Santa Bárbara	14.9190	-88.2360	15119
+Dalandzadgad	Mongolia	Ömnögovi	43.5836	104.4403	15093
+Gikongoro	Rwanda	Southern	-2.4833	29.5667	15000
+Salyan	Nepal	Rapti	28.3500	82.1833	15000
+Ramechhap	Nepal	Janakpur	27.3260	86.0870	15000
+Bhimphedi	Nepal	Narayani	27.5510	85.1300	15000
+Chaghcharan	Afghanistan	Ghor	34.5167	65.2500	15000
+Paro	Bhutan	Thimphu	27.4294	89.4168	15000
+Tsumeb	Namibia	Oshikoto	-19.2400	17.7100	14959
+Mariestad	Sweden	Västra Götaland	58.7050	13.8280	14891
+Solothurn	Switzerland	Solothurn	47.2120	7.5370	14853
+Peshkopi	Albania	Dibër	41.6833	20.4333	14848
+Ijevan	Armenia	Tavush	40.8756	45.1492	14737
+Öndörkhaan	Mongolia	Hentiy	47.3167	110.6500	14723
+Ust' Ordynskiy	Russia	Ust-Orda Buryat	52.8330	104.7000	14538
+Kiboga	Uganda	Kiboga	0.9161	31.7742	14512
+Gwanda	Zimbabwe	Matabeleland South	-20.9396	29.0100	14450
+Gabú	Guinea Bissau	Gabú	12.2800	-14.2340	14430
+Port Antonio	Jamaica	Portland	18.1590	-76.3800	14400
+Tórshavn	Faroe Islands	Eysturoyar	62.0300	-6.8200	14398
+Basse Santa Su	The Gambia	Upper River	13.3100	-14.2230	14380
+Kouroussa	Guinea	Kankan	10.6530	-9.8920	14223
+Schwyz	Switzerland	Schwyz	47.0200	8.6480	14177
+Sironko	Uganda	Budadiri	1.2500	34.3000	14100
+Çorovodë	Albania	Berat	40.5167	20.2333	14046
+Lamphun	Thailand	Lamphun	18.5030	99.0740	14030
+Koundara	Guinea	Boke	12.4800	-13.2960	13990
+Kinkala	Congo (Brazzaville)	Pool	-4.3560	14.7620	13882
+Pierre	United States of America	South Dakota	44.3683	-100.3506	13879
+Ang Thong	Thailand	Ang Thong	14.5833	100.4500	13738
+Zareh Sharan	Afghanistan	Paktika	32.8500	68.4167	13737
+Saint Ann's Bay	Jamaica	Saint Ann	18.4326	-77.1995	13671
+San Carlos	Nicaragua	Nicaragua	11.1894	-84.7759	13451
+Chitipa	Malawi	Chitipa	-9.7162	33.2666	13412
+Faya Largeau	Chad	Bet	17.9167	19.1167	13400
+Mariental	Namibia	Hardap	-24.6196	17.9599	13380
+Beyla	Guinea	Nzerekore	8.6870	-8.6570	13204
+Eisenstadt	Austria	Burgenland	47.8333	16.5333	13165
+Dabola	Guinea	Faranah	10.7480	-11.1090	13057
+Menongue	Angola	Cuando Cubango	-14.6666	17.7000	13030
+Kumi	Uganda	Kumi	1.4608	33.9361	13000
+Champasak	Laos	Champasak	14.8833	105.8667	12994
+Kisoro	Uganda	Kisoro	-1.3539	29.6983	12900
+Obo	Central African Republic	Haut-Mbomou	5.4000	26.5000	12887
+Liestal	Switzerland	Basel-Landschaft	47.4830	7.7370	12832
+Kamuli	Uganda	Kamuli	0.9472	33.1197	12764
+Diébougou	Burkina Faso	Bougouriba	10.9520	-3.2480	12732
+Bubanza	Burundi	Bubanza	-3.0833	29.3667	12728
+Ziniaré	Burkina Faso	Oubritenga	12.5770	-1.2930	12703
+Librazhd	Albania	Elbasan	41.2000	20.3667	12691
+Garbahaarey	Somalia	Gedo	3.3270	42.2270	12652
+Tovuz	Azerbaijan	Tovuz	40.9922	45.6289	12626
+Forecariah	Guinea	Kindia	9.4300	-13.0980	12358
+Qalat	Afghanistan	Zabul	32.1123	66.8868	12191
+Dikhil	Djibouti	Dikhil	11.1040	42.3720	12043
+Robertsport	Liberia	Grand Cape Mount	6.7533	-11.3686	11969
+Tepelenë	Albania	Gjirokastër	40.2833	20.0333	11955
+Qabala	Azerbaijan	Q?b?l?	40.9814	47.8458	11867
+Haapsalu	Estonia	Lääne	58.9431	23.5414	11805
+N'Délé	Central African Republic	Bamingui-Bangoran	8.4091	20.6530	11764
+Alotau	Papua New Guinea	Milne Bay	-10.3021	150.4591	11624
+Gramsh	Albania	Elbasan	40.8667	20.2000	11556
+Omaruru	Namibia	Erongo	-21.4360	15.9510	11547
+Port Morant	Jamaica	Saint Thomas	17.8910	-76.3290	11536
+Aginskoye	Russia	Aga Buryat	51.1031	114.5228	11491
+Leninobod	Tajikistan	Leninabad	39.7500	69.0000	11468
+Fort-Liberté	Haiti	Nord-Est	19.6656	-71.8448	11465
+Samaná	Dominican Republic	Samaná	19.2120	-69.3320	11432
+Sanniquellie	Liberia	Nimba	7.3710	-8.6850	11415
+Mwanza	Malawi	Mwanza	-15.6167	34.5167	11379
+Las Tablas	Panama	Los Santos	7.7604	-80.2800	11358
+Delémont	Switzerland	Jura	47.3700	7.3450	11315
+Steinkjer	Norway	Nord-Trøndelag	64.0171	11.5000	11274
+Vanimo	Papua New Guinea	Sandaun	-2.6900	141.3040	11204
+Koror	Palau		7.3452	134.4695	11200
+Mpigi	Uganda	Mpigi	0.2250	32.3136	11082
+Pedernales	Dominican Republic	Pedernales	18.0380	-71.7410	11072
+Biltine	Chad	Wadi Fira	14.5333	20.9167	11000
+Bolama	Guinea Bissau	Bolama	11.5830	-15.4828	10769
+Dangriga	Belize	Stann Creek	16.9700	-88.2200	10750
+Karusi	Burundi	Karuzi	-3.1000	30.1630	10705
+Kavaratti	India	Lakshadweep	10.5626	72.6369	10688
+Përmet	Albania	Gjirokastër	40.2340	20.3520	10686
+Ewo	Congo (Brazzaville)	Cuvette-Ouest	-0.8796	14.8200	10650
+Cacheu	Guinea Bissau	Cacheu	12.2690	-16.1650	10490
+Ntcheu	Malawi	Ntcheu	-14.8167	34.6333	10445
+Solenzo	Burkina Faso	Banwa	12.1833	-4.0833	10385
+Greenville	Liberia	Sinoe	5.0111	-9.0388	10374
+Bethanie	Namibia	Karas	-26.4995	17.1500	10363
+Anadyr	Russia	Chukchi Autonomous Okrug	64.7370	177.4750	10332
+Sukhothai	Thailand	Sukhothai	17.0119	99.7515	10276
+Puerto Carreño	Colombia	Vichada	6.1850	-67.4930	10216
+Birao	Central African Republic	Vakaga	10.2837	22.7833	10178
+Ondjiva	Angola	Cunene	-17.0696	15.7300	10169
+Greymouth	New Zealand	West Coast	-42.4716	171.2231	10100
+Rrëshen	Albania	Lezhë	41.7833	19.8167	10064
+An Nabk	Saudi Arabia	Al Jawf	31.3333	37.3333	10000
+Tarin Kowt	Afghanistan	Uruzgan	32.6333	65.8667	10000
+Catió	Guinea Bissau	Tombali	11.2167	-15.1667	9898
+Bocas del Toro	Panama	Bocas del Toro	9.3354	-82.2475	9883
+Bogandé	Burkina Faso	Gnagna	12.9690	-0.1380	9854
+Tshabong	Botswana	Kgalagadi	-26.0095	22.4000	9679
+Phangnga	Thailand	Phangnga	8.4510	98.5340	9676
+Djambala	Congo (Brazzaville)	Plateaux	-2.5396	14.7500	9651
+Trujillo	Honduras	Colón	15.9104	-85.9600	9646
+Sarnen	Switzerland	Obwalden	46.8990	8.2430	9410
+Kundiawa	Papua New Guinea	Chimbu	-6.0230	144.9600	9383
+San Pedro	Paraguay	San Pedro	-24.0900	-57.0800	9360
+Gore	Ethiopia	Addis Ababa	8.1490	35.5370	9352
+Kasane	Botswana	North-West	-17.8096	25.1500	9250
+Mae Hong Son	Thailand	Mae Hong Son	19.3010	97.9690	9109
+Jumla	Nepal	Karnali	29.2500	82.2167	9073
+Inírida	Colombia	Guainía	3.8540	-67.9061	9065
+B'abda	Lebanon	Mount Lebanon	33.8333	35.5333	9000
+Mokhotlong	Lesotho	Mokhotlong	-29.2910	29.0780	8809
+Nueva Ocotepeque	Honduras	Ocotepeque	14.4370	-89.1820	8780
+Buyant-Uhaa	Mongolia	Dornogovi	44.8666	110.1500	8776
+Corozal	Belize	Corozal	18.3980	-88.3880	8724
+Altdorf	Switzerland	Uri	46.8790	8.6380	8678
+Gadabay	Azerbaijan	G?d?b?y	40.5656	45.8161	8657
+Luba	Equatorial Guinea	Bioko Sur	3.4500	8.5500	8655
+Montpelier	United States of America	Vermont	44.2600	-72.5758	8538
+Evinayong	Equatorial Guinea	Centro Sur	1.4500	10.5667	8462
+Katakwi	Uganda	Usuk	1.8911	33.9661	8400
+Aleg	Mauritania	Brakna	17.0580	-13.9090	8388
+Brokopondo	Suriname	Brokopondo	5.0404	-55.0200	8340
+Masindi-Port	Uganda	Masindi	1.7004	32.0699	8319
+Yeghegnadzor	Armenia	Vayots Dzor	39.7611	45.3333	8200
+Ndalatando	Angola	Cuanza Norte	-9.2995	14.9100	8144
+Rabaul	Papua New Guinea	East New Britain	-4.2055	152.1434	8074
+Puerto Aisén	Chile	Ais	-45.3999	-72.7000	8067
+Uliastay	Mongolia	Dzavhan	47.7500	96.8167	8056
+Bajram Curri	Albania	Kukës	42.3333	20.0833	7967
+Senmonorom	Cambodia	Môndól Kiri	12.4500	107.2000	7944
+Keflavík	Iceland	Suðurnes	64.0166	-22.5666	7930
+Gracias	Honduras	Lempira	14.5833	-88.5833	7909
+Port Maria	Jamaica	Saint Mary	18.3770	-76.9000	7906
+Ersekë	Albania	Korçë	40.3333	20.6833	7890
+San Juan Bautista	Paraguay	Misiones	-26.6800	-57.1500	7882
+Falmouth	Jamaica	Trelawny	18.4796	-77.6560	7779
+Punta Gorda	Belize	Toledo	16.1003	-88.8100	7748
+Bentiu	South Sudan	Unity	9.2333	29.8333	7653
+Roatán	Honduras	Islas de la Bahía	16.3300	-86.5190	7514
+Stans	Switzerland	Nidwalden	46.9500	8.3833	7475
+Gaoual	Guinea	Boke	11.7540	-13.2130	7461
+Mahmud-E Eraqi	Afghanistan	Kapisa	35.0167	69.3333	7407
+Luan Chau	Vietnam	Vi?n Bi	21.7400	103.3430	7335
+Goranboy	Azerbaijan	Goranboy	40.6103	46.7897	7333
+Sorø	Denmark	Sjaælland	55.4330	11.5667	7167
+Kapoeta	South Sudan	East Equatoria	4.7721	33.5902	7042
+Nakasongola	Uganda	Nakasongola	1.3089	32.4564	6921
+Karibib	Namibia	Erongo	-21.9390	15.8530	6898
+Oğuz	Azerbaijan	Oguz	41.0708	47.4583	6876
+Farim	Guinea Bissau	Oio	12.4930	-15.2270	6792
+Gorom Gorom	Burkina Faso	Oudalan	14.4500	-0.2333	6691
+Cankuzo	Burundi	Cankuzo	-3.1667	30.5167	6585
+Jimaní	Dominican Republic	Independencia	18.4930	-71.8510	6567
+Mongomo	Equatorial Guinea	Wele-Nzás	1.6337	11.3166	6560
+Outjo	Namibia	Kunene	-20.1095	16.1400	6557
+Pukë	Albania	Shkodër	42.0333	19.8833	6495
+Dalaba	Guinea	Mamou	10.6560	-12.2720	6349
+Ban Houayxay	Laos	Bokeo	20.2775	100.4128	6347
+Ghanzi	Botswana	Ghanzi	-21.6996	21.6400	6306
+Lucea	Jamaica	Hanover	18.4430	-78.1790	6289
+Selfoss	Iceland	Biskupstungnahreppur	63.9334	-20.9969	6275
+Diekirch	Luxembourg	Diekirch	49.8833	6.1667	6242
+Siteki	eSwatini	Lubombo	-26.4550	31.9520	6152
+Iqaluit	Canada	Nunavut	63.7505	-68.5002	6124
+Kirundo	Burundi	Kirundo	-2.5847	30.0972	6083
+Dinguiraye	Guinea	Faranah	11.2990	-10.7260	6062
+Karasburg	Namibia	Karas	-28.0196	18.7400	6054
+Puerto Baquerizo Moreno	Ecuador	Galápagos	-0.9000	-89.6000	6030
+Phongsali	Laos	Phôngsali	21.6833	102.1000	6000
+Muineachan	Ireland	Monaghan	54.2500	-6.9667	5937
+Mitú	Colombia	Vaupés	1.1983	-70.1736	5917
+Lorengau	Papua New Guinea	Manus	-2.0320	147.2800	5806
+Fderik	Mauritania	Tiris Zemmour	22.6790	-12.7070	5760
+Piggs Peak	eSwatini	Hhohho	-25.9610	31.2470	5750
+Glarus	Switzerland	Glarus	47.0500	9.0667	5681
+Appenzell	Switzerland	Appenzell Innerrhoden	47.3333	9.4167	5649
+Kerema	Papua New Guinea	Gulf	-7.9270	145.8380	5646
+Vossavangen	Norway	Hordaland	60.6300	6.4410	5571
+Saravan	Laos	Saravan	15.7160	106.4270	5521
+Caazapá	Paraguay	Caazapa	-26.2000	-56.3800	5504
+Mali	Guinea	Labe	12.0840	-12.3010	5479
+Avarua	Cook Islands		-21.1962	-159.7854	5445
+Tura	Russia	Evenk	64.2833	100.2500	5444
+La Esperanza	Honduras	Intibucá	14.3330	-88.1667	5318
+Turgay	Kazakhstan	Qostanay	49.6260	63.4990	5277
+Polygyros	Greece	Kentriki Makedonia	40.3810	23.4530	5258
+Kalangala	Uganda	Kalangala	-0.3089	32.2250	5200
+Kibale	Uganda	Kibale	0.8000	31.0667	5200
+Vadsø	Norway	Finnmark	70.0966	29.7657	5139
+Teyateyaneng	Lesotho	Berea	-29.1530	27.7530	5115
+Punakha	Bhutan	Punakha	27.5842	89.8641	5000
+Wangdue Prodrang	Bhutan	Wangdi Phodrang	27.4333	89.9167	5000
+Nieuw Amsterdam	Suriname	Commewijne	5.9100	-55.0700	4935
+Ros Comain	Ireland	Roscommon	53.6333	-8.1833	4860
+Puerto Lempira	Honduras	Gracias a Dios	15.2620	-83.7716	4856
+Klaksvík	Faroe Islands	Eysturoyar	62.2375	-6.5390	4664
+Otavi	Namibia	Otjozondjupa	-19.6400	17.3420	4562
+Al Qunaytirah	Syria	Golan	33.1257	35.8236	4318
+Attapu	Laos	Attapu	14.8080	106.8390	4297
+Black River	Jamaica	Saint Elizabeth	18.0310	-77.8520	4229
+Bensonville	Liberia	Montserrado	6.4333	-10.6000	4089
+Wabag	Papua New Guinea	Enga	-5.4900	143.7180	3958
+Grevenmacher	Luxembourg	Grevenmacher	49.7000	6.3333	3958
+Sapouy	Burkina Faso	Ziro	11.5544	-1.7736	3837
+Palana	Russia	Kamchatka	59.0840	159.9500	3671
+Yomou	Guinea	Nzerekore	7.5704	-9.2700	3614
+Georgetown	The Gambia	Maccarthy Island	13.5510	-14.7670	3584
+Kaberamaido	Uganda	Kaberamaido	1.7389	33.1594	3400
+Bol	Chad	Lac	13.4590	14.7147	3303
+Sebba	Burkina Faso	Yagha	13.4364	0.5304	3273
+Louang Namtha	Laos	Louang Namtha	20.9500	101.4167	3225
+Groningen	Suriname	Saramacca	5.7970	-55.4810	3216
+Qala i Naw	Afghanistan	Badghis	34.9830	63.1333	2997
+Mandalgovi	Mongolia	Dundgovi	45.7500	106.2660	2984
+Kerewan	The Gambia	Lower River	13.4940	-16.0950	2751
+Hlatikulu	eSwatini	Shiselweni	-27.0000	31.4167	2748
+Barclayville	Liberia	GrandKru	4.8000	-8.1667	2733
+Sauðárkrókur	Iceland	Akrahreppur	65.7464	-19.6390	2682
+Rivercess	Liberia	River Cess	5.4650	-9.5780	2578
+Mkokotoni	Tanzania	Kaskazini-Unguja	-5.8790	39.2600	2572
+Garoowe	Somalia	Nugaal	8.4000	48.5000	2568
+Ísafjörður	Iceland	Vestfirðir	66.0833	-23.1500	2534
+Mariscal Estigarribia	Paraguay	Boqueran	-22.0300	-60.6100	2500
+Capitol Hill	Northern Mariana Islands		15.2113	145.7506	2500
+Fuerte Olimpo	Paraguay	Alto Paraguay	-21.0696	-57.9000	2475
+Yuscarán	Honduras	El Paraíso	13.9440	-86.8510	2371
+Boffa	Guinea	Boke	10.1850	-14.0430	2332
+Maltahöhe	Namibia	Hardap	-24.8400	16.9400	2329
+Egilsstaðir	Iceland	Austur-Hérað	65.2674	-14.3950	2265
+Pozo Colorado	Paraguay	Presidente Hayes	-23.4300	-58.8600	2135
+Onverwacht	Suriname	Para	5.6000	-55.2000	2105
+Leikanger	Norway	Sogn og Fjordane	61.1833	6.8500	1965
+Marka	Somalia	Shabeellaha Hoose	1.7766	44.8533	1958
+La Palma	Panama	Darién	8.3982	-78.1402	1845
+Tasiilaq	Greenland		65.6019	-37.6337	1829
+Borgarnes	Iceland	Vesturland	64.5695	-21.8623	1783
+Totness	Suriname	Coronie	5.8904	-56.3200	1685
+Hudur	Somalia	Bakool	4.1833	43.8667	1639
+Chiradzulu	Malawi	Chiradzulu	-15.7000	35.1833	1580
+Kipili	Tanzania	Rukwa	-7.4329	30.6000	1533
+Bu'aale	Somalia	Jubbada Dhexe	1.0833	42.5833	1490
+Ayoun el Atrous	Mauritania	Hodh el Gharbi	16.6666	-9.6167	1423
+Machinga	Malawi	Machinga	-14.9667	35.5167	1418
+Fulacunda	Guinea Bissau	Quinara	11.7730	-15.1950	1311
+Capitan Pablo Lagerenza	Paraguay	Alto Paraguay	-19.9161	-60.7833	1200
+Buluko	Congo (Kinshasa)	Nord-Kivu	-0.7570	28.5280	1192
+Santo António	Sao Tome and Principe		1.6450	7.4120	1156
+Soroti	Uganda	Soroti	1.7104	33.6000	1038
+General Eugenio Alejandrino Garay	Paraguay	Boqueran	-20.5200	-62.2100	972
+Qaanaaq	Greenland	Qaasuitsup Kommunia	77.4835	-69.3322	616
+Alofi	Niue	Niue aggregation	-19.0660	-169.9136	581
+Atafu	Tokelau	Tokelau aggregation	-8.5486	-172.4977	524
+Sélibaby	Mauritania	Guidimaka	15.1670	-12.1833	460
+Dhuusa Mareeb	Somalia	Galguduud	5.7420	46.5080	447
+Moroto	Uganda	Moroto	2.5403	34.6400	371
+Akjoujt	Mauritania	Inchiri	19.7470	-14.3910	370
+Basse-terre	France	Guadeloupe	16.0104	-61.7055	307
+Waitangi	Chatham Islands	Chatham Is. aggregation	-44.0263	-176.3696	300
+Grytviken	South Georgia and the Islands		-54.2806	-36.5080	99
+El Porvenir	Panama	Kuna Yala	9.5417	-78.9720	10

@@ -26,6 +26,7 @@ private:
     Mesh quad_;
     Mesh stars_;
     Texture2D moon_;
+    Texture2D milky_way_;
     Texture2D white_;
     bool ready_ = false;
 };

@@ -105,6 +105,24 @@ bool Places::load(const std::string &asset_dir) {
         }
     }
 
+    std::string state_capital_text;
+    if (read_text_file(asset_dir + "/admin1_capitals.tsv", state_capital_text)) {
+        const auto lines = split_lines(state_capital_text);
+        for (size_t i = 1; i < lines.size(); ++i) {
+            if (lines[i].empty()) continue;
+            const auto fields = split_tabs(lines[i]);
+            if (fields.size() < 6) continue;
+            StateCapital capital;
+            capital.name = fields[0];
+            capital.country = fields[1];
+            capital.state = fields[2];
+            capital.lat = static_cast<float>(std::atof(fields[3].c_str()));
+            capital.lon = static_cast<float>(std::atof(fields[4].c_str()));
+            capital.population = std::atoi(fields[5].c_str());
+            if (!capital.name.empty()) state_capitals_.push_back(std::move(capital));
+        }
+    }
+
     std::string region_text;
     if (read_text_file(asset_dir + "/admin1.tsv", region_text)) {
         const auto region_lines = split_lines(region_text);

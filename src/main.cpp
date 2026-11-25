@@ -143,7 +143,7 @@ int main(int argc, char **argv) {
         // breakdown, so a stall on the console can be attributed to update,
         // render or the presentation wait instead of guessed at.
         const double total_ms = (present_done - frame_start) * 1000.0;
-        if (total_ms > 180.0) {
+        if (total_ms > 60.0) {
             std::fprintf(stderr, "[perf] frame=%.0fms update=%.0f render=%.0f present=%.0f\n",
                          total_ms, (update_done - frame_start) * 1000.0,
                          (render_done - update_done) * 1000.0,

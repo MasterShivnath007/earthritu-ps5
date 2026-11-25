@@ -42,6 +42,15 @@ struct Capital {
     bool territory = false;
 };
 
+struct StateCapital {
+    std::string name;
+    std::string country;
+    std::string state;
+    float lat = 0;
+    float lon = 0;
+    int population = 0;
+};
+
 struct Destination {
     const char *name;
     const char *country;
@@ -57,6 +66,7 @@ public:
     const std::vector<Country> &countries() const { return countries_; }
     const std::vector<Region> &regions() const { return regions_; }
     const std::vector<Capital> &capitals() const { return capitals_; }
+    const std::vector<StateCapital> &state_capitals() const { return state_capitals_; }
     std::vector<const Region *> label_regions(double lat, double lon, double half_lat,
                                               double half_lon, float min_area, int limit) const;
     const Country *country_for_iso(const std::string &iso) const;
@@ -73,6 +83,7 @@ private:
     std::vector<Country> countries_;
     std::vector<Region> regions_;
     std::vector<Capital> capitals_;
+    std::vector<StateCapital> state_capitals_;
     std::vector<Destination> destinations_;
 };
 

@@ -16,6 +16,7 @@ uniform float uSurface;      // 0 = space, 1 = standing on the ground
 uniform float uStarAlpha;
 uniform float uTime;
 uniform sampler2D uMoonTex;
+uniform sampler2D uMilkyWay;
 
 out vec4 fragColor;
 
@@ -69,23 +70,20 @@ vec3 eci_from_ecef(vec3 v) {
 vec3 space_color(vec3 ray_eci, bool visible) {
     // A soft, dust-reddened Milky Way band and faint airglow.  The band is a
     // fixed plane in celestial coordinates; the stars themselves are points.
-    // The galactic plane, in J2000 equatorial coordinates: north pole at
-    // RA 192.859, Dec +27.128, centre at RA 266.405, Dec -28.936.
+    // The real Milky Way: ESO's panorama of the whole sky, sampled in
+    // galactic coordinates so the band, the dust lanes and the bulge in
+    // Sagittarius all land where they belong.
     vec3 galactic_normal = normalize(vec3(-0.86760, -0.19800, 0.45598));
     vec3 galactic_centre = normalize(vec3(-0.05487, -0.87343, -0.48383));
+    vec3 galactic_y = cross(galactic_normal, galactic_centre);
+    float l = atan(dot(ray_eci, galactic_y), dot(ray_eci, galactic_centre));
     float b = asin(clamp(dot(ray_eci, galactic_normal), -1.0, 1.0));
-    float band = exp(-pow(b / 0.145, 2.0));
-    float dust = fbm(ray_eci * 9.0 + vec3(0.4, 0.1, 0.7));
-    float fine = fbm(ray_eci * 27.0 + vec3(1.7, 0.3, 2.1));
-    float clouds = smoothstep(0.44, 0.86, dust * 0.6 + fine * 0.4);
-    // Dark dust lanes run along the middle of the band.
-    float lanes = smoothstep(0.55, 0.85, fbm(ray_eci * 6.5)) *
-                  exp(-pow(b / 0.05, 2.0));
-    float bulge = pow(max(dot(ray_eci, galactic_centre), 0.0), 8.0);
-    vec3 milky = mix(vec3(0.050, 0.065, 0.120), vec3(0.135, 0.125, 0.115), clouds);
-    milky += vec3(0.22, 0.17, 0.12) * bulge * 1.0;
-    milky *= (0.10 + 0.90 * band) * 2.1;
-    milky *= 1.0 - lanes * 0.55;
+    vec2 mw_uv = vec2(0.5 - l / 6.28318530718, 0.5 - b / PI);
+    // A blurred mip of the plate carries the diffuse glow; the sharp points
+    // come from the star catalogue, so the panorama's own stars are not
+    // magnified into blocks.
+    vec3 milky = textureLod(uMilkyWay, mw_uv, 3.0).rgb;
+    milky = pow(max(milky - vec3(0.02), vec3(0.0)), vec3(0.95)) * 1.15;
     // A deep blue airglow line near the Earth's limb is added by the atmosphere
     // pass, so space itself stays black.
     float vignette = 0.72 + 0.28 * smoothstep(-0.4, 0.6, ray_eci.z);

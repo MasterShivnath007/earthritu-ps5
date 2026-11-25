@@ -31,6 +31,7 @@ bool SkyRenderer::init(const std::string &asset_dir) {
         return false;
     quad_ = make_quad();
     moon_ = load_texture(asset_dir + "/moon_disc.png", true, false);
+    milky_way_ = load_texture(asset_dir + "/milkyway.jpg", true, false);
     const uint8_t white[4] = {255, 255, 255, 255};
     white_.create_rgba(1, 1, white, false);
 
@@ -142,6 +143,10 @@ void SkyRenderer::render(const Camera &camera, const SkyState &sky, float star_a
     sky_shader_.set_int("uMoonTex", 1);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, moon_.id);
+    sky_shader_.set_int("uMilkyWay", 3);
+    glActiveTexture(GL_TEXTURE0 + 3);
+    glBindTexture(GL_TEXTURE_2D, milky_way_.id);
+    glActiveTexture(GL_TEXTURE0);
     quad_.draw();
 
     // Stars live at infinity.  Additive blending keeps their faint dust soft.

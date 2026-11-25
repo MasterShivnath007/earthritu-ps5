@@ -627,6 +627,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         for (const TileNode &node : prev_nodes_) visible_set_.insert(node.key);
     }
     if (z != last_tile_z_) {
+        std::fprintf(stderr, "[tiles] level %d -> %d at h=%.0f km\n", last_tile_z_, z,
+                     camera.height / 1000.0);
         last_tile_z_ = z;
         last_tile_switch_ = now_seconds;
     }
