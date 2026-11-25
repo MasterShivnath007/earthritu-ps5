@@ -13,6 +13,10 @@
 namespace nimbus::gfx {
 
 namespace {
+// The orbital globe hands over to imagery somewhere below 5000 km.  The band
+// is wide enough that the two maps cross-fade instead of cutting.
+constexpr double kTileBlendHigh = 5.0e6;
+constexpr double kTileBlendLow = 4.1e6;
 
 
 std::string layer_name(int layer) {
@@ -407,6 +411,9 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
 std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool online,
                                                       int max_new, double now) {
     std::vector<TileRequest> requests;
+    // From orbit the planet is the bundled day/night globe with its clouds and
+    // city lights; imagery only takes over as the camera descends.
+    if (camera.height > kTileBlendHigh) return requests;
     visible_nodes_.clear();
     visible_set_.clear();
     stats_ = TileStats{};
@@ -570,6 +577,11 @@ void EarthRenderer::trim_cache(double now) {
 
 void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double now) {
     if (visible_nodes_.empty()) return;
+    // Imagery fades in between 5000 km and 4100 km, so the hand-off from the
+    // blue marble reads as a descent rather than a map swap.
+    const float tile_alpha =
+        static_cast<float>(smoothstep(kTileBlendHigh, kTileBlendLow, camera.height));
+    if (tile_alpha <= 0.01f) return;
     const double base_offset = clamp(camera.height * 0.0012, 1.5, 6000.0);
     // Depth is on: without it every tile on the far side of the planet painted
     // over the near ones, which is what turned the map into a patchwork of
@@ -578,9 +590,11 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     tile_shader_.use();
+    tile_shader_.set_float("uAlpha", tile_alpha);
     tile_shader_.set_mat4("uViewProj", camera.view_proj.m);
     tile_shader_.set_int("uTile", 0);
     tile_shader_.set_int("uOverlay", 1);
@@ -643,8 +657,6 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     };
 
     for (const TileNode &node : visible_nodes_) draw_one(node.key, false);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for (const TileNode &node : visible_nodes_) {
         if (node.z < 10) continue;
         const int layer = overlay_layer(style_, node.z);

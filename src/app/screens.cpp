@@ -334,13 +334,13 @@ void App::draw_city_labels() {
             continue;
         ui_.circle(sx, sy, 2.6f, with_alpha(kAccent, 0.95f));
         ui_.ring(sx, sy, 5.0f, 1.2f, with_alpha(kAccent, 0.45f));
-        const float size = 13.0f;
+        const float size = 15.0f;
         const float width = ui_.text_width(ui_.font_semibold(), size, city->name);
         // A soft dark plate: names stay readable over bright desert, city
         // lights and open ocean alike.
-        ui_.rounded_rect({sx + 4, sy - 27, width + 13, 22}, 7, hex(0x04101A, 0.52f));
+        ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, hex(0x04101A, 0.52f));
         ui_.text_shadowed(style(ui_.font_semibold(), size, hex(0xF6FBFF, 0.97f)), city->name,
-                          sx + 10, sy - 25, hex(0x000000, 0.55f));
+                          sx + 11, sy - 27, hex(0x000000, 0.55f));
     }
 }
 

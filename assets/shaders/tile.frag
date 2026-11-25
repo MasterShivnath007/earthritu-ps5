@@ -15,6 +15,7 @@ uniform float uOverlayMix;
 uniform float uOverlayMode;
 uniform float uSaturation;
 uniform float uBrightness;
+uniform float uAlpha;
 
 out vec4 fragColor;
 
@@ -25,7 +26,7 @@ void main() {
         vec4 over = texture(uOverlay, vUV);
         float alpha = over.a * uOverlayMix;
         if (alpha < 0.01) discard;
-        fragColor = vec4(srgb_to_linear(over.rgb), alpha);
+        fragColor = vec4(srgb_to_linear(over.rgb), alpha * uAlpha);
         return;
     }
 
@@ -52,5 +53,5 @@ void main() {
     vec3 lights = texture(uNightTex, eq_uv).rgb;
     color += lights * uNightMix * uNightLights;
 
-    fragColor = vec4(color, 1.0);
+    fragColor = vec4(color, uAlpha);
 }
