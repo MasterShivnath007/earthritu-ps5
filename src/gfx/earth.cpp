@@ -609,7 +609,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         int height = b1 - b0 + 1;
         if (width > n) width = n;
         if (height > n) height = n;
-        if (width * height <= 420 || z <= 3) {
+        if (width * height <= 240 || z <= 3) {
             x0 = a0;
             x1 = a0 + width - 1;
             y0 = std::clamp(b0, 0, n - 1);
@@ -804,7 +804,7 @@ int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
             return i;
         }
     // Nothing free: take the oldest slot that is not on screen right now.
-    int oldest = 0;
+    int oldest = -1;
     double oldest_time = 1e18;
     for (int i = 0; i < slots; ++i) {
         const uint64_t key = atlas_key_[i];
@@ -816,6 +816,9 @@ int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
             oldest = i;
         }
     }
+    // Every slot is on screen: better to wait than to evict what is being
+    // looked at and start a reload storm.
+    if (oldest < 0) return -1;
     const uint64_t victim = atlas_key_[oldest];
     if (victim != 0) tiles_.erase(victim);
     atlas_key_[oldest] = keep_key;
@@ -868,6 +871,7 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         }
         // Copy into the atlas: no layout allocation, no mipmap chain.
         const int atlas_slot = claim_atlas_slot(item.token);
+        if (atlas_slot < 0) continue;
         const int col = atlas_slot % kAtlasCols;
         const int row = atlas_slot / kAtlasCols;
         glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
