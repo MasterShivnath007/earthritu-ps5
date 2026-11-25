@@ -69,12 +69,22 @@ vec3 eci_from_ecef(vec3 v) {
 vec3 space_color(vec3 ray_eci, bool visible) {
     // A soft, dust-reddened Milky Way band and faint airglow.  The band is a
     // fixed plane in celestial coordinates; the stars themselves are points.
-    vec3 galactic_normal = normalize(vec3(0.31, 0.71, 0.63));
-    float band = exp(-pow(dot(ray_eci, galactic_normal) / 0.24, 2.0));
-    float dust = fbm(ray_eci * 2.7 + vec3(0.4, 0.1, 0.7));
-    float clouds = smoothstep(0.35, 0.78, dust) * band;
-    vec3 milky = mix(vec3(0.035, 0.048, 0.080), vec3(0.11, 0.085, 0.075), clouds);
-    milky *= 0.35 + 0.65 * band;
+    // The galactic plane, in J2000 equatorial coordinates: north pole at
+    // RA 192.859, Dec +27.128, centre at RA 266.405, Dec -28.936.
+    vec3 galactic_normal = normalize(vec3(-0.86760, -0.19800, 0.45598));
+    vec3 galactic_centre = normalize(vec3(-0.05487, -0.87343, -0.48383));
+    float b = asin(clamp(dot(ray_eci, galactic_normal), -1.0, 1.0));
+    float band = exp(-pow(b / 0.16, 2.0));
+    float dust = fbm(ray_eci * 3.1 + vec3(0.4, 0.1, 0.7));
+    float clouds = smoothstep(0.34, 0.80, dust);
+    // Dark dust lanes run along the middle of the band.
+    float lanes = smoothstep(0.55, 0.85, fbm(ray_eci * 6.5)) *
+                  exp(-pow(b / 0.05, 2.0));
+    float bulge = pow(max(dot(ray_eci, galactic_centre), 0.0), 8.0);
+    vec3 milky = mix(vec3(0.030, 0.040, 0.070), vec3(0.12, 0.105, 0.095), clouds);
+    milky += vec3(0.16, 0.13, 0.10) * bulge * 0.9;
+    milky *= 0.30 + 0.70 * band;
+    milky *= 1.0 - lanes * 0.55;
     // A deep blue airglow line near the Earth's limb is added by the atmosphere
     // pass, so space itself stays black.
     float vignette = 0.72 + 0.28 * smoothstep(-0.4, 0.6, ray_eci.z);

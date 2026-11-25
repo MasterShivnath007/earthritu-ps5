@@ -547,10 +547,16 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         }
         --z;
     }
-    if (z != previous_z && previous_z >= 0 && !previous_nodes.empty()) {
-        // Hold the level we were just looking at underneath the new one.
+    if (z != previous_z && previous_z >= 0 && !previous_nodes.empty() && previous_z > z) {
+        // Only a *finer* previous level is held underneath: zooming out can
+        // keep showing the sharp tiles it already had.  Zooming in must not
+        // paste the coarse tiles of a distant level over the screen - those
+        // are huge, differently shaded squares.  In that direction the
+        // per-tile ancestor fill gives a uniform soft image instead.
         prev_nodes_ = std::move(previous_nodes);
         prev_until_ = now_seconds + 3.0;
+    } else if (z != previous_z) {
+        prev_nodes_.clear();
     }
     if (!prev_nodes_.empty()) {
         const double ratio = stats_.visible > 0
