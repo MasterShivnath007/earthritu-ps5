@@ -9,6 +9,7 @@
 #include "data/hub.hpp"
 #include "data/weather.hpp"
 #include "gfx/earth.hpp"
+#include "gfx/flare.hpp"
 #include "gfx/post.hpp"
 #include "gfx/sky.hpp"
 #include "gfx/ui.hpp"
@@ -149,6 +150,7 @@ private:
     DataHub hub_;
     Camera camera_;
     gfx::SkyRenderer sky_;
+    gfx::FlareRenderer flare_;
     gfx::EarthRenderer earth_;
     gfx::PostProcessor post_;
     gfx::Ui ui_;

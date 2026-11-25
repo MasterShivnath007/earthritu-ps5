@@ -38,6 +38,7 @@ set(NIMBUS_SOURCES
   src/gfx/ui.cpp
   src/gfx/sky.cpp
   src/gfx/earth.cpp
+  src/gfx/flare.cpp
   src/gfx/post.cpp
 )
 

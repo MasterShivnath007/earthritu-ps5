@@ -102,7 +102,12 @@ void SkyRenderer::render(const Camera &camera, const SkyState &sky, float star_a
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
         glEnable(GL_PROGRAM_POINT_SIZE);
         star_shader_.use();
-        star_shader_.set_mat4("uViewProj", camera.view_proj.m);
+        // Stars sit at infinity.  The scene projection now has an altitude-
+        // scaled near plane, so the star sphere gets its own wide one.
+        const Mat4 star_proj = mat4_perspective(camera.fov, camera.aspect, 1.0f, 2.0e9f);
+        const Mat4 star_view = mat4_look_at(camera.eye, camera.target, camera.up);
+        const Mat4 star_vp = star_proj * star_view;
+        star_shader_.set_mat4("uViewProj", star_vp.m);
         star_shader_.set_vec3("uCameraPos", camera.eye.x, camera.eye.y, camera.eye.z);
         star_shader_.set_float("uPixelScale", std::max(1.0f, camera.viewport_h / 1080.0f));
         star_shader_.set_float("uAlpha", star_alpha);

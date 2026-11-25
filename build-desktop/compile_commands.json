@@ -127,6 +127,12 @@
 },
 {
   "directory": "/Users/Shared/Weather App/build-desktop",
+  "command": "/usr/bin/c++  -I\"/Users/Shared/Weather App/src\" -I\"/Users/Shared/Weather App/third_party/stb\" -I\"/Users/Shared/Weather App/third_party/sgp4\" -isystem /opt/homebrew/include -isystem /opt/homebrew/include/SDL2 -iframework /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -O3 -DNDEBUG -std=c++20 -arch arm64 -Wall -Wextra -Wno-unused-parameter -D_THREAD_SAFE -o CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o -c \"/Users/Shared/Weather App/src/gfx/flare.cpp\"",
+  "file": "/Users/Shared/Weather App/src/gfx/flare.cpp",
+  "output": "CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o"
+},
+{
+  "directory": "/Users/Shared/Weather App/build-desktop",
   "command": "/usr/bin/c++  -I\"/Users/Shared/Weather App/src\" -I\"/Users/Shared/Weather App/third_party/stb\" -I\"/Users/Shared/Weather App/third_party/sgp4\" -isystem /opt/homebrew/include -isystem /opt/homebrew/include/SDL2 -iframework /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -O3 -DNDEBUG -std=c++20 -arch arm64 -Wall -Wextra -Wno-unused-parameter -D_THREAD_SAFE -o CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o -c \"/Users/Shared/Weather App/src/gfx/post.cpp\"",
   "file": "/Users/Shared/Weather App/src/gfx/post.cpp",
   "output": "CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o"
@@ -268,6 +274,12 @@
   "command": "/usr/bin/c++  -I\"/Users/Shared/Weather App/src\" -I\"/Users/Shared/Weather App/third_party/stb\" -I\"/Users/Shared/Weather App/third_party/sgp4\" -isystem /opt/homebrew/include -isystem /opt/homebrew/include/SDL2 -iframework /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -O3 -DNDEBUG -std=c++20 -arch arm64 -Wall -Wextra -Wno-unused-parameter -D_THREAD_SAFE -o CMakeFiles/nimbus_tests.dir/src/gfx/earth.cpp.o -c \"/Users/Shared/Weather App/src/gfx/earth.cpp\"",
   "file": "/Users/Shared/Weather App/src/gfx/earth.cpp",
   "output": "CMakeFiles/nimbus_tests.dir/src/gfx/earth.cpp.o"
+},
+{
+  "directory": "/Users/Shared/Weather App/build-desktop",
+  "command": "/usr/bin/c++  -I\"/Users/Shared/Weather App/src\" -I\"/Users/Shared/Weather App/third_party/stb\" -I\"/Users/Shared/Weather App/third_party/sgp4\" -isystem /opt/homebrew/include -isystem /opt/homebrew/include/SDL2 -iframework /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks -O3 -DNDEBUG -std=c++20 -arch arm64 -Wall -Wextra -Wno-unused-parameter -D_THREAD_SAFE -o CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.o -c \"/Users/Shared/Weather App/src/gfx/flare.cpp\"",
+  "file": "/Users/Shared/Weather App/src/gfx/flare.cpp",
+  "output": "CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.o"
 },
 {
   "directory": "/Users/Shared/Weather App/build-desktop",

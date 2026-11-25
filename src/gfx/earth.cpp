@@ -247,7 +247,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         return false;
 
     sphere_ = make_sphere(1.0f, 256, 128);
-    tile_grid_ = make_grid(4);
+    tile_grid_ = make_grid(16);
     quad_ = make_quad();
     day_ = load_texture(asset_dir + "/earth_day.jpg", true, false);
     night_ = load_texture(asset_dir + "/earth_night.jpg", true, false);
@@ -270,14 +270,14 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
                      border_vertices, border_vertices_);
     if (!border_vertices.empty()) {
         border_mesh_.upload(border_vertices.data(), border_vertices.size() * sizeof(float),
-                            border_vertices_ / 7, GL_LINES, {3, 4});
+                            border_vertices_, GL_LINES, {3, 4});
     }
     std::vector<float> coast_vertices;
     build_line_layer(asset_dir + "/coastlines.bin", 1.0f, 0.55f, 0.88f, 1.0f, 0.55f,
                      coast_vertices, coastline_vertices_);
     if (!coast_vertices.empty()) {
         coastline_mesh_.upload(coast_vertices.data(), coast_vertices.size() * sizeof(float),
-                               coastline_vertices_ / 7, GL_LINES, {3, 4});
+                               coastline_vertices_, GL_LINES, {3, 4});
     }
 
     // A small, deterministic initial particle field.  The globe is the star of
@@ -401,13 +401,14 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     visible_nodes_.clear();
     visible_set_.clear();
     stats_ = TileStats{};
-    if (camera.height > 2.5e6) return requests;
-
     const GroundBox box = screen_ground_box(camera);
     const double mpp = std::max(0.05, camera.meters_per_pixel());
     const double cos_lat = std::max(0.08, std::cos(camera.lat * kDeg));
     int z = static_cast<int>(std::lround(std::log2(156543.03392 * cos_lat / mpp)));
     z = std::clamp(z, 3, 18);
+    // Aim one level sharper than the textbook 1:1 ratio: a 256 px tile on a
+    // 4K panel is otherwise stretched by more than 2x and reads as blur.
+    z = std::min(z + 1, 18);
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
     if (style_ == MapStyle::Globe) {
@@ -559,11 +560,14 @@ void EarthRenderer::trim_cache(double now) {
 
 void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double now) {
     if (visible_nodes_.empty()) return;
-    const double offset = clamp(camera.height * 0.00045, 0.8, 2500.0);
-    // Tiles form a continuous ground layer and paint over the coarse globe
-    // underlay; no depth test means no seams between zoom levels.
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
+    const double base_offset = clamp(camera.height * 0.0012, 1.5, 6000.0);
+    // Depth is on: without it every tile on the far side of the planet painted
+    // over the near ones, which is what turned the map into a patchwork of
+    // continents at orbital zoom.  Each quad is a polygonal chord, so it is
+    // lifted by the sag of its own curvature and always sits above the globe.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
 
     tile_shader_.use();
@@ -582,7 +586,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
                                             : style_ == MapStyle::Globe     ? 0.96f
                                                                             : 1.0f);
     tile_shader_.set_float("uNightStrength",
-                           style_ == MapStyle::Globe ? 0.10f
+                           style_ == MapStyle::Globe ? 0.62f
                            : style_ == MapStyle::Satellite ? 0.36f
                                                            : 0.40f);
     glActiveTexture(GL_TEXTURE0 + 2);
@@ -600,6 +604,9 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
                                            (b.lon0 + b.lon1) * 0.5);
         const float ndl = center.dot(sky.sun_ecef);
         const float night = 1.0f - smoothstep(-0.16, 0.22, ndl);
+        const double tile_span = 2.0 * kPi / (double)(1 << z);
+        const double sag = kEarthRadius * (1.0 - std::cos(tile_span * 0.5 / 16.0));
+        const double offset = std::max(base_offset, sag * 1.35 + 60.0);
         tile_shader_.set_float("uRadius",
                                static_cast<float>(kEarthRadius + offset + (overlay ? 1.2 : 0.0)));
         tile_shader_.set_float("uLon0", static_cast<float>(b.lon0));
@@ -608,7 +615,9 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uMerc1", static_cast<float>(b.merc1));
         tile_shader_.set_float("uNightMix", night);
         tile_shader_.set_float("uNightLights",
-                                  style_ == MapStyle::Satellite
+                                  style_ == MapStyle::Globe
+                                      ? (z >= 7 ? 0.85f : 0.0f)
+                                  : style_ == MapStyle::Satellite
                                       ? (z >= 9 ? 0.22f : z >= 7 ? 0.08f : 0.0f)
                                       : 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
@@ -644,7 +653,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         !weather_shader_.build_from_files("weather", asset_dir_ + "/shaders/earth.vert",
                                           asset_dir_ + "/shaders/weather.frag"))
         return;
-    const double offset = clamp(camera.height * 0.0008, 1.5, 5000.0);
+    const double offset = clamp(camera.height * 0.0018, 3000.0, 12000.0);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_FALSE);
@@ -706,19 +715,32 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
         line_alpha = smoothstep(22000.0, 350000.0, camera.height);
     }
     if (line_alpha <= 0.01) return;
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
+    // The border sits a few kilometres above the ground, and a depth test over
+    // an orbital distance cannot resolve that: the lines lost the test and the
+    // map looked borderless.  The vertex shader discards the far hemisphere
+    // instead, so the lines simply draw on top of the imagery.
+    glDisable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     line_shader_.use();
     line_shader_.set_mat4("uViewProj", camera.view_proj.m);
+    line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     line_shader_.set_float("uRadius", static_cast<float>(kEarthRadius * 1.0018));
-    line_shader_.set_float("uAlpha", static_cast<float>(line_alpha));
-    if (coastlines_visible_ && coastline_mesh_.vertex_count > 0) coastline_mesh_.draw();
-    if (borders_visible_ && border_mesh_.vertex_count > 0) border_mesh_.draw();
+    const float px_x = 2.0f / std::max(1, camera.viewport_w);
+    const float px_y = 2.0f / std::max(1, camera.viewport_h);
+    const float offsets[5][2] = {{0.0f, 0.0f},  {1.3f, 0.0f}, {-1.3f, 0.0f},
+                                 {0.0f, 1.3f},  {0.0f, -1.3f}};
+    for (int pass = 0; pass < 5; ++pass) {
+        line_shader_.set_vec2("uNdcOffset", offsets[pass][0] * px_x, offsets[pass][1] * px_y);
+        line_shader_.set_float("uAlpha", static_cast<float>(line_alpha) * (pass == 0 ? 1.0f : 0.62f));
+        if (coastlines_visible_ && coastline_mesh_.vertex_count > 0) coastline_mesh_.draw();
+        if (borders_visible_ && border_mesh_.vertex_count > 0) border_mesh_.draw();
+    }
+    line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
     (void)now;
 }
 
@@ -807,6 +829,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     line_shader_.set_mat4("uViewProj", camera.view_proj.m);
     line_shader_.set_float("uRadius", 1.0f);
     line_shader_.set_float("uAlpha", 1.0f);
+    line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     wind_lines_.flush();
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
@@ -820,7 +843,7 @@ void EarthRenderer::render(const Camera &camera, const SkyState &sky, double now
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_TRUE);
     draw_base(camera, sky, now);
-    if (camera.height < 2.5e6) draw_tiles(camera, sky, now);
+    draw_tiles(camera, sky, now);
     glDisable(GL_CULL_FACE);
     draw_weather(camera, sky);
     draw_atmosphere(camera, sky);
@@ -849,6 +872,8 @@ void EarthRenderer::draw_orbit_path(const Camera &camera, const std::vector<Vec3
     line_shader_.set_mat4("uViewProj", camera.view_proj.m);
     line_shader_.set_float("uRadius", 1.0f);
     line_shader_.set_float("uAlpha", 1.0f);
+    line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
+    line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
     glBindVertexArray(0);
     batch.flush();
     glDisable(GL_BLEND);

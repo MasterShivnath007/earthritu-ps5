@@ -53,13 +53,13 @@ void Camera::update(int pixel_width, int pixel_height) {
     }
 
     const double eye_height = std::max(1.0, static_cast<double>(eye.length()) - kEarthRadius);
-    if (orbit_mode) {
-        near_plane = clamp(eye_height * 0.01, 100.0, 500000.0);
-        far_plane = 1.0e9;
-    } else {
-        near_plane = clamp(eye_height * 0.0004, 0.25, 50.0);
-        far_plane = std::max(5.0e6, eye_height * 30.0);
-    }
+    // The near plane has to follow the altitude.  With a fixed near plane of a
+    // few metres the depth buffer cannot separate a map tile two kilometres
+    // above the globe from the globe itself at orbital distance: the imagery
+    // came out stippled with triangles of the dark base sphere.  Keeping the
+    // depth range within roughly one Earth radius fixes that at every zoom.
+    near_plane = clamp(eye_height * 0.4, 0.25, 4.0e6);
+    far_plane = eye_height + 2.6 * kEarthRadius;
     view = mat4_look_at(eye, target, up);
     proj = mat4_perspective(static_cast<float>(fov),
                             static_cast<float>(viewport_w) / viewport_h,

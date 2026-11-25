@@ -22,6 +22,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/Users/Shared/Weather App/src/data/places.cpp" "CMakeFiles/nimbus_core.dir/src/data/places.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/data/places.cpp.o.d"
   "/Users/Shared/Weather App/src/data/weather.cpp" "CMakeFiles/nimbus_core.dir/src/data/weather.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/data/weather.cpp.o.d"
   "/Users/Shared/Weather App/src/gfx/earth.cpp" "CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.o.d"
+  "/Users/Shared/Weather App/src/gfx/flare.cpp" "CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o.d"
   "/Users/Shared/Weather App/src/gfx/font.cpp" "CMakeFiles/nimbus_core.dir/src/gfx/font.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/gfx/font.cpp.o.d"
   "/Users/Shared/Weather App/src/gfx/mesh.cpp" "CMakeFiles/nimbus_core.dir/src/gfx/mesh.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/gfx/mesh.cpp.o.d"
   "/Users/Shared/Weather App/src/gfx/post.cpp" "CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o" "gcc" "CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o.d"

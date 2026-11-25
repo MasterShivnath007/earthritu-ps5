@@ -366,10 +366,24 @@ CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S "/Users/Shared/Weather App/src/gfx/earth.cpp" -o CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.s
 
+CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o: CMakeFiles/nimbus_core.dir/flags.make
+CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o: /Users/Shared/Weather\ App/src/gfx/flare.cpp
+CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o: CMakeFiles/nimbus_core.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir="/Users/Shared/Weather App/build-desktop/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_22) "Building CXX object CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o -MF CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o.d -o CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o -c "/Users/Shared/Weather App/src/gfx/flare.cpp"
+
+CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E "/Users/Shared/Weather App/src/gfx/flare.cpp" > CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.i
+
+CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S "/Users/Shared/Weather App/src/gfx/flare.cpp" -o CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.s
+
 CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o: CMakeFiles/nimbus_core.dir/flags.make
 CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o: /Users/Shared/Weather\ App/src/gfx/post.cpp
 CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o: CMakeFiles/nimbus_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir="/Users/Shared/Weather App/build-desktop/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_22) "Building CXX object CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir="/Users/Shared/Weather App/build-desktop/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_23) "Building CXX object CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o -MF CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o.d -o CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o -c "/Users/Shared/Weather App/src/gfx/post.cpp"
 
 CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.i: cmake_force
@@ -403,6 +417,7 @@ nimbus_core_OBJECTS = \
 "CMakeFiles/nimbus_core.dir/src/gfx/ui.cpp.o" \
 "CMakeFiles/nimbus_core.dir/src/gfx/sky.cpp.o" \
 "CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.o" \
+"CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o" \
 "CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o"
 
 # External object files for target nimbus_core
@@ -429,10 +444,11 @@ libnimbus_core.a: CMakeFiles/nimbus_core.dir/src/gfx/font.cpp.o
 libnimbus_core.a: CMakeFiles/nimbus_core.dir/src/gfx/ui.cpp.o
 libnimbus_core.a: CMakeFiles/nimbus_core.dir/src/gfx/sky.cpp.o
 libnimbus_core.a: CMakeFiles/nimbus_core.dir/src/gfx/earth.cpp.o
+libnimbus_core.a: CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o
 libnimbus_core.a: CMakeFiles/nimbus_core.dir/src/gfx/post.cpp.o
 libnimbus_core.a: CMakeFiles/nimbus_core.dir/build.make
 libnimbus_core.a: CMakeFiles/nimbus_core.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir="/Users/Shared/Weather App/build-desktop/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_23) "Linking CXX static library libnimbus_core.a"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir="/Users/Shared/Weather App/build-desktop/CMakeFiles" --progress-num=$(CMAKE_PROGRESS_24) "Linking CXX static library libnimbus_core.a"
 	$(CMAKE_COMMAND) -P CMakeFiles/nimbus_core.dir/cmake_clean_target.cmake
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/nimbus_core.dir/link.txt --verbose=$(VERBOSE)
 

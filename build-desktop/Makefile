@@ -489,6 +489,33 @@ src/gfx/earth.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_tests.dir/build.make CMakeFiles/nimbus_tests.dir/src/gfx/earth.cpp.s
 .PHONY : src/gfx/earth.cpp.s
 
+src/gfx/flare.o: src/gfx/flare.cpp.o
+.PHONY : src/gfx/flare.o
+
+# target to build an object file
+src/gfx/flare.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_core.dir/build.make CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.o
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_tests.dir/build.make CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.o
+.PHONY : src/gfx/flare.cpp.o
+
+src/gfx/flare.i: src/gfx/flare.cpp.i
+.PHONY : src/gfx/flare.i
+
+# target to preprocess a source file
+src/gfx/flare.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_core.dir/build.make CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_tests.dir/build.make CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.i
+.PHONY : src/gfx/flare.cpp.i
+
+src/gfx/flare.s: src/gfx/flare.cpp.s
+.PHONY : src/gfx/flare.s
+
+# target to generate assembly for a file
+src/gfx/flare.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_core.dir/build.make CMakeFiles/nimbus_core.dir/src/gfx/flare.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/nimbus_tests.dir/build.make CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.s
+.PHONY : src/gfx/flare.cpp.s
+
 src/gfx/font.o: src/gfx/font.cpp.o
 .PHONY : src/gfx/font.o
 
@@ -855,6 +882,9 @@ help:
 	@echo "... src/gfx/earth.o"
 	@echo "... src/gfx/earth.i"
 	@echo "... src/gfx/earth.s"
+	@echo "... src/gfx/flare.o"
+	@echo "... src/gfx/flare.i"
+	@echo "... src/gfx/flare.s"
 	@echo "... src/gfx/font.o"
 	@echo "... src/gfx/font.i"
 	@echo "... src/gfx/font.s"

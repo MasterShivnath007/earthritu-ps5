@@ -332,9 +332,15 @@ void App::draw_city_labels() {
         if (sx < 44 || sy < 140 || sx > ui_.virtual_width() - 44 ||
             sy > ui_.virtual_height() - 96)
             continue;
-        ui_.circle(sx, sy, 2.2f, with_alpha(kAccent, 0.9f));
-        ui_.text_shadowed(style(ui_.font_semibold(), 12.0f, hex(0xF4FAFF, 0.95f)), city->name,
-                          sx + 8, sy - 24, hex(0x000000, 0.88f));
+        ui_.circle(sx, sy, 2.6f, with_alpha(kAccent, 0.95f));
+        ui_.ring(sx, sy, 5.0f, 1.2f, with_alpha(kAccent, 0.45f));
+        const float size = 13.0f;
+        const float width = ui_.text_width(ui_.font_semibold(), size, city->name);
+        // A soft dark plate: names stay readable over bright desert, city
+        // lights and open ocean alike.
+        ui_.rounded_rect({sx + 4, sy - 27, width + 13, 22}, 7, hex(0x04101A, 0.52f));
+        ui_.text_shadowed(style(ui_.font_semibold(), size, hex(0xF6FBFF, 0.97f)), city->name,
+                          sx + 10, sy - 25, hex(0x000000, 0.55f));
     }
 }
 

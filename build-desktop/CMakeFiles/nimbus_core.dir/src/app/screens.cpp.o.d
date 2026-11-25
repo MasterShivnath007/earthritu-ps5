@@ -956,6 +956,7 @@ CMakeFiles/nimbus_core.dir/src/app/screens.cpp.o: \
   /Users/Shared/Weather\ App/src/gfx/texture.hpp \
   /Users/Shared/Weather\ App/third_party/sgp4/TLE.h \
   /Users/Shared/Weather\ App/third_party/sgp4/SGP4.h \
+  /Users/Shared/Weather\ App/src/gfx/flare.hpp \
   /Users/Shared/Weather\ App/src/gfx/post.hpp \
   /Users/Shared/Weather\ App/src/gfx/sky.hpp \
   /Users/Shared/Weather\ App/src/gfx/ui.hpp \

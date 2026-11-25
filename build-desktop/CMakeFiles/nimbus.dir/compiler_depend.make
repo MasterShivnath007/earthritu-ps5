@@ -951,6 +951,7 @@ CMakeFiles/nimbus.dir/src/main.cpp.o: /Users/Shared/Weather\ App/src/main.cpp \
   /Users/Shared/Weather\ App/src/data/places.hpp \
   /Users/Shared/Weather\ App/src/data/weather.hpp \
   /Users/Shared/Weather\ App/src/gfx/earth.hpp \
+  /Users/Shared/Weather\ App/src/gfx/flare.hpp \
   /Users/Shared/Weather\ App/src/gfx/font.hpp \
   /Users/Shared/Weather\ App/src/gfx/gl.hpp \
   /Users/Shared/Weather\ App/src/gfx/math.hpp \
@@ -979,6 +980,8 @@ CMakeFiles/nimbus.dir/src/main.cpp.o: /Users/Shared/Weather\ App/src/main.cpp \
 /Users/Shared/Weather\ App/src/gfx/gl.hpp:
 
 /Users/Shared/Weather\ App/src/gfx/font.hpp:
+
+/Users/Shared/Weather\ App/src/gfx/flare.hpp:
 
 /Users/Shared/Weather\ App/src/gfx/earth.hpp:
 

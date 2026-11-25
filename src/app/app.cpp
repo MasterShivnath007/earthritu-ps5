@@ -47,6 +47,10 @@ bool App::init(const AppOptions &options) {
         std::fprintf(stderr, "nimbus: sky init failed\n");
         return false;
     }
+    if (!flare_.init(platform::asset_dir())) {
+        std::fprintf(stderr, "nimbus: flare init failed\n");
+        return false;
+    }
     if (!earth_.init(platform::asset_dir(), platform::data_dir())) {
         std::fprintf(stderr, "nimbus: earth init failed\n");
         return false;
@@ -1096,6 +1100,39 @@ void App::render() {
     // only runs when the whole planet is in view.
     const bool bloom = settings_.bloom && camera_.height > 2.0e6;
     post_.end(bloom, 1.18f, 0.55f);
+    // Lens flare: only when the sun is actually in front of the camera and
+    // clear of the globe's disc.  The angle between the earth's centre and the
+    // sun is compared with the earth's angular radius from the eye, so the
+    // flare blooms as the sun clears the limb and vanishes behind the planet.
+    {
+        const Vec3 &sdir = sky.sun_ecef;
+        const double fwd = sdir.dot(camera_.forward);
+        float flare = 0.0f;
+        float sun_x = 0.5f, sun_y = 0.5f;
+        if (fwd > 0.08) {
+            const double nx = sdir.dot(camera_.right) /
+                              (fwd * camera_.tan_half_fov * camera_.aspect);
+            const double ny = sdir.dot(camera_.true_up) / (fwd * camera_.tan_half_fov);
+            sun_x = static_cast<float>(nx * 0.5 + 0.5);
+            sun_y = static_cast<float>(ny * 0.5 + 0.5);
+            const double edge = std::max(std::fabs(sun_x - 0.5), std::fabs(sun_y - 0.5)) * 2.0;
+            if (edge < 1.7) {
+                const double eye_len = std::max(1.0, static_cast<double>(camera_.eye.length()));
+                const double earth_r = std::asin(std::min(1.0, kEarthRadius / eye_len));
+                const double ux = camera_.eye.x / eye_len;
+                const double uy = camera_.eye.y / eye_len;
+                const double uz = camera_.eye.z / eye_len;
+                const double cosang = std::clamp(-(ux * sdir.x + uy * sdir.y + uz * sdir.z),
+                                                 -1.0, 1.0);
+                const double ang = std::acos(cosang);
+                const float visible = static_cast<float>(
+                    smoothstep(earth_r + 0.004, earth_r + 0.060, ang));
+                const float edge_fade = 1.0f - static_cast<float>(smoothstep(1.15, 1.65, edge));
+                flare = visible * edge_fade;
+            }
+        }
+        flare_.render(window_w, window_h, sun_x, sun_y, flare);
+    }
     const double t_composite = platform::monotonic_seconds();
     ui_.begin(window_w, window_h);
     hits_.clear();

@@ -23,6 +23,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/nimbus_tests.dir/src/data/weather.cpp.o.d"
   "CMakeFiles/nimbus_tests.dir/src/gfx/earth.cpp.o"
   "CMakeFiles/nimbus_tests.dir/src/gfx/earth.cpp.o.d"
+  "CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.o"
+  "CMakeFiles/nimbus_tests.dir/src/gfx/flare.cpp.o.d"
   "CMakeFiles/nimbus_tests.dir/src/gfx/font.cpp.o"
   "CMakeFiles/nimbus_tests.dir/src/gfx/font.cpp.o.d"
   "CMakeFiles/nimbus_tests.dir/src/gfx/mesh.cpp.o"
