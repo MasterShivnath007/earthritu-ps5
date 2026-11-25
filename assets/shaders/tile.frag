@@ -16,6 +16,7 @@ uniform float uOverlayMode;
 uniform float uSaturation;
 uniform float uBrightness;
 uniform float uAlpha;
+uniform float uPoleMode;
 
 out vec4 fragColor;
 
@@ -30,7 +31,18 @@ void main() {
         return;
     }
 
-    vec3 tex = srgb_to_linear(texture(uTile, vUV).rgb);
+    vec3 sampled;
+    if (uPoleMode != 0.0) {
+        // The cap has no imagery of its own: average a small band of the top
+        // tile so the polar area is a smooth colour instead of radial streaks.
+        vec3 a = texture(uTile, vec2(0.18, 0.10)).rgb;
+        vec3 b = texture(uTile, vec2(0.82, 0.10)).rgb;
+        vec3 c = texture(uTile, vec2(0.50, 0.34)).rgb;
+        sampled = (a + b + c) / 3.0;
+    } else {
+        sampled = texture(uTile, vUV).rgb;
+    }
+    vec3 tex = srgb_to_linear(sampled);
     float luma = dot(tex, vec3(0.2126, 0.7152, 0.0722));
     tex = mix(vec3(luma), tex, uSaturation);
     tex *= uBrightness;

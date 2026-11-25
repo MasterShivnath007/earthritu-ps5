@@ -15,6 +15,10 @@ uniform float uNightBoost;
 uniform float uOceanGloss;
 uniform float uCityGlow;
 uniform float uBaseFlat;
+// 1 while the imagery layer is on: the globe underneath is then only a
+// background for the polar cap and the hand-over fade, so it must not be
+// several stops darker than the tiles above it.
+uniform float uMapFloor;
 uniform vec3 uUnderlay;
 
 out vec4 fragColor;
@@ -42,7 +46,7 @@ void main() {
     float twilight = exp(-pow(ndl / 0.115, 2.0));
     float diffuse = max(ndl, 0.0);
 
-    vec3 lit = day * (0.055 + 1.04 * diffuse);
+    vec3 lit = day * (mix(0.055, 0.62, uMapFloor) + 1.04 * diffuse);
     lit *= 1.0 - cloud_shadow * 0.20 * day_mix;
     // Subtle warm scattering at the terminator.
     lit += vec3(0.42, 0.16, 0.045) * twilight * 0.34 * (0.25 + 0.75 * day_mix);
@@ -55,8 +59,8 @@ void main() {
     // City lights, strongest on the dark side.
     float night_side = 1.0 - smoothstep(-0.18, 0.09, ndl);
     vec3 cities = night * (1.0 + 1.4 * uCityGlow);
-    lit += cities * night_side * uNightBoost;
-    lit += vec3(0.004, 0.009, 0.020) * night_side;
+    lit += cities * night_side * uNightBoost * (1.0 - uMapFloor);
+    lit += vec3(0.004, 0.009, 0.020) * night_side * (1.0 - uMapFloor);
 
     // Clouds.
     vec3 cloud_color = vec3(0.93, 0.96, 1.0) * (0.06 + 1.06 * diffuse);

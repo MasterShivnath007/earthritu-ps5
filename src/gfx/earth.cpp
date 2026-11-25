@@ -407,6 +407,8 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
     earth_shader_.set_float("uCityGlow", 1.0f);
     earth_shader_.set_float("uBaseFlat",
                            static_cast<float>(1.0 - smoothstep(250000.0, 2500000.0, camera.height)));
+    earth_shader_.set_float("uMapFloor",
+                           static_cast<float>(smoothstep(5.2e6, 4.4e6, camera.height)));
     const bool atlas = style_ == MapStyle::Atlas;
     const bool streets = style_ == MapStyle::Streets;
     earth_shader_.set_vec3("uUnderlay", streets ? 0.48f : atlas ? 0.36f : 0.035f,
@@ -422,6 +424,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     // From orbit the planet is the bundled day/night globe with its clouds and
     // city lights; imagery only takes over as the camera descends.
     if (camera.height > kTileBlendHigh) return requests;
+    const int previous_z = last_tile_z_;
+    std::vector<TileNode> previous_nodes = std::move(visible_nodes_);
     visible_nodes_.clear();
     visible_set_.clear();
     stats_ = TileStats{};
@@ -470,6 +474,20 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             break;
         }
         --z;
+    }
+    if (z != previous_z && previous_z >= 0 && !previous_nodes.empty()) {
+        // Hold the level we were just looking at underneath the new one.
+        prev_nodes_ = std::move(previous_nodes);
+        prev_until_ = now_seconds + 3.0;
+    }
+    if (!prev_nodes_.empty()) {
+        const double ratio = stats_.visible > 0
+                                 ? static_cast<double>(stats_.loaded) / stats_.visible
+                                 : 1.0;
+        if (ratio >= 0.995) prev_nodes_.clear();
+        else prev_until_ = std::max(prev_until_, now_seconds + 0.5);
+        if (now_seconds > prev_until_) prev_nodes_.clear();
+        for (const TileNode &node : prev_nodes_) visible_set_.insert(node.key);
     }
     if (z != last_tile_z_) {
         last_tile_z_ = z;
@@ -664,6 +682,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
 
     tile_shader_.set_vec2("uUVOrigin", 0.0f, 0.0f);
     tile_shader_.set_vec2("uUVScale", 1.0f, 1.0f);
+    tile_shader_.set_float("uPoleMode", 0.0f);
 
     // A tile that has not arrived yet is drawn from its nearest loaded
     // ancestor: the map keeps showing the previous level's imagery while the
@@ -728,14 +747,31 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         (void)layer;
     };
 
+    // The level we were just looking at, underneath the new one: it is already
+    // sharp on screen, and the new level simply takes over tile by tile.
+    for (const TileNode &node : prev_nodes_) {
+        if (tiles_.find(node.key) != tiles_.end()) draw_one(node.key, false, 0.0f, 0.0f, 1.0f, -2.0);
+    }
     for (const TileNode &node : visible_nodes_) {
         if (tiles_.find(node.key) != tiles_.end()) {
             draw_one(node.key, false, 0.0f, 0.0f, 1.0f, 0.0);
-            continue;
+        } else {
+            float u0 = 0.0f, v0 = 0.0f, du = 1.0f;
+            const uint64_t ancestor = ancestor_uv(node.key, node, u0, v0, du);
+            if (ancestor) draw_one(ancestor, false, u0, v0, du, 0.0);
         }
-        float u0 = 0.0f, v0 = 0.0f, du = 1.0f;
-        const uint64_t ancestor = ancestor_uv(node.key, node, u0, v0, du);
-        if (ancestor) draw_one(ancestor, false, u0, v0, du, 0.0);
+        // Polar caps: Mercator stops at 85.05 degrees, so the top and bottom
+        // rows are stretched over the last few degrees.
+        const int nz = 1 << node.z;
+        if (node.y == 0 || node.y == nz - 1) {
+            const auto found = tiles_.find(node.key);
+            if (found != tiles_.end()) {
+                const int layer = static_cast<int>((node.key >> 60) & 0xF);
+                tile_shader_.set_float("uPoleMode", node.y == 0 ? 1.0f : -1.0f);
+                draw_one(tile_key(layer, node.z, node.x, node.y), false, 0.0f, 0.0f, 1.0f, 0.5);
+                tile_shader_.set_float("uPoleMode", 0.0f);
+            }
+        }
     }
     for (const TileNode &node : visible_nodes_) {
         if (node.z < 10) continue;

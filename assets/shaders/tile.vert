@@ -11,6 +11,10 @@ uniform float uMerc1;
 // ancestor, which covers this tile's corner of a coarser image.
 uniform vec2 uUVOrigin;
 uniform vec2 uUVScale;
+// 1 = north polar cap, -1 = south.  Mercator has no data beyond 85.05 deg, so
+// the top row of tiles is stretched over the cap; that keeps the ice the same
+// colour and sharpness as the imagery around it instead of a dark disc.
+uniform float uPoleMode;
 
 out vec2 vUV;
 out vec3 vWorld;
@@ -25,9 +29,13 @@ void main() {
     float lon = radians(mix(uLon0, uLon1, u));
     float merc = mix(uMerc0, uMerc1, v);
     float lat = atan(sinh(merc));
+    if (uPoleMode > 0.5) lat = mix(radians(90.0), radians(85.0511), v);
+    else if (uPoleMode < -0.5) lat = mix(radians(-85.0511), radians(-90.0), v);
     vec3 unit = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
     vWorld = unit * uRadius;
     vNormal = unit;
     vUV = uUVOrigin + aUV * uUVScale;
+    if (uPoleMode > 0.5) vUV.y = 0.002;
+    else if (uPoleMode < -0.5) vUV.y = 0.998;
     gl_Position = uViewProj * vec4(vWorld, 1.0);
 }
