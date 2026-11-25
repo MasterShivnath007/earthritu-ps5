@@ -31,7 +31,7 @@ bool SkyRenderer::init(const std::string &asset_dir) {
         return false;
     quad_ = make_quad();
     moon_ = load_texture(asset_dir + "/moon_disc.png", true, false);
-    milky_way_ = load_texture(asset_dir + "/milkyway.jpg", true, false);
+    milky_way_ = load_texture(asset_dir + "/milkyway.jpg", false, false);
     const uint8_t white[4] = {255, 255, 255, 255};
     white_.create_rgba(1, 1, white, false);
 

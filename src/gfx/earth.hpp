@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <array>
 #include <deque>
 #include <unordered_map>
 #include <unordered_set>
@@ -74,11 +75,17 @@ public:
 
 private:
     bool line_mesh_ready() const;
+    // Tiles live in one big atlas.  Creating a texture per tile costs the
+    // driver a tiled-layout allocation of about two megabytes and the better
+    // part of a frame; writing into an atlas is a plain sub-image copy.
+    static constexpr int kAtlasCols = 16;   // 16 x 16 slots of 256 px
     struct TileSlot {
-        Texture2D texture;
+        int slot = -1;
         double last_used = 0;
         float gain = 1.0f;  // brightness normalisation, hides mosaic seams
     };
+    int claim_atlas_slot(uint64_t keep_key);
+    void release_atlas_slot(int slot);
     struct TileNode {
         uint64_t key = 0;
         int layer = 0;
@@ -123,6 +130,9 @@ private:
     Texture2D ocean_;
     Texture2D weather_tex_;
     Texture2D empty_overlay_;
+    Texture2D tile_atlas_;
+    std::array<bool, kAtlasCols * kAtlasCols> atlas_used_{};
+    std::array<uint64_t, kAtlasCols * kAtlasCols> atlas_key_{};
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
     // Decoded tiles waiting for a texture slot.  Uploading a tile on this

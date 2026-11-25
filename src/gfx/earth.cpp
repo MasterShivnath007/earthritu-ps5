@@ -291,6 +291,18 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     }
     const uint8_t transparent[4] = {0, 0, 0, 0};
     empty_overlay_.create_rgba(1, 1, transparent, false);
+    {
+        // One allocation for every map tile the session will ever show.
+        const int side = kAtlasCols * 256;
+        std::vector<uint8_t> atlas(static_cast<size_t>(side) * side * 4, 0);
+        tile_atlas_.create_rgba(side, side, atlas.data(), false);
+        glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
 
     std::vector<float> border_vertices;
     build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.62f, 0.94f, 1.0f, 0.78f,
@@ -597,7 +609,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         int height = b1 - b0 + 1;
         if (width > n) width = n;
         if (height > n) height = n;
-        if (width * height <= 260 || z <= 3) {
+        if (width * height <= 420 || z <= 3) {
             x0 = a0;
             x1 = a0 + width - 1;
             y0 = std::clamp(b0, 0, n - 1);
@@ -626,6 +638,11 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         if (now_seconds > prev_until_) prev_nodes_.clear();
         for (const TileNode &node : prev_nodes_) visible_set_.insert(node.key);
     }
+    // The count-based reduction runs after the dwell, so apply the dwell again:
+    // otherwise the level flaps between two values every other frame.
+    if (last_tile_z_ >= 0 && z != last_tile_z_ && now_seconds - last_tile_switch_ < 0.45 &&
+        std::abs(z - last_tile_z_) == 1)
+        z = last_tile_z_;
     if (z != last_tile_z_) {
         std::fprintf(stderr, "[tiles] level %d -> %d at h=%.0f km\n", last_tile_z_, z,
                      camera.height / 1000.0);
@@ -778,6 +795,39 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
     upload_queue_.push_back(std::move(queued));
 }
 
+int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
+    const int slots = kAtlasCols * kAtlasCols;
+    for (int i = 0; i < slots; ++i)
+        if (!atlas_used_[i]) {
+            atlas_used_[i] = true;
+            atlas_key_[i] = keep_key;
+            return i;
+        }
+    // Nothing free: take the oldest slot that is not on screen right now.
+    int oldest = 0;
+    double oldest_time = 1e18;
+    for (int i = 0; i < slots; ++i) {
+        const uint64_t key = atlas_key_[i];
+        if (visible_set_.find(key) != visible_set_.end()) continue;
+        const auto found = tiles_.find(key);
+        const double stamp = found == tiles_.end() ? 0.0 : found->second.last_used;
+        if (stamp < oldest_time) {
+            oldest_time = stamp;
+            oldest = i;
+        }
+    }
+    const uint64_t victim = atlas_key_[oldest];
+    if (victim != 0) tiles_.erase(victim);
+    atlas_key_[oldest] = keep_key;
+    return oldest;
+}
+
+void EarthRenderer::release_atlas_slot(int slot) {
+    if (slot < 0 || slot >= kAtlasCols * kAtlasCols) return;
+    atlas_used_[slot] = false;
+    atlas_key_[slot] = 0;
+}
+
 void EarthRenderer::abandon_tile(uint64_t token) {
     pending_.erase(token);
     failed_.erase(token);
@@ -816,10 +866,14 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
                 }
             }
         }
-        // No mipmap chain: building one is a synchronous GPU operation on this
-        // driver, and twenty incoming tiles used to stall the frame for
-        // seconds.  Tiles are drawn at roughly 1:1, so linear is enough.
-        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        // Copy into the atlas: no layout allocation, no mipmap chain.
+        const int atlas_slot = claim_atlas_slot(item.token);
+        const int col = atlas_slot % kAtlasCols;
+        const int row = atlas_slot / kAtlasCols;
+        glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, col * 256, row * 256, item.width, item.height,
+                        GL_RGBA, GL_UNSIGNED_BYTE, item.pixels.data());
+        slot.slot = atlas_slot;
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
@@ -831,6 +885,7 @@ void EarthRenderer::trim_cache(double now) {
     for (auto it = tiles_.begin(); it != tiles_.end();) {
         if (visible_set_.find(it->first) == visible_set_.end() &&
             now - it->second.last_used > 60.0) {
+            release_atlas_slot(it->second.slot);
             it = tiles_.erase(it);
         } else {
             ++it;
@@ -934,11 +989,16 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uNightMix", night);
         tile_shader_.set_float("uNightLights", 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
-        tile_shader_.set_vec2("uUVOrigin", u0, v0);
-        tile_shader_.set_vec2("uUVScale", du, du);
+        const int slot_index = found->second.slot;
+        const float slot_u = (slot_index % kAtlasCols) / static_cast<float>(kAtlasCols);
+        const float slot_v = (slot_index / kAtlasCols) / static_cast<float>(kAtlasCols);
+        // Slot rectangle in atlas UV, then the tile's own sub-rectangle.
+        const float slot_size = 1.0f / kAtlasCols;
+        tile_shader_.set_vec2("uUVOrigin", slot_u + u0 * slot_size, slot_v + v0 * slot_size);
+        tile_shader_.set_vec2("uUVScale", du * slot_size, du * slot_size);
         tile_shader_.set_float("uTileGain", found->second.gain);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
+        glBindTexture(GL_TEXTURE_2D, tile_atlas_.id);
         if (overlay) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);

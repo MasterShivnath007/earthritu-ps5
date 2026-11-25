@@ -82,8 +82,8 @@ vec3 space_color(vec3 ray_eci, bool visible) {
     // A blurred mip of the plate carries the diffuse glow; the sharp points
     // come from the star catalogue, so the panorama's own stars are not
     // magnified into blocks.
-    vec3 milky = textureLod(uMilkyWay, mw_uv, 3.0).rgb;
-    milky = pow(max(milky - vec3(0.02), vec3(0.0)), vec3(0.95)) * 1.15;
+    vec3 milky = texture(uMilkyWay, mw_uv).rgb;
+    milky = pow(max(milky - vec3(0.015), vec3(0.0)), vec3(0.95)) * 0.95;
     // A deep blue airglow line near the Earth's limb is added by the atmosphere
     // pass, so space itself stays black.
     float vignette = 0.72 + 0.28 * smoothstep(-0.4, 0.6, ray_eci.z);

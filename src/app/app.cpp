@@ -68,8 +68,11 @@ bool App::init(const AppOptions &options) {
     {
         const int w = std::max(320, options.platform.width);
         const int h = std::max(240, options.platform.height);
-        post_.begin(w, h, 1.0f);
+        const int warm_w = 640, warm_h = 360;
+        post_.begin(warm_w, warm_h, 1.0f);
         post_.end(true, 1.18f, 0.55f);
+        (void)w;
+        (void)h;
         std::fprintf(stderr, "[boot] post warm %.0f ms\n",
                      (platform::monotonic_seconds() - earth_t0) * 1000.0);
     }
