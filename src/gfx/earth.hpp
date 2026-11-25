@@ -89,9 +89,9 @@ private:
     static constexpr int kAtlasHeight = 256;
     static constexpr int kAtlasCols = 4;    // four 256 px slots in a row
     struct TileSlot {
-        int slot = -1;
+        Texture2D texture;   // one texture per tile: the proven-stable path
         double last_used = 0;
-        float gain = 1.0f;  // brightness normalisation, hides mosaic seams
+        float gain = 1.0f;   // brightness normalisation, hides mosaic seams
     };
     int claim_atlas_slot(uint64_t keep_key);
     void release_atlas_slot(int slot);

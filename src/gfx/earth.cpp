@@ -952,15 +952,10 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
                 }
             }
         }
-        // Copy into the atlas: no layout allocation, no mipmap chain.
-        const int atlas_slot = claim_atlas_slot(item.token);
-        if (atlas_slot < 0) continue;
-        const int atlas_index = atlas_slot / kAtlasCols;
-        const int local = atlas_slot % kAtlasCols;
-        glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, local * 256, 0, item.width, item.height,
-                        GL_RGBA, GL_UNSIGNED_BYTE, item.pixels.data());
-        slot.slot = atlas_slot;
+        // One texture per tile, no mipmap chain.  The atlas experiment made
+        // the driver rewrite a whole surface per tile and paged live tiles
+        // out; this path is the one that was stable.
+        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
@@ -972,7 +967,6 @@ void EarthRenderer::trim_cache(double now) {
     for (auto it = tiles_.begin(); it != tiles_.end();) {
         if (visible_set_.find(it->first) == visible_set_.end() &&
             now - it->second.last_used > 60.0) {
-            release_atlas_slot(it->second.slot);
             it = tiles_.erase(it);
         } else {
             ++it;
@@ -1076,16 +1070,11 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uNightMix", night);
         tile_shader_.set_float("uNightLights", 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
-        const int slot_index = found->second.slot;
-        const int atlas_index = slot_index / kAtlasCols;
-        const int local = slot_index % kAtlasCols;
-        const float slot_u = local / static_cast<float>(kAtlasCols);
-        const float slot_w = 1.0f / kAtlasCols;
-        tile_shader_.set_vec2("uUVOrigin", slot_u + u0 * slot_w, v0);
-        tile_shader_.set_vec2("uUVScale", du * slot_w, du);
+        tile_shader_.set_vec2("uUVOrigin", u0, v0);
+        tile_shader_.set_vec2("uUVScale", du, du);
         tile_shader_.set_float("uTileGain", found->second.gain);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);
+        glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
         if (overlay) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
