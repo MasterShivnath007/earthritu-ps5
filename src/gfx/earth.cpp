@@ -316,6 +316,65 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         admin1_mesh_.upload(admin1_vertices.data(), admin1_vertices.size() * sizeof(float),
                             admin1_vertices_, GL_LINES, {3, 4, 1});
 
+    // The driver builds a shader variant the first time a program is drawn
+    // with real textures, and that costs about a second on the console.  Draw
+    // one pixel of each late-used program here so the boot pays for it, not
+    // the first zoom.
+    {
+        GLint viewport[4] = {0, 0, 1, 1};
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        glViewport(0, 0, 1, 1);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        const Mat4 identity = Mat4::identity();
+        tile_shader_.use();
+        tile_shader_.set_mat4("uViewProj", identity.m);
+        tile_shader_.set_float("uRadius", static_cast<float>(kEarthRadius));
+        tile_shader_.set_float("uLon0", 0.0f);
+        tile_shader_.set_float("uLon1", 10.0f);
+        tile_shader_.set_float("uMerc0", 0.2f);
+        tile_shader_.set_float("uMerc1", 0.1f);
+        tile_shader_.set_vec3("uSunDir", 1.0f, 0.0f, 0.0f);
+        tile_shader_.set_vec3("uCamPos", 0.0f, 0.0f, static_cast<float>(kEarthRadius * 2));
+        tile_shader_.set_float("uNightMix", 0.0f);
+        tile_shader_.set_float("uNightStrength", 0.0f);
+        tile_shader_.set_float("uNightLights", 0.0f);
+        tile_shader_.set_float("uOverlayMix", 0.0f);
+        tile_shader_.set_float("uOverlayMode", 0.0f);
+        tile_shader_.set_float("uSaturation", 1.0f);
+        tile_shader_.set_float("uBrightness", 1.0f);
+        tile_shader_.set_float("uAlpha", 1.0f);
+        tile_shader_.set_float("uTileGain", 1.0f);
+        tile_shader_.set_float("uPoleMode", 0.0f);
+        tile_shader_.set_vec2("uUVOrigin", 0.0f, 0.0f);
+        tile_shader_.set_vec2("uUVScale", 1.0f, 1.0f);
+        tile_shader_.set_int("uTile", 0);
+        tile_shader_.set_int("uOverlay", 1);
+        tile_shader_.set_int("uNightTex", 2);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, empty_overlay_.id);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, empty_overlay_.id);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, night_.id);
+        tile_grid_.draw();
+        if (dash_shader_.valid()) {
+            dash_shader_.use();
+            dash_shader_.set_mat4("uViewProj", identity.m);
+            dash_shader_.set_vec3("uCamPos", 0.0f, 0.0f, static_cast<float>(kEarthRadius * 2));
+            dash_shader_.set_float("uRadius", static_cast<float>(kEarthRadius));
+            dash_shader_.set_float("uAlpha", 0.0f);
+            dash_shader_.set_float("uPeriod", 1.0f);
+            dash_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
+            dash_shader_.set_float("uColorMix", 0.0f);
+            dash_shader_.set_vec3("uLineColor", 0.0f, 0.0f, 0.0f);
+            if (admin1_mesh_.vertex_count > 0) admin1_mesh_.draw();
+        }
+        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        glEnable(GL_DEPTH_TEST);
+        glActiveTexture(GL_TEXTURE0);
+    }
+
     // A small, deterministic initial particle field.  The globe is the star of
     // the show, so particles are deliberately sparse and fine.
     std::mt19937 rng(0x51a7b00bu);
@@ -735,6 +794,26 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
         TileSlot slot;
+        // Esri's terrain mosaic is stitched from sources of different
+        // brightness, which shows as rectangles.  Measure the tile and lift or
+        // dim it toward a common mean while it is being uploaded.
+        if (basemap_ == 1) {
+            double sum = 0.0;
+            int samples = 0;
+            const size_t pixels = static_cast<size_t>(item.width) * item.height;
+            for (size_t i = 0; i < pixels; i += 17) {
+                const uint8_t *p = &item.pixels[i * 4];
+                sum += (p[0] * 0.30 + p[1] * 0.59 + p[2] * 0.11);
+                ++samples;
+            }
+            if (samples > 0) {
+                const double mean = sum / samples / 255.0;
+                if (mean > 0.35) {
+                    const double gain = 0.88 / mean;
+                    slot.gain = static_cast<float>(std::clamp(gain, 0.82, 1.20));
+                }
+            }
+        }
         // No mipmap chain: building one is a synchronous GPU operation on this
         // driver, and twenty incoming tiles used to stall the frame for
         // seconds.  Tiles are drawn at roughly 1:1, so linear is enough.
@@ -855,6 +934,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         tile_shader_.set_vec2("uUVOrigin", u0, v0);
         tile_shader_.set_vec2("uUVScale", du, du);
+        tile_shader_.set_float("uTileGain", found->second.gain);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
         if (overlay) {

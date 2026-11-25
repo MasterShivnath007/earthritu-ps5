@@ -74,16 +74,16 @@ vec3 space_color(vec3 ray_eci, bool visible) {
     vec3 galactic_normal = normalize(vec3(-0.86760, -0.19800, 0.45598));
     vec3 galactic_centre = normalize(vec3(-0.05487, -0.87343, -0.48383));
     float b = asin(clamp(dot(ray_eci, galactic_normal), -1.0, 1.0));
-    float band = exp(-pow(b / 0.16, 2.0));
+    float band = exp(-pow(b / 0.20, 2.0));
     float dust = fbm(ray_eci * 3.1 + vec3(0.4, 0.1, 0.7));
     float clouds = smoothstep(0.34, 0.80, dust);
     // Dark dust lanes run along the middle of the band.
     float lanes = smoothstep(0.55, 0.85, fbm(ray_eci * 6.5)) *
                   exp(-pow(b / 0.05, 2.0));
     float bulge = pow(max(dot(ray_eci, galactic_centre), 0.0), 8.0);
-    vec3 milky = mix(vec3(0.030, 0.040, 0.070), vec3(0.12, 0.105, 0.095), clouds);
-    milky += vec3(0.16, 0.13, 0.10) * bulge * 0.9;
-    milky *= (0.30 + 0.70 * band) * 2.6;
+    vec3 milky = mix(vec3(0.045, 0.060, 0.115), vec3(0.17, 0.15, 0.14), clouds);
+    milky += vec3(0.26, 0.20, 0.14) * bulge * 1.2;
+    milky *= (0.35 + 0.65 * band) * 3.4;
     milky *= 1.0 - lanes * 0.55;
     // A deep blue airglow line near the Earth's limb is added by the atmosphere
     // pass, so space itself stays black.

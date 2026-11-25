@@ -16,6 +16,7 @@ uniform float uOverlayMode;
 uniform float uSaturation;
 uniform float uBrightness;
 uniform float uAlpha;
+uniform float uTileGain;
 uniform float uPoleMode;
 
 out vec4 fragColor;
@@ -45,7 +46,7 @@ void main() {
     vec3 tex = srgb_to_linear(sampled);
     float luma = dot(tex, vec3(0.2126, 0.7152, 0.0722));
     tex = mix(vec3(luma), tex, uSaturation);
-    tex *= uBrightness;
+    tex *= uBrightness * uTileGain;
 
     float ndl = dot(normalize(vNormal), normalize(uSunDir));
     float daylight = smoothstep(-0.16, 0.22, ndl);

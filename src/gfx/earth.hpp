@@ -77,6 +77,7 @@ private:
     struct TileSlot {
         Texture2D texture;
         double last_used = 0;
+        float gain = 1.0f;  // brightness normalisation, hides mosaic seams
     };
     struct TileNode {
         uint64_t key = 0;

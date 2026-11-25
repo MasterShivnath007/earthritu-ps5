@@ -53,14 +53,14 @@ bool SkyRenderer::init(const std::string &asset_dir) {
                 v.dir[1] = static_cast<float>(std::cos(d) * std::sin(a));
                 v.dir[2] = static_cast<float>(std::sin(d));
                 const float bright = std::max(0.0f, 6.6f - mag);
-                v.size = 1.4f + bright * 0.95f;
+                v.size = 2.0f + bright * 1.45f;
                 float r = 1.0f, g = 0.98f, b = 0.94f;
                 if (bv < 0.0f) { r = 0.72f; g = 0.82f; b = 1.0f; }
                 else if (bv < 0.35f) { r = 0.86f; g = 0.90f; b = 1.0f; }
                 else if (bv < 0.75f) { r = 1.0f; g = 0.98f; b = 0.94f; }
                 else if (bv < 1.2f) { r = 1.0f; g = 0.90f; b = 0.78f; }
                 else { r = 1.0f; g = 0.76f; b = 0.60f; }
-                const float level = 0.38f + 0.62f * std::pow(bright / 6.6f, 0.65f);
+                const float level = 0.55f + 0.45f * std::pow(bright / 6.6f, 0.5f);
                 v.color[0] = r * level;
                 v.color[1] = g * level;
                 v.color[2] = b * level;
