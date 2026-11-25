@@ -1002,8 +1002,12 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
     line_shader_.set_vec3("uLineColor", 0.10f, 0.13f, 0.18f);
     const float px_x = 2.0f / std::max(1, camera.viewport_w);
     const float px_y = 2.0f / std::max(1, camera.viewport_h);
-    const float offsets[5][2] = {{0.0f, 0.0f},  {1.3f, 0.0f}, {-1.3f, 0.0f},
-                                 {0.0f, 1.3f},  {0.0f, -1.3f}};
+    // A continent's outline is a hairline from orbit and gains weight as you
+    // descend; a fixed width made the whole planet look drawn over.
+    const float wide = static_cast<float>(smoothstep(3.0e5, 9.0e6, camera.height));
+    const float spread = 1.05f - 0.78f * wide;
+    const float offsets[5][2] = {{0.0f, 0.0f},   {spread, 0.0f}, {-spread, 0.0f},
+                                 {0.0f, spread}, {0.0f, -spread}};
     for (int pass = 0; pass < 5; ++pass) {
         line_shader_.set_vec2("uNdcOffset", offsets[pass][0] * px_x, offsets[pass][1] * px_y);
         const float pass_alpha = static_cast<float>(line_alpha) * (pass == 0 ? 1.0f : 0.62f) *
