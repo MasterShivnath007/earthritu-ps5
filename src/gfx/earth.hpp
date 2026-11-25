@@ -60,6 +60,8 @@ public:
     void deliver_tile(uint64_t token, const uint8_t *rgba, int width, int height);
     void deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, int width, int height);
     void fail_tile(uint64_t token);
+    // A request the network refused: forget it so the next frame asks again.
+    void abandon_tile(uint64_t token);
     TileStats tile_stats() const { return stats_; }
     void trim_cache(double now);
     // Uploads at most a few milliseconds' worth of queued tiles.

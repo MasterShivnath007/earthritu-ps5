@@ -378,7 +378,7 @@ bool NetClient::write_file(const std::string &path, const std::vector<uint8_t> &
 bool NetClient::enqueue(FetchRequest request) {
     {
         std::lock_guard<std::mutex> guard(mutex_);
-        if (queue_.size() > 64) return false;  // never let a slow link build a backlog
+        if (queue_.size() > 256) return false;  // never let a slow link build a backlog
     }
     {
         std::lock_guard<std::mutex> lock(mutex_);

@@ -594,7 +594,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         if (tile_loaded(node.key)) continue;
         const auto failed = failed_.find(node.key);
         if (failed != failed_.end() && failed->second > now) continue;
-        if (pending_.find(node.key) != pending_.end()) continue;
+        const auto in_flight = pending_.find(node.key);
+        if (in_flight != pending_.end()) {
+            // A worker that never answered must not leave a permanent hole:
+            // after a few seconds, ask again.
+            if (now - in_flight->second.started < 8.0) continue;
+            pending_.erase(in_flight);
+        }
         pending_[node.key] = {now, false};
         TileRequest request;
         request.token = node.key;
@@ -694,6 +700,11 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
     queued.height = height;
     queued.pixels.assign(rgba, rgba + static_cast<size_t>(width) * height * 4);
     upload_queue_.push_back(std::move(queued));
+}
+
+void EarthRenderer::abandon_tile(uint64_t token) {
+    pending_.erase(token);
+    failed_.erase(token);
 }
 
 void EarthRenderer::fail_tile(uint64_t token) {
