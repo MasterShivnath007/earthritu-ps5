@@ -21,6 +21,8 @@ public:
 private:
     Shader sky_shader_;
     Shader star_shader_;
+    Shader constellation_shader_;
+    Mesh constellation_mesh_;
     Mesh quad_;
     Mesh stars_;
     Texture2D moon_;

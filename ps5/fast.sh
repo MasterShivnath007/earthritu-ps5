@@ -41,18 +41,17 @@ ls -l /tmp/nimbus_eboot.bin
 echo "== install"
 cd "$root"
 python3 - "$console" <<'PY'
-import ftplib, sys
+import ftplib, os, sys
 host = sys.argv[1]
 ftp = ftplib.FTP(); ftp.connect(host, 2121, timeout=120)
 ftp.login('anonymous', 'codex'); ftp.set_pasv(True)
 base = '/data/homebrew/PPSA99060'
 ftp.cwd(base + '/assets/shaders')
-for name in ('tile.vert', 'tile.frag', 'earth.frag', 'flare.frag',
-             'line.vert', 'line.frag', 'dash.vert', 'dash.frag'):
+for name in sorted(os.listdir('assets/shaders')):
     with open('assets/shaders/' + name, 'rb') as f:
         ftp.storbinary('STOR ' + name, f)
 ftp.cwd(base + '/assets')
-for name in ('admin1.bin', 'admin1.tsv', 'borders.bin', 'capitals.tsv'):
+for name in ('admin1.bin', 'admin1.tsv', 'borders.bin', 'capitals.tsv', 'stars.bin', 'constellations.bin'):
     with open('assets/' + name, 'rb') as f:
         ftp.storbinary('STOR ' + name, f, blocksize=512 * 1024)
 ftp.cwd(base + '/tilepack')
