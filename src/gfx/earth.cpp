@@ -294,9 +294,10 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     {
         // A handful of small atlases: one allocation each, and every later
         // tile is a 4 MB sub-image copy instead of a fresh layout.
-        std::vector<uint8_t> atlas(static_cast<size_t>(kAtlasSide) * kAtlasSide * 4, 0);
+        std::vector<uint8_t> atlas(
+            static_cast<size_t>(kAtlasWidth) * kAtlasHeight * 4, 0);
         for (Texture2D &texture : tile_atlases_) {
-            texture.create_rgba(kAtlasSide, kAtlasSide, atlas.data(), false);
+            texture.create_rgba(kAtlasWidth, kAtlasHeight, atlas.data(), false);
             glBindTexture(GL_TEXTURE_2D, texture.id);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -888,10 +889,8 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         if (atlas_slot < 0) continue;
         const int atlas_index = atlas_slot / (kAtlasCols * kAtlasCols);
         const int local = atlas_slot % (kAtlasCols * kAtlasCols);
-        const int col = local % kAtlasCols;
-        const int row = local / kAtlasCols;
         glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, col * 256, row * 256, item.width, item.height,
+        glTexSubImage2D(GL_TEXTURE_2D, 0, local * 256, 0, item.width, item.height,
                         GL_RGBA, GL_UNSIGNED_BYTE, item.pixels.data());
         slot.slot = atlas_slot;
         slot.last_used = platform::monotonic_seconds();
@@ -1012,11 +1011,10 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         const int slot_index = found->second.slot;
         const int atlas_index = slot_index / (kAtlasCols * kAtlasCols);
         const int local = slot_index % (kAtlasCols * kAtlasCols);
-        const float slot_u = (local % kAtlasCols) / static_cast<float>(kAtlasCols);
-        const float slot_v = (local / kAtlasCols) / static_cast<float>(kAtlasCols);
-        const float slot_size = 1.0f / kAtlasCols;
-        tile_shader_.set_vec2("uUVOrigin", slot_u + u0 * slot_size, slot_v + v0 * slot_size);
-        tile_shader_.set_vec2("uUVScale", du * slot_size, du * slot_size);
+        const float slot_u = local / static_cast<float>(kAtlasCols);
+        const float slot_w = 1.0f / kAtlasCols;
+        tile_shader_.set_vec2("uUVOrigin", slot_u + u0 * slot_w, v0);
+        tile_shader_.set_vec2("uUVScale", du * slot_w, du);
         tile_shader_.set_float("uTileGain", found->second.gain);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);

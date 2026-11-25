@@ -449,7 +449,7 @@ void App::draw_city_labels() {
                 continue;
             ui_.circle(sx, sy, 2.1f, hex(0x2FC7B4, 0.85f * state_cap_dots));
             if (names_alpha <= 0.02f) continue;
-            const float size = 11.5f;
+            const float size = 12.0f;
             const float width = ui_.text_width(ui_.font_semibold(), size, capital.name);
             const Rect box(sx + 3, sy - 22, width + 10, 19);
             if (!free_space(box)) continue;
