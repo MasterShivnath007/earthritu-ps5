@@ -414,6 +414,32 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         line_shader_.set_vec3("uLineColor", 0.0f, 0.0f, 0.0f);
         if (border_mesh_.vertex_count > 0) border_mesh_.draw();
 
+        // The weather overlay draws for the first time when its grid arrives,
+        // several seconds in; compile it here so that frame stays clean.
+        if (weather_shader_.build_from_files("weather", asset_dir + "/shaders/earth.vert",
+                                             asset_dir + "/shaders/weather.frag")) {
+            weather_shader_.use();
+            weather_shader_.set_mat4("uViewProj", identity.m);
+            weather_shader_.set_float("uRadius", static_cast<float>(kEarthRadius + 3000.0));
+            weather_shader_.set_int("uData", 0);
+            weather_shader_.set_int("uLayer", 0);
+            weather_shader_.set_float("uTempMin", 0.0f);
+            weather_shader_.set_float("uTempMax", 1.0f);
+            weather_shader_.set_float("uHumidityMin", 0.0f);
+            weather_shader_.set_float("uHumidityMax", 1.0f);
+            weather_shader_.set_float("uPressureMin", 0.0f);
+            weather_shader_.set_float("uPressureMax", 1.0f);
+            weather_shader_.set_float("uOpacity", 0.0f);
+            weather_shader_.set_float("uContourStep", 4.0f);
+            weather_shader_.set_float("uContourAlpha", 0.0f);
+            weather_shader_.set_vec3("uSunDir", 1.0f, 0.0f, 0.0f);
+            weather_shader_.set_vec3("uCamPos", 0.0f, 0.0f, static_cast<float>(kEarthRadius * 2));
+            weather_shader_.set_float("uTime", 0.0f);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, empty_overlay_.id);
+            sphere_.draw();
+        }
+
         if (atmosphere_shader_.build_from_files("atmosphere", asset_dir + "/shaders/earth.vert",
                                                  asset_dir + "/shaders/atmosphere.frag")) {
             atmosphere_shader_.use();
