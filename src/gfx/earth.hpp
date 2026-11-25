@@ -140,8 +140,8 @@ private:
     Texture2D weather_tex_;
     Texture2D empty_overlay_;
     std::array<Texture2D, kAtlasCount> tile_atlases_{};
-    std::array<bool, kAtlasCount * kAtlasCols * kAtlasCols> atlas_used_{};
-    std::array<uint64_t, kAtlasCount * kAtlasCols * kAtlasCols> atlas_key_{};
+    std::array<bool, kAtlasCount * kAtlasCols> atlas_used_{};
+    std::array<uint64_t, kAtlasCount * kAtlasCols> atlas_key_{};
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
     // Decoded tiles waiting for a texture slot.  Uploading a tile on this

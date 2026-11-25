@@ -799,7 +799,7 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
 }
 
 int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
-    const int slots = kAtlasCount * kAtlasCols * kAtlasCols;
+    const int slots = kAtlasCount * kAtlasCols;
     for (int i = 0; i < slots; ++i)
         if (!atlas_used_[i]) {
             atlas_used_[i] = true;
@@ -841,7 +841,7 @@ int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
 }
 
 void EarthRenderer::release_atlas_slot(int slot) {
-    if (slot < 0 || slot >= kAtlasCount * kAtlasCols * kAtlasCols) return;
+    if (slot < 0 || slot >= kAtlasCount * kAtlasCols) return;
     atlas_used_[slot] = false;
     atlas_key_[slot] = 0;
 }
@@ -887,8 +887,8 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // Copy into the atlas: no layout allocation, no mipmap chain.
         const int atlas_slot = claim_atlas_slot(item.token);
         if (atlas_slot < 0) continue;
-        const int atlas_index = atlas_slot / (kAtlasCols * kAtlasCols);
-        const int local = atlas_slot % (kAtlasCols * kAtlasCols);
+        const int atlas_index = atlas_slot / kAtlasCols;
+        const int local = atlas_slot % kAtlasCols;
         glBindTexture(GL_TEXTURE_2D, tile_atlases_[atlas_index].id);
         glTexSubImage2D(GL_TEXTURE_2D, 0, local * 256, 0, item.width, item.height,
                         GL_RGBA, GL_UNSIGNED_BYTE, item.pixels.data());
@@ -1009,8 +1009,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uNightLights", 0.0f);
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         const int slot_index = found->second.slot;
-        const int atlas_index = slot_index / (kAtlasCols * kAtlasCols);
-        const int local = slot_index % (kAtlasCols * kAtlasCols);
+        const int atlas_index = slot_index / kAtlasCols;
+        const int local = slot_index % kAtlasCols;
         const float slot_u = local / static_cast<float>(kAtlasCols);
         const float slot_w = 1.0f / kAtlasCols;
         tile_shader_.set_vec2("uUVOrigin", slot_u + u0 * slot_w, v0);
