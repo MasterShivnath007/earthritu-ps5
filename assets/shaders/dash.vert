@@ -7,6 +7,7 @@ uniform float uRadius;
 uniform vec3 uCamPos;
 uniform vec3 uLineColor;
 uniform float uColorMix;
+uniform vec2 uNdcOffset;
 out vec4 vColor;
 out float vDist;
 out float vFacing;
@@ -16,4 +17,5 @@ void main() {
     vec3 world = aPos * uRadius;
     vFacing = dot(normalize(aPos), normalize(uCamPos - world));
     gl_Position = uViewProj * vec4(world, 1.0);
+    gl_Position.xy += uNdcOffset * gl_Position.w;
 }

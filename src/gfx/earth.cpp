@@ -266,6 +266,9 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     // The weather and atmosphere programs are compiled on their first use: on
     // this driver each compile costs about a second, and a launch that only
     // shows the map should not pay for overlay shaders it may never draw.
+    if (!dash_shader_.build_from_files("dash", asset_dir + "/shaders/dash.vert",
+                                       asset_dir + "/shaders/dash.frag"))
+        return false;
     if (!line_shader_.build_from_files("line", asset_dir + "/shaders/line.vert",
                                        asset_dir + "/shaders/line.frag"))
         return false;
@@ -988,23 +991,34 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
     const float inner_fade =
         static_cast<float>(smoothstep(6.5e6, 3.2e6, camera.height)) *
         static_cast<float>(line_alpha);
+    const float px_x = 2.0f / std::max(1, camera.viewport_w);
+    const float px_y = 2.0f / std::max(1, camera.viewport_h);
     if (admin1_mesh_.vertex_count > 0 && inner_fade > 0.01f) {
-        if (!dash_shader_.valid())
-            dash_shader_.build_from_files("dash", asset_dir_ + "/shaders/dash.vert",
-                                          asset_dir_ + "/shaders/dash.frag");
         if (dash_shader_.valid()) {
             dash_shader_.use();
             dash_shader_.set_mat4("uViewProj", camera.view_proj.m);
             dash_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
             dash_shader_.set_float("uRadius", static_cast<float>(kEarthRadius * 1.0018));
-            dash_shader_.set_float("uAlpha", 0.75f * inner_fade);
             const bool pale = basemap_ == 1;
+            // On the pale terrain map a one-pixel dot disappears; the state
+            // line gets a darker ink and two extra passes to carry it.
             dash_shader_.set_float("uColorMix", pale ? 1.0f : 0.0f);
-            dash_shader_.set_vec3("uLineColor", 0.13f, 0.17f, 0.22f);
+            dash_shader_.set_vec3("uLineColor", pale ? 0.05f : 0.13f, pale ? 0.07f : 0.17f,
+                                  pale ? 0.10f : 0.22f);
             // Dashes stay a constant size on screen as the camera moves.
             const float period = static_cast<float>(clamp(8.0e-8 * camera.height, 0.006, 2.0));
             dash_shader_.set_float("uPeriod", period);
-            admin1_mesh_.draw();
+            const float dash_px = pale ? 0.75f : 0.0f;
+            const float dash_alpha = (pale ? 1.0f : 0.75f) * inner_fade;
+            const float dash_offsets[3][2] = {{0.0f, 0.0f}, {dash_px, 0.0f}, {-dash_px, 0.0f}};
+            const int dash_passes = pale ? 3 : 1;
+            for (int pass = 0; pass < dash_passes; ++pass) {
+                dash_shader_.set_vec2("uNdcOffset", dash_offsets[pass][0] * px_x,
+                                      dash_offsets[pass][1] * px_y);
+                dash_shader_.set_float("uAlpha", pass == 0 ? dash_alpha : dash_alpha * 0.7f);
+                admin1_mesh_.draw();
+            }
+            dash_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
         }
     }
 
@@ -1017,8 +1031,6 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
     const bool pale_map = basemap_ == 1;
     line_shader_.set_float("uColorMix", pale_map ? 1.0f : 0.0f);
     line_shader_.set_vec3("uLineColor", 0.10f, 0.13f, 0.18f);
-    const float px_x = 2.0f / std::max(1, camera.viewport_w);
-    const float px_y = 2.0f / std::max(1, camera.viewport_h);
     // A continent's outline is a hairline from orbit and gains weight as you
     // descend; a fixed width made the whole planet look drawn over.
     const float wide = static_cast<float>(smoothstep(3.0e5, 9.0e6, camera.height));

@@ -403,6 +403,35 @@ void App::draw_city_labels() {
         }
     }
 
+    // Capitals: every one gets its dot, whether or not there is room for the
+    // name, so no country is ever without its capital on the map.
+    const float capital_dots = static_cast<float>(smoothstep(1.2e7, 9.0e6, camera_.height));
+    if (capital_dots > 0.02f) {
+        const float names_alpha = static_cast<float>(smoothstep(6.5e6, 4.0e6, camera_.height));
+        for (const Capital &capital : hub_.places().capitals()) {
+            const Vec3 point = latlon_to_unit(capital.lat, capital.lon) *
+                               static_cast<float>(kEarthRadius);
+            float sx = 0, sy = 0;
+            if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+            if (sx < 40 || sy < 120 || sx > ui_.virtual_width() - 40 ||
+                sy > ui_.virtual_height() - 80)
+                continue;
+            ui_.circle(sx, sy, capital.territory ? 2.4f : 2.9f,
+                       hex(0x4FA3FF, 0.95f * capital_dots));
+            ui_.ring(sx, sy, capital.territory ? 4.4f : 5.4f, 1.1f,
+                     hex(0x9CCBFF, 0.45f * capital_dots));
+            if (names_alpha <= 0.02f) continue;
+            const float size = 13.0f;
+            const float width = ui_.text_width(ui_.font_semibold(), size, capital.name);
+            const Rect box(sx + 4, sy - 27, width + 14, 23);
+            if (!free_space(box)) continue;
+            used.push_back(box);
+            ui_.rounded_rect(box, 7, paper(0.48f * names_alpha));
+            ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.96f * names_alpha)),
+                              capital.name, sx + 10, sy - 25, hex(0x000000, 0.30f * names_alpha));
+        }
+    }
+
     // Cities last: they sit on top of both.
     const int wanted = camera_.height > 4.0e6 ? 12 : 18;
     const int min_pop = camera_.height > 4.0e6 ? 3000000

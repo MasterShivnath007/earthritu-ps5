@@ -33,6 +33,15 @@ struct Region {
     float area = 0;  // square degrees, used to rank how prominent the label is
 };
 
+struct Capital {
+    std::string name;
+    std::string country;
+    std::string iso;
+    float lat = 0;
+    float lon = 0;
+    bool territory = false;
+};
+
 struct Destination {
     const char *name;
     const char *country;
@@ -47,6 +56,7 @@ public:
     const std::vector<City> &cities() const { return cities_; }
     const std::vector<Country> &countries() const { return countries_; }
     const std::vector<Region> &regions() const { return regions_; }
+    const std::vector<Capital> &capitals() const { return capitals_; }
     std::vector<const Region *> label_regions(double lat, double lon, double half_lat,
                                               double half_lon, float min_area, int limit) const;
     const Country *country_for_iso(const std::string &iso) const;
@@ -62,6 +72,7 @@ private:
     std::vector<City> cities_;
     std::vector<Country> countries_;
     std::vector<Region> regions_;
+    std::vector<Capital> capitals_;
     std::vector<Destination> destinations_;
 };
 
