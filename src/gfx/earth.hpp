@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <deque>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -57,9 +58,12 @@ public:
     std::vector<TileRequest> prepare_tiles(const Camera &camera, bool online, int max_new,
                                             double now);
     void deliver_tile(uint64_t token, const uint8_t *rgba, int width, int height);
+    void deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, int width, int height);
     void fail_tile(uint64_t token);
     TileStats tile_stats() const { return stats_; }
     void trim_cache(double now);
+    // Uploads at most a few milliseconds' worth of queued tiles.
+    void pump_uploads(double budget_seconds);
 
     void render(const Camera &camera, const SkyState &sky, double now, float frame_dt,
                 bool draw_earth = true);
@@ -116,6 +120,16 @@ private:
     Texture2D empty_overlay_;
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
+    // Decoded tiles waiting for a texture slot.  Uploading a tile on this
+    // driver allocates a tiled layout of about 2 MB, which costs more than a
+    // frame; the queue keeps that work off the frame that is being drawn.
+    struct QueuedTile {
+        uint64_t token = 0;
+        int width = 0;
+        int height = 0;
+        std::vector<uint8_t> pixels;
+    };
+    std::deque<QueuedTile> upload_queue_;
     std::unordered_map<uint64_t, Pending> pending_;
     std::unordered_map<uint64_t, double> failed_;
     std::vector<TileNode> visible_nodes_;
@@ -177,6 +191,7 @@ private:
     double prev_until_ = 0.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
+    double last_height_ = -1.0;
     double last_tile_switch_ = -100.0;
     bool ready_ = false;
 };

@@ -427,6 +427,15 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     // From orbit the planet is the bundled day/night globe with its clouds and
     // city lights; imagery only takes over as the camera descends.
     if (camera.height > kTileBlendHigh) return requests;
+    // Texture creation is the expensive part of a refresh.  While the camera
+    // is actually moving it is skipped altogether, so the zoom animation never
+    // pays for the map updating underneath it; the moment the camera settles,
+    // the queue drains in small slices.
+    const double height_delta = last_height_ > 0.0
+                                    ? std::fabs(camera.height - last_height_) / last_height_
+                                    : 0.0;
+    last_height_ = camera.height;
+    if (height_delta < 0.012) pump_uploads(0.006);
     const int previous_z = last_tile_z_;
     std::vector<TileNode> previous_nodes = std::move(visible_nodes_);
     visible_nodes_.clear();
@@ -602,6 +611,22 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     return requests;
 }
 
+void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, int width, int height) {
+    const auto pending = pending_.find(token);
+    if (pending != pending_.end()) pending_.erase(pending);
+    if (rgba.empty() || width <= 0 || height <= 0) {
+        failed_[token] = platform::monotonic_seconds() + 45.0;
+        return;
+    }
+    if (upload_queue_.size() >= 160) upload_queue_.pop_front();
+    QueuedTile queued;
+    queued.token = token;
+    queued.width = width;
+    queued.height = height;
+    queued.pixels = std::move(rgba);
+    upload_queue_.push_back(std::move(queued));
+}
+
 void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width, int height) {
     const auto pending = pending_.find(token);
     if (pending != pending_.end()) pending_.erase(pending);
@@ -609,13 +634,15 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
         failed_[token] = platform::monotonic_seconds() + 45.0;
         return;
     }
-    TileSlot slot;
-    // No mipmap chain: building one is a synchronous GPU operation on this
-    // driver, and twenty incoming tiles used to stall the frame for seconds.
-    // Tiles are drawn at roughly 1:1, so linear filtering is enough.
-    slot.texture.create_rgba(width, height, rgba, false);
-    slot.last_used = platform::monotonic_seconds();
-    tiles_[token] = std::move(slot);
+    // Queue it: the texture is created on a later frame, inside a small time
+    // budget, so a burst of decoded tiles can never stall a zoom.
+    if (upload_queue_.size() >= 160) upload_queue_.pop_front();
+    QueuedTile queued;
+    queued.token = token;
+    queued.width = width;
+    queued.height = height;
+    queued.pixels.assign(rgba, rgba + static_cast<size_t>(width) * height * 4);
+    upload_queue_.push_back(std::move(queued));
 }
 
 void EarthRenderer::fail_tile(uint64_t token) {
@@ -624,6 +651,22 @@ void EarthRenderer::fail_tile(uint64_t token) {
 }
 
 bool EarthRenderer::tile_loaded(uint64_t key) const { return tiles_.find(key) != tiles_.end(); }
+
+void EarthRenderer::pump_uploads(double budget_seconds) {
+    const double start = platform::monotonic_seconds();
+    while (!upload_queue_.empty()) {
+        QueuedTile item = std::move(upload_queue_.front());
+        upload_queue_.pop_front();
+        TileSlot slot;
+        // No mipmap chain: building one is a synchronous GPU operation on this
+        // driver, and twenty incoming tiles used to stall the frame for
+        // seconds.  Tiles are drawn at roughly 1:1, so linear is enough.
+        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        slot.last_used = platform::monotonic_seconds();
+        tiles_[item.token] = std::move(slot);
+        if (platform::monotonic_seconds() - start >= budget_seconds) break;
+    }
+}
 
 void EarthRenderer::trim_cache(double now) {
     if (tiles_.size() < 260) return;
@@ -751,7 +794,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     // That is what makes a zoom read as a smooth optical zoom instead of a
     // patchwork of squares appearing at different times.
     const bool ready = stats_.visible == 0 ||
-                       stats_.loaded >= static_cast<int>(stats_.visible * 0.9);
+                       stats_.loaded >= static_cast<int>(stats_.visible * 0.8);
     for (const TileNode &node : prev_nodes_) {
         if (tiles_.find(node.key) != tiles_.end())
             draw_one(node.key, node.z, tile_bounds(node.z, node.x, node.y), false, 0.0f, 0.0f,

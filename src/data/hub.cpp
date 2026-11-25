@@ -614,7 +614,7 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
         switch (result.kind) {
             case FetchKind::Tile:
                 if (result.ok && !result.pixels.empty())
-                    earth.deliver_tile(result.token, result.pixels.data(), result.width, result.height);
+                    earth.deliver_tile(result.token, std::move(result.pixels), result.width, result.height);
                 else
                     earth.fail_tile(result.token);
                 break;
