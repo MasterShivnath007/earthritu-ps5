@@ -373,6 +373,59 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, night_.id);
         tile_grid_.draw();
+        // The globe, the borders and the atmosphere compile their driver
+        // variant on the first draw.  One pixel each, here, so the five-second
+        // hang does not land when the boot animation ends.
+        earth_shader_.use();
+        earth_shader_.set_mat4("uViewProj", identity.m);
+        earth_shader_.set_float("uRadius", static_cast<float>(kEarthRadius));
+        earth_shader_.set_int("uDayTex", 0);
+        earth_shader_.set_int("uNightTex", 1);
+        earth_shader_.set_int("uOceanTex", 2);
+        earth_shader_.set_int("uCloudTex", 3);
+        earth_shader_.set_vec3("uSunDir", 1.0f, 0.0f, 0.0f);
+        earth_shader_.set_vec3("uCamPos", 0.0f, 0.0f, static_cast<float>(kEarthRadius * 2));
+        earth_shader_.set_float("uTime", 0.0f);
+        earth_shader_.set_float("uClouds", 0.0f);
+        earth_shader_.set_float("uNightBoost", 1.0f);
+        earth_shader_.set_float("uOceanGloss", 0.0f);
+        earth_shader_.set_float("uCityGlow", 0.0f);
+        earth_shader_.set_float("uBaseFlat", 0.0f);
+        earth_shader_.set_float("uMapFloor", 1.0f);
+        earth_shader_.set_vec3("uUnderlay", 0.0f, 0.0f, 0.0f);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, day_.id);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, night_.id);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, ocean_.id);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, clouds_.id);
+        glActiveTexture(GL_TEXTURE0);
+        sphere_.draw();
+
+        line_shader_.use();
+        line_shader_.set_mat4("uViewProj", identity.m);
+        line_shader_.set_vec3("uCamPos", 0.0f, 0.0f, static_cast<float>(kEarthRadius * 2));
+        line_shader_.set_float("uRadius", static_cast<float>(kEarthRadius));
+        line_shader_.set_float("uAlpha", 0.0f);
+        line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
+        line_shader_.set_float("uColorMix", 0.0f);
+        line_shader_.set_vec3("uLineColor", 0.0f, 0.0f, 0.0f);
+        if (border_mesh_.vertex_count > 0) border_mesh_.draw();
+
+        if (atmosphere_shader_.build_from_files("atmosphere", asset_dir + "/shaders/earth.vert",
+                                                 asset_dir + "/shaders/atmosphere.frag")) {
+            atmosphere_shader_.use();
+            atmosphere_shader_.set_mat4("uViewProj", identity.m);
+            atmosphere_shader_.set_float("uRadius", static_cast<float>(kEarthRadius + 95000.0));
+            atmosphere_shader_.set_vec3("uSunDir", 1.0f, 0.0f, 0.0f);
+            atmosphere_shader_.set_vec3("uCamPos", 0.0f, 0.0f,
+                                        static_cast<float>(kEarthRadius * 2));
+            atmosphere_shader_.set_float("uNightBoost", 1.0f);
+            sphere_.draw();
+        }
+
         if (dash_shader_.valid()) {
             dash_shader_.use();
             dash_shader_.set_mat4("uViewProj", identity.m);
@@ -612,7 +665,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         int height = b1 - b0 + 1;
         if (width > n) width = n;
         if (height > n) height = n;
-        if (width * height <= 180 || z <= 3) {
+        if (width * height <= 170 || z <= 3) {
             x0 = a0;
             x1 = a0 + width - 1;
             y0 = std::clamp(b0, 0, n - 1);
@@ -819,21 +872,10 @@ int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
             oldest = i;
         }
     }
-    // Every slot on screen and the queue still needs a home: take the least
-    // recently used one anyway.  Refusing here deadlocked the map - nothing
-    // refreshed until the view changed and freed a slot.
-    if (oldest < 0) {
-        for (int i = 0; i < slots; ++i) {
-            const uint64_t key = atlas_key_[i];
-            const auto found = tiles_.find(key);
-            const double stamp = found == tiles_.end() ? 0.0 : found->second.last_used;
-            if (stamp < oldest_time) {
-                oldest_time = stamp;
-                oldest = i;
-            }
-        }
-        if (oldest < 0) return -1;
-    }
+    // With 320 slots against a visible cap of 180, running out of evictable
+    // slots means something is wrong; wait rather than page out what is on
+    // screen (that page-out is exactly what made tiles flicker).
+    if (oldest < 0) return -1;
     const uint64_t victim = atlas_key_[oldest];
     if (victim != 0) tiles_.erase(victim);
     atlas_key_[oldest] = keep_key;

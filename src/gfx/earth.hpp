@@ -84,7 +84,7 @@ private:
     // The driver rewrites a whole surface on any partial update, so an atlas
     // is only cheap when it is small: these hold four tiles each, one megabyte,
     // which makes a tile upload a single-megabyte copy.
-    static constexpr int kAtlasCount = 48;
+    static constexpr int kAtlasCount = 80;
     static constexpr int kAtlasWidth = 1024;
     static constexpr int kAtlasHeight = 256;
     static constexpr int kAtlasCols = 4;    // four 256 px slots in a row
