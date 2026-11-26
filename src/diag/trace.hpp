@@ -22,7 +22,6 @@ void render_breakdown(double post_ms, double sky_ms, double earth_ms, double com
 void upload(double ms, std::size_t queue_depth);
 void tiles(std::size_t resident, std::size_t spares, int level);
 void level_change(bool hold);
-void pause();
 void hub(double drain_ms, double schedule_ms, double satellites_ms, double prepare_ms);
 
 }  // namespace nimbus::diag
