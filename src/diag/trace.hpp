@@ -19,7 +19,7 @@ void stop();
 void frame(double update_ms, double render_ms, double present_ms, double poll_ms);
 void render_breakdown(double post_ms, double sky_ms, double earth_ms, double composite_ms,
                       double ui_ms);
-void upload(double ms, std::size_t queue_depth, bool recycled);
+void upload(double ms, std::size_t queue_depth);
 void tiles(std::size_t resident, std::size_t spares, int level);
 void level_change(bool hold);
 void hub(double drain_ms, double schedule_ms, double satellites_ms, double prepare_ms);
