@@ -20,3 +20,6 @@ __pycache__/
 
 # offline tile pack (built separately, shipped into the title folder)
 tilepack/
+
+# Built console packages kept for restore
+releases/
