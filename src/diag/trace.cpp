@@ -22,6 +22,7 @@ struct Window {
     int level = -1;
     int changes = 0;
     int holds = 0;
+    int pauses = 0;
     double drain_max = 0, sched_max = 0, sats_max = 0, prep_max = 0;
 };
 
@@ -52,7 +53,7 @@ void loop() {
         std::fprintf(g_file,
                      "t=%.1f frames=%llu upd=%.1f/%.0f rnd=%.1f/%.0f prs=%.1f/%.0f "
                      "poll=%.1f/%.0f uploads=%llu umax=%.0f queue=%zu tiles=%zu lvl=%d "
-                     "dlevels=%d holds=%d hub=%.0f/%.0f/%.0f/%.0f "
+                     "dlevels=%d holds=%d pauses=%d hub=%.0f/%.0f/%.0f/%.0f "
                      "stage=%.0f/%.0f/%.0f/%.0f/%.0f\n",
                      t, w.frames,
                      w.frames ? w.upd_sum / static_cast<double>(w.frames) : 0.0, w.upd_max,
@@ -60,7 +61,7 @@ void loop() {
                      w.frames ? w.prs_sum / static_cast<double>(w.frames) : 0.0, w.prs_max,
                      w.frames ? w.poll_sum / static_cast<double>(w.frames) : 0.0, w.poll_max,
                      w.uploads, w.upload_max, w.queue_max, w.tiles_max, w.level, w.changes,
-                     w.holds, w.drain_max, w.sched_max, w.sats_max, w.prep_max,
+                     w.holds, w.pauses, w.drain_max, w.sched_max, w.sats_max, w.prep_max,
                      w.post_max, w.sky_max, w.earth_max, w.comp_max, w.ui_max);
         std::fflush(g_file);
         if (++lines >= 1800) {  // half an hour at one line a second
@@ -128,6 +129,11 @@ void tiles(std::size_t resident, std::size_t spares, int level) {
     if (resident > g_window.tiles_max) g_window.tiles_max = resident;
     if (spares > g_window.spares_max) g_window.spares_max = spares;
     g_window.level = level;
+}
+
+void pause() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ++g_window.pauses;
 }
 
 void level_change(bool hold) {
