@@ -611,6 +611,8 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
 void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
     FetchResult result;
     while (net_.poll(result)) {
+        const double t_item = platform::monotonic_seconds();
+        const int kind = static_cast<int>(result.kind);
         switch (result.kind) {
             case FetchKind::Tile:
                 if (result.ok && !result.pixels.empty())
@@ -638,9 +640,15 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
         }
         if (!result.ok && result.kind != FetchKind::Tile && result.kind != FetchKind::Cyclones)
             status_.last_network_error = now;
+        const double item_ms = (platform::monotonic_seconds() - t_item) * 1000.0;
+        if (item_ms > 15.0)
+            std::fprintf(stderr, "[net] handle kind=%d took=%.0fms ok=%d bytes=%zu\n", kind,
+                         item_ms, static_cast<int>(result.ok), result.body.size());
     }
     if (grid_.complete()) {
+        const double t_grid = platform::monotonic_seconds();
         grid_.finalize();
+        const double t_final = platform::monotonic_seconds();
         if (status_.weather_live && grid_.updated_unix != weather_uploaded_unix_) {
             earth.update_weather(grid_);
             earth.update_wind(grid_);
@@ -652,6 +660,11 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             status_.weather_updated = now;
             weather_uploaded_unix_ = grid_.updated_unix;
         }
+        const double t_tex = platform::monotonic_seconds();
+        const double grid_ms = (t_tex - t_grid) * 1000.0;
+        if (grid_ms > 15.0)
+            std::fprintf(stderr, "[weather] finalize=%.0f upload=%.0f\n",
+                         (t_final - t_grid) * 1000.0, (t_tex - t_final) * 1000.0);
     }
 }
 
@@ -984,14 +997,11 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     const double t_drain = platform::monotonic_seconds();
     schedule(now, screen, online, earth, camera);
     const double t_schedule = platform::monotonic_seconds();
-    if ((t_drain - stage_start) * 1000.0 > 40.0 || (t_schedule - t_drain) * 1000.0 > 40.0) {
-        std::fprintf(stderr, "[hub] drain=%.0fms schedule=%.0fms\n",
-                     (t_drain - stage_start) * 1000.0, (t_schedule - t_drain) * 1000.0);
-    }
     if (now >= satellites_next_ || satellites_next_ == 0) {
         compute_satellites(now);
         satellites_next_ = now + 0.5;
     }
+    const double t_sats = platform::monotonic_seconds();
 
     if (settings_) {
         // The radar reads best on the bright street map; keep the user's
@@ -1010,9 +1020,7 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     // the worker still serves tiles already on disk.
     const double t_tiles0 = platform::monotonic_seconds();
     const auto tile_requests = earth.prepare_tiles(camera, true, 32, now);
-    if ((platform::monotonic_seconds() - t_tiles0) * 1000.0 > 40.0)
-        std::fprintf(stderr, "[hub] prepare_tiles=%.0fms reqs=%zu\n",
-                     (platform::monotonic_seconds() - t_tiles0) * 1000.0, tile_requests.size());
+    const double t_tiles = platform::monotonic_seconds();
     for (const auto &tile : tile_requests) {
         FetchRequest request;
         request.token = tile.token;
@@ -1026,6 +1034,20 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
         if (!net_.enqueue(std::move(request))) earth.abandon_tile(tile.token);
     }
     earth.trim_cache(now);
+    const double t_end = platform::monotonic_seconds();
+    // Attribution line: which stage of the frame update spent the time.  The
+    // stages are the ones that can block on the main thread; anything under
+    // 20 ms total is left out so the log stays readable.
+    const double total_ms = (t_end - stage_start) * 1000.0;
+    if (total_ms > 20.0) {
+        std::fprintf(stderr,
+                     "[hub] total=%.0f drain=%.0f sched=%.0f sats=%.0f tiles=%.0f trim=%.0f "
+                     "reqs=%zu\n",
+                     total_ms, (t_drain - stage_start) * 1000.0,
+                     (t_schedule - t_drain) * 1000.0, (t_sats - t_schedule) * 1000.0,
+                     (t_tiles - t_tiles0) * 1000.0, (t_end - t_tiles) * 1000.0,
+                     tile_requests.size());
+    }
     ++frame_counter_;
     if (point_.valid && status_.point_updated > 0 && now - status_.point_updated > 900.0 &&
         point_inflight_ == 0) {

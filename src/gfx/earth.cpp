@@ -935,6 +935,9 @@ bool EarthRenderer::tile_loaded(uint64_t key) const { return tiles_.find(key) !=
 
 void EarthRenderer::pump_uploads(double budget_seconds) {
     const double start = platform::monotonic_seconds();
+    const size_t queue_start = upload_queue_.size();
+    int uploaded = 0;
+    double slowest = 0.0;
     while (!upload_queue_.empty()) {
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
@@ -962,10 +965,20 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.
+        const double t_upload = platform::monotonic_seconds();
         slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        slowest = std::max(slowest, (platform::monotonic_seconds() - t_upload) * 1000.0);
+        ++uploaded;
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
+    }
+    const double total_ms = (platform::monotonic_seconds() - start) * 1000.0;
+    if (total_ms > 25.0) {
+        std::fprintf(stderr,
+                     "[tiles] upload total=%.0f count=%d slowest=%.0f queue=%zu->%zu budget=%.0f\n",
+                     total_ms, uploaded, slowest, queue_start, upload_queue_.size(),
+                     budget_seconds * 1000.0);
     }
 }
 

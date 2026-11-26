@@ -133,6 +133,16 @@ int main(int argc, char **argv) {
     }
 
     double previous = nimbus::platform::monotonic_seconds();
+    const double diag_start = previous;
+    // One heartbeat a second, with the worst frame in it, so a stall that only
+    // lasts a few seconds can still be placed on a timeline after the fact.
+    struct Beat {
+        double update_sum = 0, render_sum = 0, present_sum = 0, poll_sum = 0;
+        double update_max = 0, render_max = 0, present_max = 0;
+        int frames = 0;
+    } beat;
+    double next_beat = previous + 1.0;
+    double poll_start = previous;
     while (!app.wants_quit()) {
         nimbus::platform::Input input;
         nimbus::platform::poll(input);
@@ -151,12 +161,37 @@ int main(int argc, char **argv) {
         // breakdown, so a stall on the console can be attributed to update,
         // render or the presentation wait instead of guessed at.
         const double total_ms = (present_done - frame_start) * 1000.0;
-        if (total_ms > 60.0) {
-            std::fprintf(stderr, "[perf] frame=%.0fms update=%.0f render=%.0f present=%.0f\n",
-                         total_ms, (update_done - frame_start) * 1000.0,
-                         (render_done - update_done) * 1000.0,
-                         (present_done - render_done) * 1000.0);
+        const double update_ms = (update_done - frame_start) * 1000.0;
+        const double render_ms = (render_done - update_done) * 1000.0;
+        const double present_ms = (present_done - render_done) * 1000.0;
+        const double poll_ms = (frame_start - poll_start) * 1000.0;
+        if (total_ms > 60.0 || poll_ms > 60.0) {
+            std::fprintf(stderr,
+                         "[perf] t=%.1fs frame=%.0fms poll=%.0f update=%.0f render=%.0f present=%.0f\n",
+                         frame_start - diag_start, total_ms, poll_ms, update_ms, render_ms,
+                         present_ms);
         }
+        beat.update_sum += update_ms;
+        beat.render_sum += render_ms;
+        beat.present_sum += present_ms;
+        beat.poll_sum += poll_ms;
+        beat.update_max = std::max(beat.update_max, update_ms);
+        beat.render_max = std::max(beat.render_max, render_ms);
+        beat.present_max = std::max(beat.present_max, present_ms);
+        ++beat.frames;
+        if (present_done >= next_beat) {
+            std::fprintf(stderr,
+                         "[beat] t=%.1fs frames=%d upd=%.1f/%.0f rnd=%.1f/%.0f prs=%.1f/%.0f "
+                         "poll=%.1f\n",
+                         present_done - diag_start, beat.frames,
+                         beat.update_sum / beat.frames, beat.update_max,
+                         beat.render_sum / beat.frames, beat.render_max,
+                         beat.present_sum / beat.frames, beat.present_max,
+                         beat.poll_sum / beat.frames);
+            beat = Beat{};
+            next_beat = present_done + 1.0;
+        }
+        poll_start = present_done;
     }
 
     app.shutdown();
