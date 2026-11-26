@@ -136,6 +136,10 @@ private:
         std::vector<uint8_t> pixels;
     };
     std::deque<QueuedTile> upload_queue_;
+    // Tokens currently sitting in upload_queue_.  Without this, a decoded tile
+    // whose request entry was already erased looks "not loaded and not pending"
+    // to prepare_tiles, which asks for it again - the duplicate-upload churn.
+    std::unordered_set<uint64_t> queued_set_;
     std::unordered_map<uint64_t, Pending> pending_;
     std::unordered_map<uint64_t, double> failed_;
     std::vector<TileNode> visible_nodes_;

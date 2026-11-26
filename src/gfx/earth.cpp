@@ -467,27 +467,6 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         p.age = random(rng) * 4.0f;
         p.life = 1.4f + random(rng) * 3.6f;
     }
-    // One-time driver warm.  The first time about 256 tile-sized textures are
-    // alive this driver enters a slow allocation phase: the trace from Beta1
-    // shows every 256x256 upload taking 87 ms for three seconds at exactly that
-    // point, then 1 ms each at 945 resident textures.  Cross that boundary here,
-    // behind the boot screen, with throwaway surfaces, so the first zoom does
-    // not pay it.  The surfaces are released at the end of the block; what is
-    // kept is the driver's grown heap.
-    {
-        const double t0 = platform::monotonic_seconds();
-        std::vector<uint8_t> blank(256 * 256 * 4, 0);
-        std::vector<Texture2D> warm;
-        warm.reserve(320);
-        while (warm.size() < 320 && platform::monotonic_seconds() - t0 < 6.0) {
-            Texture2D texture;
-            if (!texture.create_rgba(256, 256, blank.data(), false)) break;
-            warm.push_back(std::move(texture));
-        }
-        std::fprintf(stderr, "[warm] %zu tile surfaces in %.0f ms\n", warm.size(),
-                     (platform::monotonic_seconds() - t0) * 1000.0);
-    }
-
     ready_ = true;
     return true;
 }
@@ -769,6 +748,9 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     for (const TileNode &node : visible_nodes_) {
         if (budget <= 0 || !online) break;
         if (tile_loaded(node.key)) continue;
+        // Already decoded and waiting for its upload slot: asking again would
+        // only produce a duplicate delivery and a duplicate texture create.
+        if (queued_set_.find(node.key) != queued_set_.end()) continue;
         const auto failed = failed_.find(node.key);
         if (failed != failed_.end() && failed->second > now) continue;
         const auto in_flight = pending_.find(node.key);
@@ -796,7 +778,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         uint64_t want = 0;
         for (int k = 3; k <= 6 && node.z - k >= 3; ++k) {
             const uint64_t ak = tile_key(node.layer, node.z - k, node.x >> k, node.y >> k);
-            if (tile_loaded(ak) || pending_.find(ak) != pending_.end()) {
+            if (tile_loaded(ak) || pending_.find(ak) != pending_.end() ||
+                queued_set_.find(ak) != queued_set_.end()) {
                 have_ancestor = true;
                 break;
             }
@@ -914,7 +897,20 @@ void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, in
         failed_[token] = platform::monotonic_seconds() + 45.0;
         return;
     }
-    if (upload_queue_.size() >= 160) upload_queue_.pop_front();
+    // Never queue a tile that is already on the GPU or already waiting: the
+    // old code popped the front when the queue was full, the dropped token was
+    // no longer "pending", and prepare_tiles immediately asked for it again.
+    // That loop re-decoded and re-created hundreds of 2 MB textures per second
+    // and eventually pushed the driver into its 80 ms allocation phase.
+    if (tiles_.find(token) != tiles_.end()) return;
+    if (!queued_set_.insert(token).second) return;
+    if (upload_queue_.size() >= 160) {
+        // Keep the work already queued and retry this tile shortly.  Dropping
+        // the oldest instead starved the front of the queue and churned.
+        queued_set_.erase(token);
+        failed_[token] = platform::monotonic_seconds() + 1.5;
+        return;
+    }
     QueuedTile queued;
     queued.token = token;
     queued.width = width;
@@ -930,9 +926,16 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
         failed_[token] = platform::monotonic_seconds() + 45.0;
         return;
     }
+    // Same rules as the move overload: no duplicate work, no dropped queue.
+    if (tiles_.find(token) != tiles_.end()) return;
+    if (!queued_set_.insert(token).second) return;
+    if (upload_queue_.size() >= 160) {
+        queued_set_.erase(token);
+        failed_[token] = platform::monotonic_seconds() + 1.5;
+        return;
+    }
     // Queue it: the texture is created on a later frame, inside a small time
     // budget, so a burst of decoded tiles can never stall a zoom.
-    if (upload_queue_.size() >= 160) upload_queue_.pop_front();
     QueuedTile queued;
     queued.token = token;
     queued.width = width;
@@ -958,6 +961,7 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
     while (!upload_queue_.empty()) {
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
+        queued_set_.erase(item.token);
         TileSlot slot;
         // Esri's terrain mosaic is stitched from sources of different
         // brightness, which shows as rectangles.  Measure the tile and lift or
