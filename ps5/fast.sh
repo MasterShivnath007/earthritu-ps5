@@ -66,6 +66,17 @@ for local, tmp, remote in [('/tmp/nimbus_eboot.bin', 'eboot.new', 'eboot.bin'),
     ftp.cwd(base)
     ftp.rename(tmp, remote)
     print('installed', remote)
+ftp.cwd(base + '/sce_sys')
+with open('sce_sys/param.json', 'rb') as f:
+    ftp.storbinary('STOR param.json', f)
+with open('sce_sys/icon0.png', 'rb') as f:
+    ftp.storbinary('STOR icon0.png', f)
+ftp.cwd(base)
+with open('sce_sys/param.json', 'rb') as f:
+    ftp.storbinary('STOR param.json', f)
+with open('sce_sys/icon0.png', 'rb') as f:
+    ftp.storbinary('STOR icon0.png', f)
+print('installed param.json and icon0.png')
 ftp.quit()
 PY
 echo "== done"

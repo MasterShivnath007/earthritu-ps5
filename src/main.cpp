@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
         nimbus::platform::shutdown();
         return 1;
     }
-    std::fprintf(stderr, "[app] Varuna 01.000.009 Beta1\n");
+    std::fprintf(stderr, "[app] Varuna 01.000.009 Beta2\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;

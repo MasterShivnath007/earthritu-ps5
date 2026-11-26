@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <ctime>
 
 #include "app/astro.hpp"
@@ -95,32 +94,39 @@ bool App::init(const AppOptions &options) {
                  (platform::monotonic_seconds() - ui_t0) * 1000.0);
     {
         // Natural Earth derived oceans, seas, gulfs, straits, lakes, rivers and
-        // islands: name, kind, lat, lon, closest and farthest altitude.
-        std::ifstream file(platform::asset_dir() + "/waternames.tsv");
-        std::string line;
-        while (std::getline(file, line)) {
-            if (line.empty() || line[0] == '#') continue;
-            char name[160] = {0};
-            char kind[20] = {0};
-            float lat = 0, lon = 0, min_h = 0, max_h = 0;
-            if (std::sscanf(line.c_str(), "%159[^\t]\t%19[^\t]\t%f\t%f\t%f\t%f", name, kind,
-                            &lat, &lon, &min_h, &max_h) != 6)
-                continue;
-            WaterName water;
-            water.name = name;
-            water.lat = lat;
-            water.lon = lon;
-            water.min_h = min_h;
-            water.max_h = max_h;
-            if (!std::strcmp(kind, "ocean")) water.kind = kWaterOcean;
-            else if (!std::strcmp(kind, "gulf")) water.kind = kWaterGulf;
-            else if (!std::strcmp(kind, "strait")) water.kind = kWaterStrait;
-            else if (!std::strcmp(kind, "bay")) water.kind = kWaterBay;
-            else if (!std::strcmp(kind, "lake")) water.kind = kWaterLake;
-            else if (!std::strcmp(kind, "river")) water.kind = kWaterRiver;
-            else if (!std::strcmp(kind, "island")) water.kind = kWaterIsland;
-            else water.kind = kWaterSea;
-            water_names_.push_back(std::move(water));
+        // islands: name, kind, lat, lon, closest and farthest altitude.  Plain
+        // C stdio here: the console toolchain's libc++ locale is incomplete and
+        // std::ifstream fails to link.
+        std::FILE *file =
+            std::fopen((platform::asset_dir() + "/waternames.tsv").c_str(), "r");
+        if (file) {
+            char line[512];
+            std::fgets(line, sizeof(line), file);  // header
+            while (std::fgets(line, sizeof(line), file)) {
+                if (line[0] == '#') continue;
+                char name[160] = {0};
+                char kind[20] = {0};
+                float lat = 0, lon = 0, min_h = 0, max_h = 0;
+                if (std::sscanf(line, "%159[^\t]\t%19[^\t]\t%f\t%f\t%f\t%f", name, kind,
+                                &lat, &lon, &min_h, &max_h) != 6)
+                    continue;
+                WaterName water;
+                water.name = name;
+                water.lat = lat;
+                water.lon = lon;
+                water.min_h = min_h;
+                water.max_h = max_h;
+                if (!std::strcmp(kind, "ocean")) water.kind = kWaterOcean;
+                else if (!std::strcmp(kind, "gulf")) water.kind = kWaterGulf;
+                else if (!std::strcmp(kind, "strait")) water.kind = kWaterStrait;
+                else if (!std::strcmp(kind, "bay")) water.kind = kWaterBay;
+                else if (!std::strcmp(kind, "lake")) water.kind = kWaterLake;
+                else if (!std::strcmp(kind, "river")) water.kind = kWaterRiver;
+                else if (!std::strcmp(kind, "island")) water.kind = kWaterIsland;
+                else water.kind = kWaterSea;
+                water_names_.push_back(std::move(water));
+            }
+            std::fclose(file);
         }
         std::fprintf(stderr, "[boot] water labels %zu\n", water_names_.size());
     }

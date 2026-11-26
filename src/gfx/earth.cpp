@@ -19,20 +19,16 @@ namespace {
 // State/province outlines come as one polyline per region, so every shared
 // border is present twice and drew as two dots.  Quantise each segment and
 // keep only its first occurrence.
-uint64_t segment_key(float lon0, float lat0, float lon1, float lat1) {
-    long long a0 = llround(static_cast<double>(lon0) * 10000.0);
-    long long b0 = llround(static_cast<double>(lat0) * 10000.0);
-    long long a1 = llround(static_cast<double>(lon1) * 10000.0);
-    long long b1 = llround(static_cast<double>(lat1) * 10000.0);
+std::array<int32_t, 4> segment_key(float lon0, float lat0, float lon1, float lat1) {
+    int32_t a0 = static_cast<int32_t>(llround(static_cast<double>(lon0) * 10000.0));
+    int32_t b0 = static_cast<int32_t>(llround(static_cast<double>(lat0) * 10000.0));
+    int32_t a1 = static_cast<int32_t>(llround(static_cast<double>(lon1) * 10000.0));
+    int32_t b1 = static_cast<int32_t>(llround(static_cast<double>(lat1) * 10000.0));
     if (a1 < a0 || (a1 == a0 && b1 < b0)) {
         std::swap(a0, a1);
         std::swap(b0, b1);
     }
-    const uint64_t ua0 = static_cast<uint32_t>(static_cast<int32_t>(a0));
-    const uint64_t ub0 = static_cast<uint32_t>(static_cast<int32_t>(b0));
-    const uint64_t ua1 = static_cast<uint32_t>(static_cast<int32_t>(a1));
-    const uint64_t ub1 = static_cast<uint32_t>(static_cast<int32_t>(b1));
-    return (ua0 << 48) ^ (ub0 << 32) ^ (ua1 << 16) ^ ub1;
+    return {a0, b0, a1, b1};
 }
 
 // The orbital globe hands over to imagery somewhere below 5000 km.  The band
@@ -508,7 +504,7 @@ void EarthRenderer::build_admin1_layer(const std::string &path, float radius_rat
     }
     out.reserve(static_cast<size_t>(polylines) * 60 * 8);
     count = 0;
-    std::set<uint64_t> drawn;
+    std::set<std::array<int32_t, 4>> drawn;
     for (uint32_t i = 0; i < polylines; ++i) {
         uint32_t points = 0;
         if (std::fread(&points, 4, 1, file) != 1) break;
@@ -521,8 +517,9 @@ void EarthRenderer::build_admin1_layer(const std::string &path, float radius_rat
                 std::fread(&dist, 4, 1, file) != 1)
                 break;
             const Vec3 point = latlon_to_unit(lat, lon) * radius_ratio;
-            const uint64_t key = have_previous ? segment_key(previous_lon, previous_lat, lon, lat)
-                                               : 0;
+            const std::array<int32_t, 4> key =
+                have_previous ? segment_key(previous_lon, previous_lat, lon, lat)
+                              : std::array<int32_t, 4>{0, 0, 0, 0};
             if (have_previous && !drawn.insert(key).second) {
                 previous = point;
                 previous_dist = dist;
@@ -561,7 +558,7 @@ void EarthRenderer::build_line_layer(const std::string &path, float radius_ratio
     }
     out.reserve(static_cast<size_t>(polylines) * 6 * 7);
     count = 0;
-    std::set<uint64_t> drawn;
+    std::set<std::array<int32_t, 4>> drawn;
     for (uint32_t i = 0; i < polylines; ++i) {
         uint32_t points = 0;
         if (std::fread(&points, 4, 1, file) != 1) break;
@@ -573,7 +570,7 @@ void EarthRenderer::build_line_layer(const std::string &path, float radius_ratio
             if (std::fread(&lon, 4, 1, file) != 1 || std::fread(&lat, 4, 1, file) != 1) break;
             const Vec3 point = latlon_to_unit(lat, lon) * radius_ratio;
             if (have_previous) {
-                const uint64_t key = segment_key(previous_lon, previous_lat, lon, lat);
+                const std::array<int32_t, 4> key = segment_key(previous_lon, previous_lat, lon, lat);
                 if (drawn.insert(key).second) {
                     const float values[] = {previous.x, previous.y, previous.z, r, g, b, a,
                                             point.x, point.y, point.z, r, g, b, a};
