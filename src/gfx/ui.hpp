@@ -86,13 +86,6 @@ public:
     void arc(float cx, float cy, float radius, float start_angle, float end_angle, float thickness,
              Color color, int segments = 48);
 
-    // Rasterise the label/UI character set once, batched into one atlas
-    // upload.  The driver rewrites the whole 16 MB atlas on any partial
-    // update, so per-glyph bakes during play cost 100-1000 ms.
-    void prebake_labels();
-    void flush_atlas();
-    int glyph_count() const { return atlas_.glyph_count(); }
-    int atlas_rows() const { return atlas_.high_water(); }
     void text(const TextStyle &style, const std::string &utf8, float x, float y);
     void text(const TextStyle &style, const std::string &utf8, const Rect &box);
     void text_shadowed(const TextStyle &style, const std::string &utf8, float x, float y,

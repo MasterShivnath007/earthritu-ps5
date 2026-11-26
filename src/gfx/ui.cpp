@@ -109,18 +109,6 @@ bool Ui::init(int atlas_size) {
     return true;
 }
 
-void Ui::prebake_labels() {
-    const char32_t first = 32, last = 126;
-    atlas_.prebake(font_ui_, 8, 32, first, last);
-    atlas_.prebake(font_semibold_, 8, 40, first, last);
-    atlas_.prebake(font_bold_, 8, 32, first, last);
-    atlas_.prebake(font_display_, 8, 32, first, last);
-    atlas_.prebake(font_display_bold_, 8, 40, first, last);
-    atlas_.prebake(font_medium_, 8, 24, first, last);
-}
-
-void Ui::flush_atlas() { atlas_.flush(); }
-
 bool Ui::load_fonts(const std::string &asset_dir) {
     font_ui_ = atlas_.add_font(asset_dir + "/fonts/Manrope-400.ttf");
     font_medium_ = atlas_.add_font(asset_dir + "/fonts/Manrope-500.ttf");

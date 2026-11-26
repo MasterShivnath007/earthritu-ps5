@@ -82,14 +82,30 @@ bool App::init(const AppOptions &options) {
         std::fprintf(stderr, "nimbus: ui init failed\n");
         return false;
     }
-    // Rasterise every glyph the map labels can need, once, at load.  Baked in
-    // one batch so the atlas is uploaded once instead of per glyph.
+    // Rasterise every glyph the map labels can need, once, at load.  Without
+    // this the first crowded view (the provinces of China, say) pays several
+    // hundred milliseconds filling the font atlas in a single frame.
     {
-        const double prebake_t0 = platform::monotonic_seconds();
-        ui_.prebake_labels();
-        std::fprintf(stderr, "[boot] font prebake %.0f ms, %d glyphs, %d rows\n",
-                     (platform::monotonic_seconds() - prebake_t0) * 1000.0,
-                     ui_.glyph_count(), ui_.atlas_rows());
+        const char *set =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,'-()";
+        ui_.begin(options.platform.width, options.platform.height);
+        const int display_sizes[] = {16, 18, 20, 22, 24};
+        for (int size : display_sizes) {
+            gfx::TextStyle text_style;
+            text_style.font = ui_.font_display_bold();
+            text_style.size = static_cast<float>(size);
+            text_style.color = gfx::hex(0xFFFFFF, 1.0f);
+            ui_.text(text_style, set, -4000.0f, -4000.0f);
+        }
+        const int ui_sizes[] = {11, 12, 13, 14, 15};
+        for (int size : ui_sizes) {
+            gfx::TextStyle text_style;
+            text_style.font = ui_.font_semibold();
+            text_style.size = static_cast<float>(size);
+            text_style.color = gfx::hex(0xFFFFFF, 1.0f);
+            ui_.text(text_style, set, -4000.0f, -4000.0f);
+        }
+        ui_.end();
     }
     std::fprintf(stderr, "[boot] ui %.0f ms\n",
                  (platform::monotonic_seconds() - ui_t0) * 1000.0);
@@ -1179,7 +1195,6 @@ void App::render() {
         flare_.render(window_w, window_h, sun_x, sun_y, flare);
     }
     const double t_composite = platform::monotonic_seconds();
-    ui_.flush_atlas();
     ui_.begin(window_w, window_h);
     hits_.clear();
     label_rects_.clear();
