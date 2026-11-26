@@ -206,6 +206,9 @@ private:
     int last_tile_z_ = -1;
     double last_height_ = -1.0;
     double last_tile_switch_ = -100.0;
+    // Uploads pause briefly when a texture layout turns slow, so the driver's
+    // one-time slow phase cannot hold the frame rate down.
+    double upload_pause_until_ = 0.0;
     bool ready_ = false;
 };
 

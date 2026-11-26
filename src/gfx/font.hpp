@@ -34,6 +34,14 @@ public:
     float kerning(int font_index, int pixel_size, char32_t a, char32_t b);
     GLuint texture() const { return texture_.id; }
     bool ready() const { return texture_.id != 0; }
+    // Bake a codepoint range across a pixel-size range in one batch.  The
+    // atlas keeps a CPU mirror and uploads only the dirty rectangle; a full
+    // 16 MB surface upload during rendering costs seconds on the console.
+    void prebake(int font_index, int first_px, int last_px, char32_t first_cp,
+                 char32_t last_cp);
+    void flush();
+    int glyph_count() const { return static_cast<int>(glyphs_.size()); }
+    int high_water() const { return shelf_y_ + shelf_height_; }
 
 private:
     struct FontData {
@@ -45,6 +53,10 @@ private:
     const Glyph &bake(int font_index, int pixel_size, char32_t codepoint);
 
     Texture2D texture_;
+    std::vector<uint8_t> pixels_;
+    bool dirty_ = false;
+    bool batch_ = false;
+    int dirty_x0_ = 0, dirty_y0_ = 0, dirty_x1_ = 0, dirty_y1_ = 0;
     std::vector<FontData> fonts_;
     std::unordered_map<uint64_t, Glyph> glyphs_;
     int atlas_size_ = 0;

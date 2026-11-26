@@ -86,6 +86,13 @@ public:
     void arc(float cx, float cy, float radius, float start_angle, float end_angle, float thickness,
              Color color, int segments = 48);
 
+    // Rasterise the label/UI character set once, batched, and upload only the
+    // dirty rectangle.  Per-glyph bakes during play otherwise rewrite the
+    // whole atlas, which is what made a zoom stall for seconds.
+    void prebake_labels();
+    void flush_atlas();
+    int glyph_count() const { return atlas_.glyph_count(); }
+    int atlas_rows() const { return atlas_.high_water(); }
     void text(const TextStyle &style, const std::string &utf8, float x, float y);
     void text(const TextStyle &style, const std::string &utf8, const Rect &box);
     void text_shadowed(const TextStyle &style, const std::string &utf8, float x, float y,

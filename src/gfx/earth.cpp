@@ -958,6 +958,10 @@ bool EarthRenderer::tile_loaded(uint64_t key) const { return tiles_.find(key) !=
 
 void EarthRenderer::pump_uploads(double budget_seconds) {
     const double start = platform::monotonic_seconds();
+    // While the driver is in its slow layout phase, one upload costs 80-90 ms
+    // and would drop the frame rate to ~10 fps.  Pausing keeps the scene at
+    // full speed; the phase ends on its own and the queue drains fast after.
+    if (start < upload_pause_until_) return;
     while (!upload_queue_.empty()) {
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
@@ -988,7 +992,12 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // out; this path is the one that was stable.
         const double t_upload = platform::monotonic_seconds();
         slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
-        diag::upload((platform::monotonic_seconds() - t_upload) * 1000.0, upload_queue_.size());
+        const double upload_ms = (platform::monotonic_seconds() - t_upload) * 1000.0;
+        diag::upload(upload_ms, upload_queue_.size());
+        if (upload_ms > 30.0) {
+            upload_pause_until_ = platform::monotonic_seconds() + 0.75;
+            diag::pause();
+        }
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
