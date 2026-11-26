@@ -79,6 +79,7 @@ private:
         Texture2D texture;   // one texture per tile: the proven-stable path
         double last_used = 0;
         float gain = 1.0f;   // brightness normalisation, hides mosaic seams
+        float mean = 0.0f;   // tile luma, drives the global tone match
     };
     struct TileNode {
         uint64_t key = 0;
@@ -209,6 +210,8 @@ private:
     // Uploads pause briefly when a texture layout turns slow, so the driver's
     // one-time slow phase cannot hold the frame rate down.
     double upload_pause_until_ = 0.0;
+    int last_probe_z_ = -1;
+    double tone_mean_ = 0.0;  // rolling reference luma for terrain tiles
     bool ready_ = false;
 };
 

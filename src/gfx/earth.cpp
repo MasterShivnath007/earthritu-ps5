@@ -798,6 +798,11 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     }
     stats_.loaded = loaded;
     stats_.pending = static_cast<int>(pending_.size());
+    if (z != last_probe_z_) {
+        last_probe_z_ = z;
+        std::fprintf(stderr, "[tiles] z=%d h=%.0fkm loaded=%d visible=%d resident=%zu\n", z,
+                     camera.height / 1000.0, loaded, stats_.visible, tiles_.size());
+    }
     // Hold the finer level that was on screen until the new, coarser level is
     // mostly there.  The old code decided this before the tile nodes for the
     // new level existed and read a zeroed ratio, so the hold never happened:
@@ -967,6 +972,25 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         upload_queue_.pop_front();
         queued_set_.erase(item.token);
         TileSlot slot;
+        // Mean luma of this tile: at coarse levels each Esri terrain tile comes
+        // from a different source mosaic, so whole tiles sit at different
+        // brightness.  Drawing them against one global reference removes those
+        // rectangular steps without touching the imagery itself.
+        {
+            double sum = 0.0;
+            int samples = 0;
+            const size_t pixels = static_cast<size_t>(item.width) * item.height;
+            for (size_t i = 0; i < pixels; i += 17) {
+                const uint8_t *p = &item.pixels[i * 4];
+                sum += p[0] * 0.30 + p[1] * 0.59 + p[2] * 0.11;
+                ++samples;
+            }
+            if (samples > 0) {
+                slot.mean = static_cast<float>(sum / samples / 255.0);
+                tone_mean_ = tone_mean_ > 0.0 ? tone_mean_ * 0.98 + slot.mean * 0.02
+                                             : slot.mean;
+            }
+        }
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.
@@ -1095,7 +1119,12 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         tile_shader_.set_vec2("uUVOrigin", u0, v0);
         tile_shader_.set_vec2("uUVScale", du, du);
-        tile_shader_.set_float("uTileGain", found->second.gain);
+        float tone_gain = 1.0f;
+        if (basemap_ == 1 && found->second.mean > 0.02f && tone_mean_ > 0.02) {
+            tone_gain = static_cast<float>(
+                std::clamp(tone_mean_ / found->second.mean, 0.60, 1.60));
+        }
+        tile_shader_.set_float("uTileGain", tone_gain);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
         if (overlay) {
