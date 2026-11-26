@@ -7,6 +7,7 @@
 #include <deque>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "app/astro.hpp"
@@ -140,6 +141,19 @@ private:
     // whose request entry was already erased looks "not loaded and not pending"
     // to prepare_tiles, which asks for it again - the duplicate-upload churn.
     std::unordered_set<uint64_t> queued_set_;
+    // Fixed pool of pre-laid-out tile surfaces.  Creating a fresh 256x256
+    // texture during play can cost ~88 ms on this driver; the same layout at
+    // boot costs ~1 ms.  All pool layouts are paid once in init, and play only
+    // copies pixels.  Surfaces come back through a short cooldown so a texture
+    // the GPU may still be reading is never overwritten - that reuse was what
+    // flickered in the previous attempt.
+    std::vector<Texture2D> spare_ready_;
+    std::vector<std::pair<double, Texture2D>> spare_cooling_;
+    static constexpr size_t kPoolSize = 448;
+    static constexpr size_t kResidentHigh = 400;
+    static constexpr size_t kResidentLow = 384;
+    static constexpr double kReuseCooldown = 0.2;
+    bool pool_complete_ = false;
     std::unordered_map<uint64_t, Pending> pending_;
     std::unordered_map<uint64_t, double> failed_;
     std::vector<TileNode> visible_nodes_;

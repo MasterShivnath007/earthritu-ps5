@@ -467,6 +467,23 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         p.age = random(rng) * 4.0f;
         p.life = 1.4f + random(rng) * 3.6f;
     }
+    // Fill the tile-surface pool while the GPU is idle: a layout costs about a
+    // millisecond here against up to 88 ms during play.  From then on every
+    // upload is a copy into a surface that was laid out at boot.
+    {
+        const double t0 = platform::monotonic_seconds();
+        std::vector<uint8_t> blank(256 * 256 * 4, 0);
+        spare_ready_.reserve(kPoolSize);
+        while (spare_ready_.size() < kPoolSize) {
+            Texture2D texture;
+            if (!texture.create_rgba(256, 256, blank.data(), false)) break;
+            spare_ready_.push_back(std::move(texture));
+        }
+        pool_complete_ = spare_ready_.size() >= kPoolSize;
+        std::fprintf(stderr, "[pool] %zu tile surfaces in %.0f ms\n", spare_ready_.size(),
+                     (platform::monotonic_seconds() - t0) * 1000.0);
+    }
+
     ready_ = true;
     return true;
 }
@@ -632,6 +649,16 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     ? std::fabs(camera.height - last_height_) / last_height_
                                     : 0.0;
     last_height_ = camera.height;
+    // Surfaces released by eviction become reusable after a short cooldown, so
+    // a texture that a queued draw may still read is never overwritten.
+    for (auto it = spare_cooling_.begin(); it != spare_cooling_.end();) {
+        if (it->first <= now) {
+            spare_ready_.push_back(std::move(it->second));
+            it = spare_cooling_.erase(it);
+        } else {
+            ++it;
+        }
+    }
     if (height_delta < 0.012) {
         pump_uploads(0.008);
     } else if (upload_queue_.size() > 24) {
@@ -983,12 +1010,25 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
                 }
             }
         }
-        // One texture per tile, no mipmap chain.  The atlas experiment made
-        // the driver rewrite a whole surface per tile and paged live tiles
-        // out; this path is the one that was stable.
+        // One texture per tile, no mipmap chain.  The pool owns the layouts;
+        // play only copies pixels in.  If the pool is momentarily empty the
+        // loop simply waits for the next eviction instead of laying out a new
+        // surface under load.
         const double t_upload = platform::monotonic_seconds();
-        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
-        diag::upload((platform::monotonic_seconds() - t_upload) * 1000.0, upload_queue_.size());
+        bool recycled = false;
+        if (!spare_ready_.empty()) {
+            slot.texture = std::move(spare_ready_.back());
+            spare_ready_.pop_back();
+            slot.texture.update_rgba(item.width, item.height, item.pixels.data());
+            recycled = true;
+        } else if (!pool_complete_) {
+            slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        } else {
+            upload_queue_.push_front(std::move(item));
+            break;
+        }
+        diag::upload((platform::monotonic_seconds() - t_upload) * 1000.0, upload_queue_.size(),
+                     recycled);
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
@@ -996,21 +1036,29 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
 }
 
 void EarthRenderer::trim_cache(double now) {
-    diag::tiles(tiles_.size(), 0, last_tile_z_);
-    if (tiles_.size() < 260) return;
-    for (auto it = tiles_.begin(); it != tiles_.end();) {
-        if (visible_set_.find(it->first) == visible_set_.end() &&
-            now - it->second.last_used > 60.0) {
-            it = tiles_.erase(it);
-        } else {
-            ++it;
+    // Keep resident tiles below the pool size so there are always surfaces to
+    // upload into.  Only tiles that are not on screen (nor held) are moved.
+    if (tiles_.size() > kResidentHigh) {
+        std::vector<std::pair<double, uint64_t>> pick;
+        pick.reserve(tiles_.size());
+        for (const auto &entry : tiles_)
+            if (visible_set_.find(entry.first) == visible_set_.end())
+                pick.emplace_back(entry.second.last_used, entry.first);
+        std::sort(pick.begin(), pick.end());
+        size_t need = tiles_.size() - kResidentLow;
+        for (size_t i = 0; i < pick.size() && need > 0; ++i) {
+            const auto it = tiles_.find(pick[i].second);
+            if (it == tiles_.end()) continue;
+            spare_cooling_.emplace_back(now + kReuseCooldown, std::move(it->second.texture));
+            tiles_.erase(it);
+            --need;
         }
-        if (tiles_.size() < 200) break;
     }
     for (auto it = failed_.begin(); it != failed_.end();) {
         if (it->second < now - 30.0) it = failed_.erase(it);
         else ++it;
     }
+    diag::tiles(tiles_.size(), spare_ready_.size() + spare_cooling_.size(), last_tile_z_);
 }
 
 void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double now) {
