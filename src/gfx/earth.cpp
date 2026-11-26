@@ -970,15 +970,34 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
 }
 
 void EarthRenderer::trim_cache(double now) {
-    if (tiles_.size() < 260) return;
-    for (auto it = tiles_.begin(); it != tiles_.end();) {
-        if (visible_set_.find(it->first) == visible_set_.end() &&
-            now - it->second.last_used > 60.0) {
-            it = tiles_.erase(it);
-        } else {
-            ++it;
+    // Hard cap on resident tile textures.  The previous rule only removed tiles
+    // older than 60 s, and only after 260 entries: while zooming every tile is
+    // either visible, held or younger than a minute, so nothing was ever
+    // evicted and the cache grew without bound.  On this driver each new tile
+    // texture is a fresh direct-memory allocation and mapping, and once the
+    // cache is that large the same call measured 700 ms instead of 80 ms, which
+    // is what turned a zoom into a stall.  Evict least-recently-used tiles that
+    // are not on screen until the cache is back under the target; anything in
+    // visible_set_ (the current level and the held level) is never touched.
+    constexpr size_t kCacheHigh = 300;
+    constexpr size_t kCacheLow = 260;
+    if (tiles_.size() > kCacheHigh) {
+        const size_t before = tiles_.size();
+        while (tiles_.size() > kCacheLow) {
+            auto victim = tiles_.end();
+            for (auto it = tiles_.begin(); it != tiles_.end(); ++it) {
+                if (visible_set_.find(it->first) != visible_set_.end()) continue;
+                if (victim == tiles_.end() || it->second.last_used < victim->second.last_used)
+                    victim = it;
+            }
+            if (victim == tiles_.end()) break;  // everything resident is on screen
+            tiles_.erase(victim);
         }
-        if (tiles_.size() < 200) break;
+        static bool reported = false;
+        if (!reported && tiles_.size() < before) {
+            reported = true;
+            std::fprintf(stderr, "[tiles] cache trim %zu -> %zu\n", before, tiles_.size());
+        }
     }
     for (auto it = failed_.begin(); it != failed_.end();) {
         if (it->second < now - 30.0) it = failed_.erase(it);
