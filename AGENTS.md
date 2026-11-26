@@ -14,6 +14,10 @@ Treat this as a hard constraint unless the user themselves asks for a tile chang
 Frozen build: **01.000.007**, commit `0eb8f86`, tags `frozen-2026-11-26` / `v-01.000.007`.
 It was verified on the console as stable (zoom in/out, tile loading, Milky Way).
 
+Restore points, all in `releases/` (gitignored): `PPSA99060-01.000.007.zip` (the
+frozen build), `-01.000.009.zip` (same source, console-verified), `-01.000.010.zip`
+(adds only the bounded tile cache below).
+
 Frozen behaviour, do not "improve" it:
 - Level selection in `src/gfx/earth.cpp`: `grid_for` + count upper bound 200, current
   level held while ≤ 240 within ±0.62 of the hysteresis band. No count-driven flapping.
@@ -25,6 +29,10 @@ Frozen behaviour, do not "improve" it:
   `base_layer(style_, z-1, basemap_)`.
 - Per-tile RGBA textures with ancestor fill + retry/expiry. **Atlases and BC1 are banned**
   (atlas → flicker/banding, BC1 → console crash).
+- Tile cache is bounded: above 300 resident textures, evict least-recently-used tiles that
+  are not in `visible_set_` (down to 260), regardless of age. Visible/held tiles are never
+  evicted. Added because the old age-based rule never fired while zooming and the cache
+  grew without bound, which pushed the driver into 700 ms per-texture layouts.
 - 5000→4100 km imagery cross-fade (`kTileBlendHigh` / `kTileBlendLow`).
 
 Restore: `git checkout frozen-2026-11-26 && bash ps5/fast.sh`, then upload `param.json`.
