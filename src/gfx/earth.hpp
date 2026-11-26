@@ -140,14 +140,6 @@ private:
     // whose request entry was already erased looks "not loaded and not pending"
     // to prepare_tiles, which asks for it again - the duplicate-upload churn.
     std::unordered_set<uint64_t> queued_set_;
-    // Pre-created tile surfaces.  Laying out a 256x256 texture while the
-    // renderer is busy costs up to 88 ms on this driver; the same layout at
-    // boot costs ~1 ms.  The pool is filled once during init and refilled from
-    // evicted tiles, so play only ever does glTexSubImage2D copies.
-    std::vector<Texture2D> spare_tiles_;
-    static constexpr size_t kPoolSize = 320;
-    static constexpr size_t kResidentHigh = 300;
-    static constexpr size_t kResidentLow = 288;
     std::unordered_map<uint64_t, Pending> pending_;
     std::unordered_map<uint64_t, double> failed_;
     std::vector<TileNode> visible_nodes_;
