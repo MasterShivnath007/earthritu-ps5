@@ -18,6 +18,8 @@ struct Window {
     double post_max = 0, sky_max = 0, earth_max = 0, comp_max = 0, ui_max = 0;
     unsigned long long uploads = 0;
     double upload_max = 0;
+    double create_max = 0;
+    double reuse_max = 0;
     std::size_t queue_max = 0, tiles_max = 0, spares_max = 0;
     int level = -1;
     int changes = 0;
@@ -51,7 +53,7 @@ void loop() {
             std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         std::fprintf(g_file,
                      "t=%.1f frames=%llu upd=%.1f/%.0f rnd=%.1f/%.0f prs=%.1f/%.0f "
-                     "poll=%.1f/%.0f uploads=%llu umax=%.0f queue=%zu tiles=%zu lvl=%d "
+                     "poll=%.1f/%.0f uploads=%llu umax=%.0f cmax=%.0f rmax=%.0f queue=%zu tiles=%zu lvl=%d "
                      "dlevels=%d holds=%d hub=%.0f/%.0f/%.0f/%.0f "
                      "stage=%.0f/%.0f/%.0f/%.0f/%.0f\n",
                      t, w.frames,
@@ -59,7 +61,7 @@ void loop() {
                      w.frames ? w.rnd_sum / static_cast<double>(w.frames) : 0.0, w.rnd_max,
                      w.frames ? w.prs_sum / static_cast<double>(w.frames) : 0.0, w.prs_max,
                      w.frames ? w.poll_sum / static_cast<double>(w.frames) : 0.0, w.poll_max,
-                     w.uploads, w.upload_max, w.queue_max, w.tiles_max, w.level, w.changes,
+                     w.uploads, w.upload_max, w.create_max, w.reuse_max, w.queue_max, w.tiles_max, w.level, w.changes,
                      w.holds, w.drain_max, w.sched_max, w.sats_max, w.prep_max,
                      w.post_max, w.sky_max, w.earth_max, w.comp_max, w.ui_max);
         std::fflush(g_file);
@@ -106,10 +108,15 @@ void frame(double update_ms, double render_ms, double present_ms, double poll_ms
     if (poll_ms > g_window.poll_max) g_window.poll_max = poll_ms;
 }
 
-void upload(double ms, std::size_t queue_depth) {
+void upload(double ms, std::size_t queue_depth, bool recycled) {
     std::lock_guard<std::mutex> lock(g_mutex);
     ++g_window.uploads;
     if (ms > g_window.upload_max) g_window.upload_max = ms;
+    if (recycled) {
+        if (ms > g_window.reuse_max) g_window.reuse_max = ms;
+    } else if (ms > g_window.create_max) {
+        g_window.create_max = ms;
+    }
     if (queue_depth > g_window.queue_max) g_window.queue_max = queue_depth;
 }
 

@@ -467,6 +467,22 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         p.age = random(rng) * 4.0f;
         p.life = 1.4f + random(rng) * 3.6f;
     }
+    // Fill the tile-surface pool now, while the GPU is idle and a layout costs
+    // about a millisecond.  During play the same layout can cost 88 ms, which
+    // is the stall this pool exists to remove: uploads become plain copies.
+    {
+        const double t0 = platform::monotonic_seconds();
+        std::vector<uint8_t> blank(256 * 256 * 4, 0);
+        spare_tiles_.reserve(kPoolSize);
+        while (spare_tiles_.size() < kPoolSize) {
+            Texture2D texture;
+            if (!texture.create_rgba(256, 256, blank.data(), false)) break;
+            spare_tiles_.push_back(std::move(texture));
+        }
+        std::fprintf(stderr, "[pool] %zu tile surfaces in %.0f ms\n", spare_tiles_.size(),
+                     (platform::monotonic_seconds() - t0) * 1000.0);
+    }
+
     ready_ = true;
     return true;
 }
@@ -987,8 +1003,18 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.
         const double t_upload = platform::monotonic_seconds();
-        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
-        diag::upload((platform::monotonic_seconds() - t_upload) * 1000.0, upload_queue_.size());
+        bool recycled = false;
+        if (!spare_tiles_.empty() && spare_tiles_.back().width == item.width &&
+            spare_tiles_.back().height == item.height) {
+            slot.texture = std::move(spare_tiles_.back());
+            spare_tiles_.pop_back();
+            slot.texture.update_rgba(item.width, item.height, item.pixels.data());
+            recycled = true;
+        } else {
+            slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        }
+        diag::upload((platform::monotonic_seconds() - t_upload) * 1000.0, upload_queue_.size(),
+                     recycled);
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
@@ -996,21 +1022,31 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
 }
 
 void EarthRenderer::trim_cache(double now) {
-    diag::tiles(tiles_.size(), 0, last_tile_z_);
-    if (tiles_.size() < 260) return;
-    for (auto it = tiles_.begin(); it != tiles_.end();) {
-        if (visible_set_.find(it->first) == visible_set_.end() &&
-            now - it->second.last_used > 60.0) {
-            it = tiles_.erase(it);
-        } else {
-            ++it;
+    // Keep resident tiles bounded so the pool can supply the next uploads.
+    // Only tiles that are not on screen (and not held) are candidates, oldest
+    // first; their surfaces go back to the pool instead of being destroyed.
+    if (tiles_.size() > kResidentHigh) {
+        std::vector<std::pair<double, uint64_t>> pick;
+        pick.reserve(tiles_.size());
+        for (const auto &entry : tiles_)
+            if (visible_set_.find(entry.first) == visible_set_.end())
+                pick.emplace_back(entry.second.last_used, entry.first);
+        std::sort(pick.begin(), pick.end());
+        size_t need = tiles_.size() - kResidentLow;
+        for (size_t i = 0; i < pick.size() && need > 0; ++i) {
+            const auto it = tiles_.find(pick[i].second);
+            if (it == tiles_.end()) continue;
+            if (spare_tiles_.size() < kPoolSize)
+                spare_tiles_.push_back(std::move(it->second.texture));
+            tiles_.erase(it);
+            --need;
         }
-        if (tiles_.size() < 200) break;
     }
     for (auto it = failed_.begin(); it != failed_.end();) {
         if (it->second < now - 30.0) it = failed_.erase(it);
         else ++it;
     }
+    diag::tiles(tiles_.size(), spare_tiles_.size(), last_tile_z_);
 }
 
 void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double now) {
