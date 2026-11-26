@@ -467,6 +467,27 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         p.age = random(rng) * 4.0f;
         p.life = 1.4f + random(rng) * 3.6f;
     }
+    // One-time driver warm.  The first time about 256 tile-sized textures are
+    // alive this driver enters a slow allocation phase: the trace from Beta1
+    // shows every 256x256 upload taking 87 ms for three seconds at exactly that
+    // point, then 1 ms each at 945 resident textures.  Cross that boundary here,
+    // behind the boot screen, with throwaway surfaces, so the first zoom does
+    // not pay it.  The surfaces are released at the end of the block; what is
+    // kept is the driver's grown heap.
+    {
+        const double t0 = platform::monotonic_seconds();
+        std::vector<uint8_t> blank(256 * 256 * 4, 0);
+        std::vector<Texture2D> warm;
+        warm.reserve(320);
+        while (warm.size() < 320 && platform::monotonic_seconds() - t0 < 6.0) {
+            Texture2D texture;
+            if (!texture.create_rgba(256, 256, blank.data(), false)) break;
+            warm.push_back(std::move(texture));
+        }
+        std::fprintf(stderr, "[warm] %zu tile surfaces in %.0f ms\n", warm.size(),
+                     (platform::monotonic_seconds() - t0) * 1000.0);
+    }
+
     ready_ = true;
     return true;
 }
