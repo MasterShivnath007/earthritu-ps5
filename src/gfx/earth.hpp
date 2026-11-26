@@ -136,6 +136,20 @@ private:
         std::vector<uint8_t> pixels;
     };
     std::deque<QueuedTile> upload_queue_;
+    // Tile textures that left the screen.  They are kept and refilled with
+    // glTexSubImage2D instead of being destroyed, because on this driver every
+    // new tile texture is a direct-memory allocation plus a mapping (~80 ms),
+    // while rewriting an existing 256x256 surface is a plain copy.  Without
+    // this, navigating keeps creating textures and the frame rate collapses.
+    std::vector<Texture2D> spare_tiles_;
+    static constexpr size_t kSpareTileCap = 64;
+    // One quiet diagnostic line every 5 s: worst allocation, worst reuse,
+    // upload count and queue depth.  Nothing is written per frame.
+    double diag_window_start_ = 0.0;
+    double diag_create_max_ = 0.0;
+    double diag_reuse_max_ = 0.0;
+    int diag_uploads_ = 0;
+    size_t diag_queue_max_ = 0;
     std::unordered_map<uint64_t, Pending> pending_;
     std::unordered_map<uint64_t, double> failed_;
     std::vector<TileNode> visible_nodes_;
