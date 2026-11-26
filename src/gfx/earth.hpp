@@ -78,8 +78,12 @@ private:
     struct TileSlot {
         Texture2D texture;   // one texture per tile: the proven-stable path
         double last_used = 0;
-        float gain = 1.0f;   // brightness normalisation, hides mosaic seams
-        float mean = 0.0f;   // tile luma, drives the global tone match
+        // Mean sRGB of the water and land pixels in this tile, used to match
+        // every terrain tile to the same two reference tones.
+        float water_mean[3] = {0, 0, 0};
+        float land_mean[3] = {0, 0, 0};
+        bool has_water = false;
+        bool has_land = false;
     };
     struct TileNode {
         uint64_t key = 0;

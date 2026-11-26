@@ -977,15 +977,30 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // brightness.  Drawing them against one global reference removes those
         // rectangular steps without touching the imagery itself.
         {
-            double sum = 0.0;
-            int samples = 0;
+            double wr = 0, wg = 0, wb = 0, lr = 0, lg = 0, lb = 0;
+            int wn = 0, ln = 0;
             const size_t pixels = static_cast<size_t>(item.width) * item.height;
             for (size_t i = 0; i < pixels; i += 17) {
                 const uint8_t *p = &item.pixels[i * 4];
-                sum += p[0] * 0.30 + p[1] * 0.59 + p[2] * 0.11;
-                ++samples;
+                const int r = p[0], g = p[1], b = p[2];
+                if (b > r + 15 && g > r + 10) {
+                    wr += r; wg += g; wb += b; ++wn;
+                } else {
+                    lr += r; lg += g; lb += b; ++ln;
+                }
             }
-            if (samples > 0) slot.mean = static_cast<float>(sum / samples / 255.0);
+            if (wn > 0) {
+                slot.water_mean[0] = static_cast<float>(wr / wn / 255.0);
+                slot.water_mean[1] = static_cast<float>(wg / wn / 255.0);
+                slot.water_mean[2] = static_cast<float>(wb / wn / 255.0);
+                slot.has_water = true;
+            }
+            if (ln > 0) {
+                slot.land_mean[0] = static_cast<float>(lr / ln / 255.0);
+                slot.land_mean[1] = static_cast<float>(lg / ln / 255.0);
+                slot.land_mean[2] = static_cast<float>(lb / ln / 255.0);
+                slot.has_land = true;
+            }
         }
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
@@ -1115,15 +1130,24 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         tile_shader_.set_vec2("uUVOrigin", u0, v0);
         tile_shader_.set_vec2("uUVScale", du, du);
-        float tone_gain = 1.0f;
-        if (basemap_ == 1 && found->second.mean > 0.02f) {
-            // One fixed target for every terrain tile at every level.  A
-            // reference that drifts with upload order made the whole map
-            // change tone with zoom and left adjacent tiles distinguishable.
-            constexpr float kToneTarget = 0.60f;
-            tone_gain = std::clamp(kToneTarget / found->second.mean, 0.55f, 1.80f);
+        // Terrain reference tones: one water, one land, identical for every
+        // tile at every zoom.  Imagery keeps its natural colours.
+        float wg[3] = {1, 1, 1};
+        float lg[3] = {1, 1, 1};
+        if (basemap_ == 1) {
+            const float target_water[3] = {0.36f, 0.71f, 0.71f};
+            const float target_land[3] = {0.72f, 0.72f, 0.72f};
+            for (int c = 0; c < 3; ++c) {
+                if (found->second.has_water && found->second.water_mean[c] > 0.02f)
+                    wg[c] = std::clamp(target_water[c] / found->second.water_mean[c], 0.45f,
+                                       2.20f);
+                if (found->second.has_land && found->second.land_mean[c] > 0.02f)
+                    lg[c] = std::clamp(target_land[c] / found->second.land_mean[c], 0.45f,
+                                       2.20f);
+            }
         }
-        tile_shader_.set_float("uTileGain", tone_gain);
+        tile_shader_.set_vec3("uWaterGain", wg[0], wg[1], wg[2]);
+        tile_shader_.set_vec3("uLandGain", lg[0], lg[1], lg[2]);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
         if (overlay) {

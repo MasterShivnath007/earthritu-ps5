@@ -16,7 +16,8 @@ uniform float uOverlayMode;
 uniform float uSaturation;
 uniform float uBrightness;
 uniform float uAlpha;
-uniform float uTileGain;
+uniform vec3 uWaterGain;
+uniform vec3 uLandGain;
 uniform float uPoleMode;
 
 out vec4 fragColor;
@@ -43,10 +44,16 @@ void main() {
     } else {
         sampled = texture(uTile, vUV).rgb;
     }
+    // Terrain tiles come from different Esri source mosaics: the same ocean
+    // can be teal in one tile and cyan in the next.  Classify the pixel and
+    // normalise water to one reference colour and land to one grey, per tile.
+    // Applied in sRGB before linearisation so the correction is exact.
+    bool water = sampled.b > sampled.r + 0.06 && sampled.g > sampled.r + 0.04;
+    sampled = clamp(sampled * (water ? uWaterGain : uLandGain), 0.0, 1.0);
     vec3 tex = srgb_to_linear(sampled);
     float luma = dot(tex, vec3(0.2126, 0.7152, 0.0722));
     tex = mix(vec3(luma), tex, uSaturation);
-    tex *= uBrightness * uTileGain;
+    tex *= uBrightness;
 
     // Flat, consistent imagery: no sun-angle shading, no view-angle rim and no
     // day/night dimming.  The map reads the same tone everywhere.
