@@ -967,26 +967,6 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         upload_queue_.pop_front();
         queued_set_.erase(item.token);
         TileSlot slot;
-        // Esri's terrain mosaic is stitched from sources of different
-        // brightness, which shows as rectangles.  Measure the tile and lift or
-        // dim it toward a common mean while it is being uploaded.
-        if (basemap_ == 1) {
-            double sum = 0.0;
-            int samples = 0;
-            const size_t pixels = static_cast<size_t>(item.width) * item.height;
-            for (size_t i = 0; i < pixels; i += 17) {
-                const uint8_t *p = &item.pixels[i * 4];
-                sum += (p[0] * 0.30 + p[1] * 0.59 + p[2] * 0.11);
-                ++samples;
-            }
-            if (samples > 0) {
-                const double mean = sum / samples / 255.0;
-                if (mean > 0.35) {
-                    const double gain = 0.88 / mean;
-                    slot.gain = static_cast<float>(std::clamp(gain, 0.82, 1.20));
-                }
-            }
-        }
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.

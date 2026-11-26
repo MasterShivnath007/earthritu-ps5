@@ -48,17 +48,13 @@ void main() {
     tex = mix(vec3(luma), tex, uSaturation);
     tex *= uBrightness * uTileGain;
 
-    float ndl = dot(normalize(vNormal), normalize(uSunDir));
-    float daylight = smoothstep(-0.16, 0.22, ndl);
-    float shade = mix(1.0, 0.42 + 0.72 * max(ndl, 0.0), 0.45);
-    vec3 color = tex * shade;
-    // Keep some map readability at night instead of turning the street map black.
+    // Flat, consistent imagery: no sun-angle shading and no view-angle rim.
+    // The tile layer is a map, not a lit sphere; any screen-wide gradient reads
+    // as inconsistent tiles.  Night still gets its cool dimming, which is a
+    // property of the scene rather than of the tile.
+    vec3 color = tex;
     color = mix(color, color * vec3(0.34, 0.43, 0.62), uNightMix * uNightStrength);
     color += vec3(0.026, 0.048, 0.085) * uNightMix * 0.30;
-
-    vec3 up = normalize(vNormal);
-    float fres = pow(1.0 - max(dot(up, normalize(uCamPos - vWorld)), 0.0), 4.0);
-    color += vec3(0.10, 0.28, 0.55) * fres * 0.10;
 
     // The bundled night map is far too coarse to sit on top of z8 imagery:
     // magnified, its city lights are white blocks.  The night side keeps the
