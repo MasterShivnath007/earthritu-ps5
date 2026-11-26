@@ -5,9 +5,9 @@
 #include <cstdio>
 #include <cstring>
 #include <random>
-#include <utility>
 #include <vector>
 
+#include "diag/trace.hpp"
 #include "platform/platform.hpp"
 #include "stb_image.h"
 
@@ -705,8 +705,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         else grid_for(z);
     }
     if (z != last_tile_z_) {
-        std::fprintf(stderr, "[tiles] level %d -> %d at h=%.0f km\n", last_tile_z_, z,
-                     camera.height / 1000.0);
+        diag::level_change(last_tile_z_ >= 0);
         last_tile_z_ = z;
         last_tile_switch_ = now_seconds;
     }
@@ -809,8 +808,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     ? static_cast<double>(stats_.loaded) / stats_.visible
                                     : 1.0;
         if (previous_ok && coverage < 0.8) {
-            std::fprintf(stderr, "[tiles] hold z=%d over z=%d (%.0f%% of the new level loaded)\n",
-                         previous_z, z, coverage * 100.0);
+            diag::level_change(true);
             prev_nodes_ = std::move(previous_nodes);
             prev_until_ = now_seconds + 10.0;
         }
@@ -963,27 +961,9 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.
-        //
-        // Recycle: a texture that left the screen is refilled here instead of
-        // creating a new one.  Creating is a direct-memory allocation and a
-        // mapping on this driver (~80 ms); rewriting the 256x256 surface is a
-        // copy.  Same texture object, same format, same draw path.
-        const double t_tile = platform::monotonic_seconds();
-        bool recycled = false;
-        if (!spare_tiles_.empty() && spare_tiles_.back().width == item.width &&
-            spare_tiles_.back().height == item.height) {
-            slot.texture = std::move(spare_tiles_.back());
-            spare_tiles_.pop_back();
-            slot.texture.update_rgba(item.width, item.height, item.pixels.data());
-            recycled = true;
-        } else {
-            slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
-        }
-        const double tile_ms = (platform::monotonic_seconds() - t_tile) * 1000.0;
-        if (recycled) diag_reuse_max_ = std::max(diag_reuse_max_, tile_ms);
-        else diag_create_max_ = std::max(diag_create_max_, tile_ms);
-        ++diag_uploads_;
-        diag_queue_max_ = std::max(diag_queue_max_, upload_queue_.size());
+        const double t_upload = platform::monotonic_seconds();
+        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        diag::upload((platform::monotonic_seconds() - t_upload) * 1000.0, upload_queue_.size());
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
@@ -991,55 +971,20 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
 }
 
 void EarthRenderer::trim_cache(double now) {
-    // Keep only a small reserve of off-screen tiles.  Everything else is moved
-    // to the spare list and refilled by the next upload, so a navigation
-    // session stops creating GPU textures after the first screens.  Creating
-    // one costs a direct-memory allocation and mapping (~80 ms); rewriting an
-    // existing surface with glTexSubImage2D is a copy.
-    constexpr size_t kHiddenReserve = 16;
-    size_t hidden = 0;
-    for (const auto &entry : tiles_)
-        if (visible_set_.find(entry.first) == visible_set_.end()) ++hidden;
-    if (hidden > kHiddenReserve) {
-        // Oldest first; the reserve keeps recently delivered ancestors alive so
-        // a zoom-in still has its coarse fallback while the fine tiles load.
-        std::vector<std::pair<double, uint64_t>> pick;
-        pick.reserve(hidden);
-        for (const auto &entry : tiles_)
-            if (visible_set_.find(entry.first) == visible_set_.end())
-                pick.emplace_back(entry.second.last_used, entry.first);
-        std::sort(pick.begin(), pick.end());
-        const size_t evict = hidden - kHiddenReserve;
-        for (size_t i = 0; i < evict && i < pick.size(); ++i) {
-            const auto it = tiles_.find(pick[i].second);
-            if (it == tiles_.end()) continue;
-            if (spare_tiles_.size() < kSpareTileCap)
-                spare_tiles_.push_back(std::move(it->second.texture));
-            tiles_.erase(it);
+    diag::tiles(tiles_.size(), 0, last_tile_z_);
+    if (tiles_.size() < 260) return;
+    for (auto it = tiles_.begin(); it != tiles_.end();) {
+        if (visible_set_.find(it->first) == visible_set_.end() &&
+            now - it->second.last_used > 60.0) {
+            it = tiles_.erase(it);
+        } else {
+            ++it;
         }
+        if (tiles_.size() < 200) break;
     }
     for (auto it = failed_.begin(); it != failed_.end();) {
         if (it->second < now - 30.0) it = failed_.erase(it);
         else ++it;
-    }
-
-    // One line every 5 s, only while tiles are actually being uploaded.  This
-    // is enough to tell an allocation (create_max) from a recycle (reuse_max)
-    // without writing anything per frame.
-    if (diag_window_start_ <= 0.0) diag_window_start_ = now;
-    if (now - diag_window_start_ >= 5.0) {
-        if (diag_uploads_ > 0) {
-            std::fprintf(stderr,
-                         "[tiles] nav tiles=%zu spare=%zu queue_max=%zu uploads=%d "
-                         "create_max=%.0f reuse_max=%.0f\n",
-                         tiles_.size(), spare_tiles_.size(), diag_queue_max_, diag_uploads_,
-                         diag_create_max_, diag_reuse_max_);
-        }
-        diag_window_start_ = now;
-        diag_create_max_ = 0.0;
-        diag_reuse_max_ = 0.0;
-        diag_uploads_ = 0;
-        diag_queue_max_ = 0;
     }
 }
 

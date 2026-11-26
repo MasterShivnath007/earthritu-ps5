@@ -10,6 +10,7 @@
 #include "app/astro.hpp"
 #include "app/timeutil.hpp"
 #include "data/json.hpp"
+#include "diag/trace.hpp"
 #include "gfx/math.hpp"
 
 namespace nimbus {
@@ -1234,15 +1235,12 @@ void App::render() {
     }
     ui_.end();
     const double t_ui = platform::monotonic_seconds();
-    const double render_ms = (t_ui - t_begin) * 1000.0;
-    if (render_ms > 180.0) {
-        std::fprintf(stderr,
-                     "[perf] render=%.0f post_begin=%.0f sky=%.0f earth=%.0f composite=%.0f "
-                     "ui=%.0f\n",
-                     render_ms, (t_post_begin - t_begin) * 1000.0, (t_sky - t_post_begin) * 1000.0,
-                     (t_earth - t_sky) * 1000.0, (t_composite - t_earth) * 1000.0,
-                     (t_ui - t_composite) * 1000.0);
-    }
+    // Stage maxima go to the recorder; no per-frame line to stderr.
+    diag::render_breakdown((t_post_begin - t_begin) * 1000.0,
+                           (t_sky - t_post_begin) * 1000.0,
+                           (t_earth - t_sky) * 1000.0,
+                           (t_composite - t_earth) * 1000.0,
+                           (t_ui - t_composite) * 1000.0);
 
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;

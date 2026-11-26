@@ -29,6 +29,7 @@ set(NIMBUS_SOURCES
   src/data/net.cpp
   src/data/places.cpp
   src/data/hub.cpp
+  src/diag/trace.cpp
   third_party/sgp4/TLE.c
   third_party/sgp4/SGP4.c
   src/gfx/shader.cpp

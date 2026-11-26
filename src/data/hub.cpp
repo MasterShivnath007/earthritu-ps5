@@ -11,6 +11,7 @@
 #include "app/timeutil.hpp"
 #include "data/json.hpp"
 #include "data/text.hpp"
+#include "diag/trace.hpp"
 #include "gfx/math.hpp"
 #include "platform/platform.hpp"
 
@@ -984,14 +985,11 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     const double t_drain = platform::monotonic_seconds();
     schedule(now, screen, online, earth, camera);
     const double t_schedule = platform::monotonic_seconds();
-    if ((t_drain - stage_start) * 1000.0 > 40.0 || (t_schedule - t_drain) * 1000.0 > 40.0) {
-        std::fprintf(stderr, "[hub] drain=%.0fms schedule=%.0fms\n",
-                     (t_drain - stage_start) * 1000.0, (t_schedule - t_drain) * 1000.0);
-    }
     if (now >= satellites_next_ || satellites_next_ == 0) {
         compute_satellites(now);
         satellites_next_ = now + 0.5;
     }
+    const double t_sats = platform::monotonic_seconds();
 
     if (settings_) {
         // The radar reads best on the bright street map; keep the user's
@@ -1010,9 +1008,11 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     // the worker still serves tiles already on disk.
     const double t_tiles0 = platform::monotonic_seconds();
     const auto tile_requests = earth.prepare_tiles(camera, true, 32, now);
-    if ((platform::monotonic_seconds() - t_tiles0) * 1000.0 > 40.0)
-        std::fprintf(stderr, "[hub] prepare_tiles=%.0fms reqs=%zu\n",
-                     (platform::monotonic_seconds() - t_tiles0) * 1000.0, tile_requests.size());
+    // Numbers to the recorder instead of a line per slow frame.  prepare_tiles
+    // includes the upload pump, so this is the stage that owns the zoom stall.
+    diag::hub((t_drain - stage_start) * 1000.0, (t_schedule - t_drain) * 1000.0,
+              (t_sats - t_schedule) * 1000.0,
+              (platform::monotonic_seconds() - t_tiles0) * 1000.0);
     for (const auto &tile : tile_requests) {
         FetchRequest request;
         request.token = tile.token;

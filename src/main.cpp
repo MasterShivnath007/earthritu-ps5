@@ -6,6 +6,7 @@
 #include <string>
 
 #include "app/app.hpp"
+#include "diag/trace.hpp"
 #include "platform/platform.hpp"
 
 namespace {
@@ -131,8 +132,11 @@ int main(int argc, char **argv) {
         nimbus::platform::shutdown();
         return 1;
     }
+    std::fprintf(stderr, "[app] Nimbus 01.000.008 Beta1\n");
 
     double previous = nimbus::platform::monotonic_seconds();
+    double poll_start = previous;
+    nimbus::diag::start(nimbus::platform::data_dir() + "/nimbus-trace.log");
     while (!app.wants_quit()) {
         nimbus::platform::Input input;
         nimbus::platform::poll(input);
@@ -147,17 +151,17 @@ int main(int argc, char **argv) {
         const double render_done = nimbus::platform::monotonic_seconds();
         nimbus::platform::present();
         const double present_done = nimbus::platform::monotonic_seconds();
-        // Any frame that takes a noticeable time is written out with its
-        // breakdown, so a stall on the console can be attributed to update,
-        // render or the presentation wait instead of guessed at.
-        const double total_ms = (present_done - frame_start) * 1000.0;
-        if (total_ms > 60.0) {
-            std::fprintf(stderr, "[perf] frame=%.0fms update=%.0f render=%.0f present=%.0f\n",
-                         total_ms, (update_done - frame_start) * 1000.0,
-                         (render_done - update_done) * 1000.0,
-                         (present_done - render_done) * 1000.0);
-        }
+        // Numbers only; the recorder thread writes one line a second to its own
+        // file.  Nothing is written to stderr from the frame loop: on this
+        // driver stderr is a slow sink and per-frame lines turned an 80 ms tile
+        // upload into a 700 ms stall.
+        nimbus::diag::frame((update_done - frame_start) * 1000.0,
+                            (render_done - update_done) * 1000.0,
+                            (present_done - render_done) * 1000.0,
+                            (frame_start - poll_start) * 1000.0);
+        poll_start = present_done;
     }
+    nimbus::diag::stop();
 
     app.shutdown();
     nimbus::platform::shutdown();
