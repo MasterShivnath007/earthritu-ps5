@@ -985,11 +985,7 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
                 sum += p[0] * 0.30 + p[1] * 0.59 + p[2] * 0.11;
                 ++samples;
             }
-            if (samples > 0) {
-                slot.mean = static_cast<float>(sum / samples / 255.0);
-                tone_mean_ = tone_mean_ > 0.0 ? tone_mean_ * 0.98 + slot.mean * 0.02
-                                             : slot.mean;
-            }
+            if (samples > 0) slot.mean = static_cast<float>(sum / samples / 255.0);
         }
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
@@ -1120,9 +1116,12 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_vec2("uUVOrigin", u0, v0);
         tile_shader_.set_vec2("uUVScale", du, du);
         float tone_gain = 1.0f;
-        if (basemap_ == 1 && found->second.mean > 0.02f && tone_mean_ > 0.02) {
-            tone_gain = static_cast<float>(
-                std::clamp(tone_mean_ / found->second.mean, 0.60, 1.60));
+        if (basemap_ == 1 && found->second.mean > 0.02f) {
+            // One fixed target for every terrain tile at every level.  A
+            // reference that drifts with upload order made the whole map
+            // change tone with zoom and left adjacent tiles distinguishable.
+            constexpr float kToneTarget = 0.60f;
+            tone_gain = std::clamp(kToneTarget / found->second.mean, 0.55f, 1.80f);
         }
         tile_shader_.set_float("uTileGain", tone_gain);
         glActiveTexture(GL_TEXTURE0);

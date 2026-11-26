@@ -211,7 +211,6 @@ private:
     // one-time slow phase cannot hold the frame rate down.
     double upload_pause_until_ = 0.0;
     int last_probe_z_ = -1;
-    double tone_mean_ = 0.0;  // rolling reference luma for terrain tiles
     bool ready_ = false;
 };
 
