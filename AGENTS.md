@@ -1,0 +1,40 @@
+# Nimbus — project notes
+
+Native PS5 live-Earth weather app, title `PPSA99060`. Build VM: `limactl shell ps5build`.
+Fast loop: `bash ps5/fast.sh` (sync → build → FTP install). After installing, upload
+`sce_sys/param.json` to `/data/homebrew/PPSA99060/sce_sys/param.json` over FTP
+(`192.168.29.175:2121`, `anonymous`/`codex`) when the version changed.
+
+## FROZEN — tile and globe layer (2026-11-26)
+
+The tile pipeline, tile level selection and the orbital globe hand-off are **frozen**.
+The user asked explicitly: do not change anything related to tiles or clouds again.
+Treat this as a hard constraint unless the user themselves asks for a tile change.
+
+Frozen build: **01.000.007**, commit `0eb8f86`, tags `frozen-2026-11-26` / `v-01.000.007`.
+It was verified on the console as stable (zoom in/out, tile loading, Milky Way).
+
+Frozen behaviour, do not "improve" it:
+- Level selection in `src/gfx/earth.cpp`: `grid_for` + count upper bound 200, current
+  level held while ≤ 240 within ±0.62 of the hysteresis band. No count-driven flapping.
+- Previous-level hold (`prev_nodes_`): promoted after coverage is known, held below 80 %
+  coverage, kept across a second zoom-out step, 10 s hard expiry.
+- `uBaseFlat = smoothstep(4.6e6, 4.2e6, height)` — flat slate under missing tiles; the
+  photographic day globe must never show through a tile gap.
+- Idle parent prefetch: budget 2, gated on `upload_queue_.size() < 8`, layer from
+  `base_layer(style_, z-1, basemap_)`.
+- Per-tile RGBA textures with ancestor fill + retry/expiry. **Atlases and BC1 are banned**
+  (atlas → flicker/banding, BC1 → console crash).
+- 5000→4100 km imagery cross-fade (`kTileBlendHigh` / `kTileBlendLow`).
+
+Restore: `git checkout frozen-2026-11-26 && bash ps5/fast.sh`, then upload `param.json`.
+
+## Other standing preferences
+
+- Free public data only; DualSense-first; no fake or broken visuals.
+- Basemaps: Esri Imagery (default) and Esri Terrain, cycled in Settings.
+- Country names/capitals always, states/provinces + their capitals below ~5000 km.
+- Hints control row only via Options (tap = hints, hold = Settings), three-dash glyph.
+- Verify visuals with a screenshot montage before deploy; never ship an unverified change.
+- Known open item: the 5–6 s post-launch upload stall (upload cost per tile, separate
+  from the frozen tile logic).
