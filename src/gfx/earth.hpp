@@ -75,26 +75,11 @@ public:
 
 private:
     bool line_mesh_ready() const;
-    // Tiles live in one big atlas.  Creating a texture per tile costs the
-    // driver a tiled-layout allocation of about two megabytes and the better
-    // part of a frame; writing into an atlas is a plain sub-image copy.
-    // Small atlases, not one big one: this driver re-lays-out the whole
-    // surface on a partial update, so a 1024-square atlas costs a 4 MB copy
-    // per tile while a 4096-square one cost 64 MB.
-    // The driver rewrites a whole surface on any partial update, so an atlas
-    // is only cheap when it is small: these hold four tiles each, one megabyte,
-    // which makes a tile upload a single-megabyte copy.
-    static constexpr int kAtlasCount = 80;
-    static constexpr int kAtlasWidth = 1024;
-    static constexpr int kAtlasHeight = 256;
-    static constexpr int kAtlasCols = 4;    // four 256 px slots in a row
     struct TileSlot {
         Texture2D texture;   // one texture per tile: the proven-stable path
         double last_used = 0;
         float gain = 1.0f;   // brightness normalisation, hides mosaic seams
     };
-    int claim_atlas_slot(uint64_t keep_key);
-    void release_atlas_slot(int slot);
     struct TileNode {
         uint64_t key = 0;
         int layer = 0;
@@ -139,9 +124,6 @@ private:
     Texture2D ocean_;
     Texture2D weather_tex_;
     Texture2D empty_overlay_;
-    std::array<Texture2D, kAtlasCount> tile_atlases_{};
-    std::array<bool, kAtlasCount * kAtlasCols> atlas_used_{};
-    std::array<uint64_t, kAtlasCount * kAtlasCols> atlas_key_{};
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
     // Decoded tiles waiting for a texture slot.  Uploading a tile on this

@@ -291,22 +291,6 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     }
     const uint8_t transparent[4] = {0, 0, 0, 0};
     empty_overlay_.create_rgba(1, 1, transparent, false);
-    {
-        // A handful of small atlases: one allocation each, and every later
-        // tile is a 4 MB sub-image copy instead of a fresh layout.
-        std::vector<uint8_t> atlas(
-            static_cast<size_t>(kAtlasWidth) * kAtlasHeight * 4, 0);
-        for (Texture2D &texture : tile_atlases_) {
-            texture.create_rgba(kAtlasWidth, kAtlasHeight, atlas.data(), false);
-            glBindTexture(GL_TEXTURE_2D, texture.id);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        }
-        glBindTexture(GL_TEXTURE_2D, 0);
-    }
-
     std::vector<float> border_vertices;
     build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.62f, 0.94f, 1.0f, 0.78f,
                      border_vertices, border_vertices_);
@@ -615,8 +599,13 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
     earth_shader_.set_float("uNightBoost", 1.3f);
     earth_shader_.set_float("uOceanGloss", 0.48f);
     earth_shader_.set_float("uCityGlow", 1.0f);
+    // Below the orbital hand-over the streamed tile layer owns the ground.
+    // The flat slate must be complete *before* the tile layer can have gaps:
+    // at 1500-2500 km this was only 0.11-0.42, so a missing tile showed the
+    // photographic day globe with clouds for a moment - the flash seen while
+    // zooming out.  Ramp it out inside the 5000->4100 km cross-fade instead.
     earth_shader_.set_float("uBaseFlat",
-                           static_cast<float>(1.0 - smoothstep(250000.0, 2500000.0, camera.height)));
+                           static_cast<float>(smoothstep(4.6e6, 4.2e6, camera.height)));
     earth_shader_.set_float("uMapFloor",
                            static_cast<float>(smoothstep(5.2e6, 4.4e6, camera.height)));
     const bool atlas = style_ == MapStyle::Atlas;
@@ -660,11 +649,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     // Aim one level sharper than the textbook 1:1 ratio: a 256 px tile on a
     // 4K panel is otherwise stretched by more than 2x and reads as blur.
     const double ideal = std::log2(156543.03392 * cos_lat / mpp) + 2.0;
-    int z = static_cast<int>(std::lround(ideal));
-    // Hysteresis: a slow zoom deliberately lingers inside one level instead of
-    // flipping between two every few frames.
-    if (last_tile_z_ >= 0 && std::fabs(ideal - last_tile_z_) <= 0.62) z = last_tile_z_;
-    z = std::clamp(z, 3, 18);
+    int z = std::clamp(static_cast<int>(std::lround(ideal)), 3, 18);
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
     if (style_ == MapStyle::Globe) {
@@ -678,59 +663,55 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         z = std::min(z, cap);
     }
     const double now_seconds = platform::monotonic_seconds();
-    if (last_tile_z_ >= 0 && z != last_tile_z_ && now_seconds - last_tile_switch_ < 0.45)
-        z = last_tile_z_;
-    int x0 = 0, x1 = -1, y0 = 0, y1 = -1;
-    for (;;) {
-        const int n = 1 << z;
+
+    // The tile count is the real cost: every missing tile is one decode and
+    // one upload.  So the count is used, but only as an upper bound, and the
+    // level that is already on screen is kept while it still fits.  Previously
+    // the bound silently overrode the zoom hysteresis on every frame, which is
+    // what made the level change under a stationary camera and jump two levels
+    // at once around 1500 / 2000 km.
+    int x0 = 0, x1 = -1, y0 = 0, y1 = -1, grid_w = 0, grid_h = 0;
+    auto grid_for = [&](int level) {
+        const int n = 1 << level;
         const int a0 = static_cast<int>(std::floor((box.lon_w + 180.0) / 360.0 * n)) - 1;
         const int a1 = static_cast<int>(std::floor((box.lon_e + 180.0) / 360.0 * n)) + 1;
-        const int b0 = static_cast<int>(std::floor((1.0 - mercator_y(box.lat_n) / kPi) * 0.5 * n)) - 1;
-        const int b1 = static_cast<int>(std::floor((1.0 - mercator_y(box.lat_s) / kPi) * 0.5 * n)) + 1;
+        const int b0 =
+            static_cast<int>(std::floor((1.0 - mercator_y(box.lat_n) / kPi) * 0.5 * n)) - 1;
+        const int b1 =
+            static_cast<int>(std::floor((1.0 - mercator_y(box.lat_s) / kPi) * 0.5 * n)) + 1;
         int width = a1 - a0 + 1;
         int height = b1 - b0 + 1;
         if (width > n) width = n;
         if (height > n) height = n;
-        if (width * height <= 170 || z <= 3) {
-            x0 = a0;
-            x1 = a0 + width - 1;
-            y0 = std::clamp(b0, 0, n - 1);
-            y1 = std::clamp(b0 + height - 1, 0, n - 1);
-            break;
-        }
+        x0 = a0;
+        x1 = a0 + width - 1;
+        y0 = std::clamp(b0, 0, n - 1);
+        y1 = std::clamp(b0 + height - 1, 0, n - 1);
+        grid_w = width;
+        grid_h = height;
+    };
+    grid_for(z);
+    while (z > 3 && grid_w * grid_h > 200) {
         --z;
+        grid_for(z);
     }
-    if (z != previous_z && previous_z >= 0 && !previous_nodes.empty() && previous_z > z) {
-        // Only a *finer* previous level is held underneath: zooming out can
-        // keep showing the sharp tiles it already had.  Zooming in must not
-        // paste the coarse tiles of a distant level over the screen - those
-        // are huge, differently shaded squares.  In that direction the
-        // per-tile ancestor fill gives a uniform soft image instead.
-        prev_nodes_ = std::move(previous_nodes);
-        prev_until_ = now_seconds + 3.0;
-    } else if (z != previous_z) {
-        prev_nodes_.clear();
+    // Hysteresis: stay on the current level while the camera is still inside
+    // its band and its tile count is affordable.  This is the fix for the
+    // level flapping between sharp and blurred tiles.
+    if (last_tile_z_ >= 0 && std::fabs(ideal - last_tile_z_) <= 0.62) {
+        grid_for(last_tile_z_);
+        if (grid_w * grid_h <= 240) z = last_tile_z_;
+        else grid_for(z);
     }
-    if (!prev_nodes_.empty()) {
-        const double ratio = stats_.visible > 0
-                                 ? static_cast<double>(stats_.loaded) / stats_.visible
-                                 : 1.0;
-        if (ratio >= 0.995) prev_nodes_.clear();
-        else prev_until_ = std::max(prev_until_, now_seconds + 0.5);
-        if (now_seconds > prev_until_) prev_nodes_.clear();
-        for (const TileNode &node : prev_nodes_) visible_set_.insert(node.key);
-    }
-    // The count-based reduction runs after the dwell, so apply the dwell again:
-    // otherwise the level flaps between two values every other frame.
-    if (last_tile_z_ >= 0 && z != last_tile_z_ && now_seconds - last_tile_switch_ < 0.45 &&
-        std::abs(z - last_tile_z_) == 1)
-        z = last_tile_z_;
     if (z != last_tile_z_) {
         std::fprintf(stderr, "[tiles] level %d -> %d at h=%.0f km\n", last_tile_z_, z,
                      camera.height / 1000.0);
         last_tile_z_ = z;
         last_tile_switch_ = now_seconds;
     }
+    // Zooming out onto a coarser level: the finer level that is on screen can
+    // be held underneath until the new one has arrived.
+    const bool zoomed_out = z != previous_z && previous_z > z && !previous_nodes.empty();
     const int n = 1 << z;
     stats_.zoom = z;
     stats_.visible = 0;
@@ -813,6 +794,69 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     }
     stats_.loaded = loaded;
     stats_.pending = static_cast<int>(pending_.size());
+    // Hold the finer level that was on screen until the new, coarser level is
+    // mostly there.  The old code decided this before the tile nodes for the
+    // new level existed and read a zeroed ratio, so the hold never happened:
+    // every zoom-out level change fell through to the base globe.
+    if (zoomed_out) {
+        int previous_loaded = 0;
+        for (const TileNode &node : previous_nodes)
+            if (tile_loaded(node.key)) ++previous_loaded;
+        const bool previous_ok =
+            previous_loaded * 2 >= static_cast<int>(previous_nodes.size());
+        const double coverage = stats_.visible > 0
+                                    ? static_cast<double>(stats_.loaded) / stats_.visible
+                                    : 1.0;
+        if (previous_ok && coverage < 0.8) {
+            std::fprintf(stderr, "[tiles] hold z=%d over z=%d (%.0f%% of the new level loaded)\n",
+                         previous_z, z, coverage * 100.0);
+            prev_nodes_ = std::move(previous_nodes);
+            prev_until_ = now_seconds + 10.0;
+        }
+        // If that level has nothing to show, keep the hold that is already on
+        // screen: a second zoom-out step must not uncover the base.
+    } else if (z != previous_z) {
+        prev_nodes_.clear();
+    }
+    if (!prev_nodes_.empty()) {
+        // Uploads drain at roughly one tile per frame on this driver, so a
+        // hundred-tile level takes several seconds: keep the hold long enough
+        // for that, release it the moment the new level is 80% there, and let
+        // it expire absolutely if that never happens.
+        if (now_seconds > prev_until_ ||
+            (stats_.visible > 0 && stats_.loaded * 5 >= stats_.visible * 4)) {
+            prev_nodes_.clear();
+        } else {
+            for (const TileNode &node : prev_nodes_) visible_set_.insert(node.key);
+        }
+    }
+
+    // While the view is idle and complete, decode the level above it.  A zoom
+    // out then crosses into a level that is already in memory instead of
+    // waiting for a hundred uploads.
+    if (online && z > 3 && stats_.loaded >= stats_.visible && prev_nodes_.empty() &&
+        height_delta < 0.012 && upload_queue_.size() < 8) {
+        // A couple per frame, never enough to delay the tiles that are on
+        // screen; the queue check keeps a pan from flooding the uploader.
+        int warm_budget = 2;
+        for (const TileNode &node : visible_nodes_) {
+            if (warm_budget <= 0) break;
+            if (node.x % 2 || node.y % 2) continue;
+            const int parent_layer = base_layer(style_, node.z - 1, basemap_);
+            if (parent_layer < 0) continue;
+            const uint64_t parent_key = tile_key(parent_layer, node.z - 1, node.x >> 1,
+                                                 node.y >> 1);
+            if (tile_loaded(parent_key) || pending_.find(parent_key) != pending_.end())
+                continue;
+            pending_[parent_key] = {now, false};
+            TileRequest request;
+            request.token = parent_key;
+            request.url = tile_url(parent_layer, node.z - 1, node.x >> 1, node.y >> 1);
+            request.cache_key = tile_cache(parent_layer, node.z - 1, node.x >> 1, node.y >> 1);
+            requests.push_back(std::move(request));
+            --warm_budget;
+        }
+    }
     // Overlay requests are only meaningful once the base tile exists.
     if (style_ != MapStyle::Streets) {
         int overlay_budget = std::min(2, max_new);
@@ -875,43 +919,6 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
     queued.height = height;
     queued.pixels.assign(rgba, rgba + static_cast<size_t>(width) * height * 4);
     upload_queue_.push_back(std::move(queued));
-}
-
-int EarthRenderer::claim_atlas_slot(uint64_t keep_key) {
-    const int slots = kAtlasCount * kAtlasCols;
-    for (int i = 0; i < slots; ++i)
-        if (!atlas_used_[i]) {
-            atlas_used_[i] = true;
-            atlas_key_[i] = keep_key;
-            return i;
-        }
-    // Nothing free: take the oldest slot that is not on screen right now.
-    int oldest = -1;
-    double oldest_time = 1e18;
-    for (int i = 0; i < slots; ++i) {
-        const uint64_t key = atlas_key_[i];
-        if (visible_set_.find(key) != visible_set_.end()) continue;
-        const auto found = tiles_.find(key);
-        const double stamp = found == tiles_.end() ? 0.0 : found->second.last_used;
-        if (stamp < oldest_time) {
-            oldest_time = stamp;
-            oldest = i;
-        }
-    }
-    // With 320 slots against a visible cap of 180, running out of evictable
-    // slots means something is wrong; wait rather than page out what is on
-    // screen (that page-out is exactly what made tiles flicker).
-    if (oldest < 0) return -1;
-    const uint64_t victim = atlas_key_[oldest];
-    if (victim != 0) tiles_.erase(victim);
-    atlas_key_[oldest] = keep_key;
-    return oldest;
-}
-
-void EarthRenderer::release_atlas_slot(int slot) {
-    if (slot < 0 || slot >= kAtlasCount * kAtlasCols) return;
-    atlas_used_[slot] = false;
-    atlas_key_[slot] = 0;
 }
 
 void EarthRenderer::abandon_tile(uint64_t token) {

@@ -81,6 +81,14 @@ nimbus::AppOptions parse_args(int argc, char **argv) {
             std::exit(0);
         }
     }
+    if (const char *zoom = std::getenv("NIMBUS_TEST_ZOOM")) {
+        double from = 0, to = 0, seconds = 0;
+        if (std::sscanf(zoom, "%lf,%lf,%lf", &from, &to, &seconds) == 3 && seconds > 0.0) {
+            options.test_zoom_from = from * 1000.0;
+            options.test_zoom_to = to * 1000.0;
+            options.test_zoom_seconds = seconds;
+        }
+    }
     if (options.platform.screenshot) {
         options.platform.hidden = true;
         options.platform.width = std::max(1920, options.platform.width);

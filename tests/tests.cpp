@@ -83,7 +83,9 @@ int main() {
     CHECK(reloaded.home_name == "Test City");
     CHECK(!reloaded.celsius);
     CHECK(reloaded.weather_layer == 2);
-    CHECK(reloaded.map_style == 2);
+    // The loader deliberately pins the map style to 3 (terrain only) until the
+    // other basemaps are judged, so a saved 2 must come back as 3.
+    CHECK(reloaded.map_style == 3);
 
     std::printf("nimbus tests passed\n");
     return 0;

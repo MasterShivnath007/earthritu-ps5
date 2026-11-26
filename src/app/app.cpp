@@ -226,6 +226,13 @@ void App::update(const platform::Input &input, double dt) {
     window_h_ = std::max(1, input.view_h);
     const float ui_scale = std::max(0.35f, static_cast<float>(window_h_) / 1080.0f);
     const int virtual_w = static_cast<int>(window_w_ / ui_scale + 0.5f);
+    if (options_.test_zoom_seconds > 0.0) {
+        static const double zoom_t0 = platform::monotonic_seconds();
+        const double t = std::clamp(
+            (platform::monotonic_seconds() - zoom_t0) / options_.test_zoom_seconds, 0.0, 1.0);
+        camera_.height = options_.test_zoom_from +
+                         (options_.test_zoom_to - options_.test_zoom_from) * t;
+    }
     camera_.update(virtual_w, 1080);
 
     // One highlight for the settings list, gliding between rows and panels

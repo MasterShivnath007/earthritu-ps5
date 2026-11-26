@@ -36,6 +36,11 @@ struct AppOptions {
     int wind_override = -1;
     int basemap_override = -1;
     double screenshot_wait = 2.0;
+    // Test-only: glide the camera between two altitudes so a screenshot run
+    // can exercise a level change.  Inert unless NIMBUS_TEST_ZOOM is set.
+    double test_zoom_from = 0.0;
+    double test_zoom_to = 0.0;
+    double test_zoom_seconds = 0.0;
 };
 
 class App {
