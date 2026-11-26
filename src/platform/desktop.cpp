@@ -128,7 +128,7 @@ bool init(Options &options, std::string &error) {
     uint32_t flags = SDL_WINDOW_OPENGL;
     if (options.hidden) flags |= SDL_WINDOW_HIDDEN;
     if (options.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-    g_window = SDL_CreateWindow("Nimbus", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+    g_window = SDL_CreateWindow("Varuna", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 options.width, options.height, flags);
     if (!g_window) {
         error = std::string("SDL_CreateWindow: ") + SDL_GetError();
@@ -309,7 +309,7 @@ void set_rumble(float low, float high) {
 }
 
 void set_trigger_effect(float left, float right) { (void)left; (void)right; }
-void notify(const std::string &text) { SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Nimbus", text.c_str(), g_window); }
+void notify(const std::string &text) { SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Varuna", text.c_str(), g_window); }
 
 }  // namespace nimbus::platform
 

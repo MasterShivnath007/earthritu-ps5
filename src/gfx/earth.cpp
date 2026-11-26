@@ -1,10 +1,12 @@
 #include "gfx/earth.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <random>
+#include <set>
 #include <vector>
 
 #include "diag/trace.hpp"
@@ -14,6 +16,25 @@
 namespace nimbus::gfx {
 
 namespace {
+// State/province outlines come as one polyline per region, so every shared
+// border is present twice and drew as two dots.  Quantise each segment and
+// keep only its first occurrence.
+uint64_t segment_key(float lon0, float lat0, float lon1, float lat1) {
+    long long a0 = llround(static_cast<double>(lon0) * 10000.0);
+    long long b0 = llround(static_cast<double>(lat0) * 10000.0);
+    long long a1 = llround(static_cast<double>(lon1) * 10000.0);
+    long long b1 = llround(static_cast<double>(lat1) * 10000.0);
+    if (a1 < a0 || (a1 == a0 && b1 < b0)) {
+        std::swap(a0, a1);
+        std::swap(b0, b1);
+    }
+    const uint64_t ua0 = static_cast<uint32_t>(static_cast<int32_t>(a0));
+    const uint64_t ub0 = static_cast<uint32_t>(static_cast<int32_t>(b0));
+    const uint64_t ua1 = static_cast<uint32_t>(static_cast<int32_t>(a1));
+    const uint64_t ub1 = static_cast<uint32_t>(static_cast<int32_t>(b1));
+    return (ua0 << 48) ^ (ub0 << 32) ^ (ua1 << 16) ^ ub1;
+}
+
 // The orbital globe hands over to imagery somewhere below 5000 km.  The band
 // is wide enough that the two maps cross-fade instead of cutting.
 constexpr double kTileBlendHigh = 5.0e6;
@@ -487,11 +508,12 @@ void EarthRenderer::build_admin1_layer(const std::string &path, float radius_rat
     }
     out.reserve(static_cast<size_t>(polylines) * 60 * 8);
     count = 0;
+    std::set<uint64_t> drawn;
     for (uint32_t i = 0; i < polylines; ++i) {
         uint32_t points = 0;
         if (std::fread(&points, 4, 1, file) != 1) break;
         Vec3 previous;
-        float previous_dist = 0.0f;
+        float previous_dist = 0.0f, previous_lon = 0.0f, previous_lat = 0.0f;
         bool have_previous = false;
         for (uint32_t j = 0; j < points; ++j) {
             float lon = 0, lat = 0, dist = 0;
@@ -499,6 +521,15 @@ void EarthRenderer::build_admin1_layer(const std::string &path, float radius_rat
                 std::fread(&dist, 4, 1, file) != 1)
                 break;
             const Vec3 point = latlon_to_unit(lat, lon) * radius_ratio;
+            const uint64_t key = have_previous ? segment_key(previous_lon, previous_lat, lon, lat)
+                                               : 0;
+            if (have_previous && !drawn.insert(key).second) {
+                previous = point;
+                previous_dist = dist;
+                previous_lon = lon;
+                previous_lat = lat;
+                continue;
+            }
             if (have_previous) {
                 const float values[] = {previous.x, previous.y, previous.z, r, g, b, a,
                                         previous_dist, point.x, point.y, point.z, r, g, b, a,
@@ -508,6 +539,8 @@ void EarthRenderer::build_admin1_layer(const std::string &path, float radius_rat
             }
             previous = point;
             previous_dist = dist;
+            previous_lon = lon;
+            previous_lat = lat;
             have_previous = true;
         }
     }
@@ -528,22 +561,29 @@ void EarthRenderer::build_line_layer(const std::string &path, float radius_ratio
     }
     out.reserve(static_cast<size_t>(polylines) * 6 * 7);
     count = 0;
+    std::set<uint64_t> drawn;
     for (uint32_t i = 0; i < polylines; ++i) {
         uint32_t points = 0;
         if (std::fread(&points, 4, 1, file) != 1) break;
         Vec3 previous;
+        float previous_lon = 0.0f, previous_lat = 0.0f;
         bool have_previous = false;
         for (uint32_t j = 0; j < points; ++j) {
             float lon = 0, lat = 0;
             if (std::fread(&lon, 4, 1, file) != 1 || std::fread(&lat, 4, 1, file) != 1) break;
             const Vec3 point = latlon_to_unit(lat, lon) * radius_ratio;
             if (have_previous) {
-                const float values[] = {previous.x, previous.y, previous.z, r, g, b, a,
-                                        point.x, point.y, point.z, r, g, b, a};
-                out.insert(out.end(), values, values + 14);
-                count += 2;
+                const uint64_t key = segment_key(previous_lon, previous_lat, lon, lat);
+                if (drawn.insert(key).second) {
+                    const float values[] = {previous.x, previous.y, previous.z, r, g, b, a,
+                                            point.x, point.y, point.z, r, g, b, a};
+                    out.insert(out.end(), values, values + 14);
+                    count += 2;
+                }
             }
             previous = point;
+            previous_lon = lon;
+            previous_lat = lat;
             have_previous = true;
         }
     }
@@ -1149,6 +1189,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         }
         tile_shader_.set_vec3("uWaterGain", wg[0], wg[1], wg[2]);
         tile_shader_.set_vec3("uLandGain", lg[0], lg[1], lg[2]);
+        tile_shader_.set_vec3("uOceanColor", 0.07f, 0.19f, 0.33f);
         tile_shader_.set_float("uFlatMap", basemap_ == 1 ? 1.0f : 0.0f);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);

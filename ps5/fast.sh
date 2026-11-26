@@ -51,7 +51,7 @@ for name in sorted(os.listdir('assets/shaders')):
     with open('assets/shaders/' + name, 'rb') as f:
         ftp.storbinary('STOR ' + name, f)
 ftp.cwd(base + '/assets')
-for name in ('admin1.bin', 'admin1.tsv', 'borders.bin', 'capitals.tsv', 'stars.bin', 'constellations.bin', 'milkyway.jpg', 'admin1_capitals.tsv'):
+for name in ('admin1.bin', 'admin1.tsv', 'borders.bin', 'capitals.tsv', 'stars.bin', 'constellations.bin', 'milkyway.jpg', 'admin1_capitals.tsv', 'waternames.tsv', 'earth_night.jpg'):
     with open('assets/' + name, 'rb') as f:
         ftp.storbinary('STOR ' + name, f, blocksize=512 * 1024)
 ftp.cwd(base + '/tilepack')

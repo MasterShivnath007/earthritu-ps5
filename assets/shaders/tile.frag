@@ -17,6 +17,7 @@ uniform float uSaturation;
 uniform float uBrightness;
 uniform float uAlpha;
 uniform float uFlatMap;   // 1 = terrain: draw with a fixed two-tone palette
+uniform vec3 uOceanColor;
 uniform vec3 uWaterGain;
 uniform vec3 uLandGain;
 uniform float uPoleMode;
@@ -60,6 +61,9 @@ void main() {
         vec3 base = water ? vec3(0.58, 0.82, 0.81) : vec3(0.86, 0.86, 0.85);
         sampled = clamp(base * (0.82 + 0.30 * (0.35 + 0.65 * relief)), 0.0, 1.0);
     } else {
+        // Imagery: keep the photographic land, but pull every water pixel onto
+        // one ocean tone so the sea cannot change colour with zoom or mosaic.
+        if (water) sampled = mix(uOceanColor, sampled, 0.10);
         sampled = clamp(sampled * (water ? uWaterGain : uLandGain), 0.0, 1.0);
     }
     vec3 tex = srgb_to_linear(sampled);

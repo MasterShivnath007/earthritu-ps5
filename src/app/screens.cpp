@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 
 #include "app/astro.hpp"
@@ -65,10 +66,10 @@ void App::draw_brand(float x, float y, float scale) {
     ui_.circle(x + 27 * scale, y + 5 * scale, 2.1f * scale, hex(0xE9FFFC));
     TextStyle word = style(ui_.font_display_bold(), 23 * scale, kText);
     word.letter_spacing = 2.2f * scale;
-    ui_.text(word, "NIMBUS", x + 36 * scale, y - 1 * scale);
-    TextStyle sub = style(ui_.font_medium(), 9.5f * scale, kAccent);
-    sub.letter_spacing = 3.2f * scale;
-    ui_.text(sub, "LIVE EARTH", x + 37 * scale, y + 27 * scale);
+    ui_.text(word, "VARUNA", x + 36 * scale, y - 1 * scale);
+    TextStyle sub = style(ui_.font_medium(), 8.5f * scale, kAccent);
+    sub.letter_spacing = 1.7f * scale;
+    ui_.text(sub, "REAL-TIME WEATHER AND STORMS", x + 37 * scale, y + 27 * scale);
 }
 
 void App::draw_top_bar() {
@@ -405,11 +406,77 @@ void App::draw_city_labels() {
         }
     }
 
+    // Geographic water labels, from the Natural Earth derived table.  Each
+    // kind gets its own weight so an ocean reads as a continent-scale name and
+    // a river or lake reads as local detail.
+    for (const WaterName &water : water_names_) {
+        if (camera_.height > water.max_h || camera_.height < water.min_h) continue;
+        if (std::fabs(water.lat - camera_.lat) > half_lat * 1.2) continue;
+        if (std::fabs(wrap_longitude(water.lon - camera_.lon)) > half_lon * 1.2) continue;
+        const float fade_in = static_cast<float>(
+            smoothstep(water.max_h, water.max_h * 0.82f, camera_.height));
+        const float fade_out = static_cast<float>(
+            smoothstep(water.min_h, water.min_h * 1.25f, camera_.height));
+        const float alpha = fade_in * fade_out;
+        if (alpha < 0.03f) continue;
+        const Vec3 point = latlon_to_unit(water.lat, water.lon) *
+                           static_cast<float>(kEarthRadius);
+        float sx = 0, sy = 0;
+        if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+        if (sx < 70 || sy < 140 || sx > ui_.virtual_width() - 70 ||
+            sy > ui_.virtual_height() - 90)
+            continue;
+        TextStyle label_style;
+        switch (water.kind) {
+            case kWaterOcean:
+                label_style = style(ui_.font_display_bold(), 15.0f,
+                                    hex(0xBFE8F2, 0.62f * alpha), 1);
+                label_style.letter_spacing = 3.2f;
+                break;
+            case kWaterGulf:
+            case kWaterBay:
+                label_style = style(ui_.font_display_bold(), 12.5f,
+                                    hex(0xB6DFEA, 0.55f * alpha), 1);
+                label_style.letter_spacing = 1.8f;
+                break;
+            case kWaterStrait:
+                label_style = style(ui_.font_semibold(), 11.0f,
+                                    hex(0xCDEAF2, 0.55f * alpha), 1);
+                label_style.letter_spacing = 0.8f;
+                break;
+            case kWaterLake:
+                label_style = style(ui_.font_semibold(), 11.0f,
+                                    hex(0xCFEAF5, 0.60f * alpha), 1);
+                break;
+            case kWaterRiver:
+                label_style = style(ui_.font_ui(), 10.5f,
+                                    hex(0x9FC9DE, 0.55f * alpha), 1);
+                break;
+            case kWaterIsland:
+                label_style = style(ui_.font_semibold(), 12.5f,
+                                    ink(0.80f * alpha), 1);
+                break;
+            default:
+                label_style = style(ui_.font_display_bold(), 13.0f,
+                                    hex(0xBFE8F2, 0.52f * alpha), 1);
+                label_style.letter_spacing = 2.2f;
+                break;
+        }
+        const float width =
+            ui_.text_width(label_style.font, label_style.size, water.name.c_str()) +
+            label_style.letter_spacing * static_cast<float>(water.name.size());
+        const Rect box(sx - width * 0.5f, sy - 11, width, 22);
+        if (!free_space(box)) continue;
+        used.push_back(box);
+        ui_.text_shadowed(label_style, water.name.c_str(), box.x, sy - 9,
+                          paper(0.40f * alpha));
+    }
+
     // Capitals: every one gets its dot, whether or not there is room for the
     // name, so no country is ever without its capital on the map.
     const float capital_dots = static_cast<float>(smoothstep(1.2e7, 9.0e6, camera_.height));
     if (capital_dots > 0.02f) {
-        const float names_alpha = static_cast<float>(smoothstep(6.5e6, 4.0e6, camera_.height));
+        const float names_alpha = static_cast<float>(smoothstep(9.5e6, 5.5e6, camera_.height));
         for (const Capital &capital : hub_.places().capitals()) {
             const Vec3 point = latlon_to_unit(capital.lat, capital.lon) *
                                static_cast<float>(kEarthRadius);
@@ -418,19 +485,20 @@ void App::draw_city_labels() {
             if (sx < 40 || sy < 120 || sx > ui_.virtual_width() - 40 ||
                 sy > ui_.virtual_height() - 80)
                 continue;
-            ui_.circle(sx, sy, capital.territory ? 2.4f : 2.9f,
-                       hex(0x4FA3FF, 0.95f * capital_dots));
-            ui_.ring(sx, sy, capital.territory ? 4.4f : 5.4f, 1.1f,
-                     hex(0x9CCBFF, 0.45f * capital_dots));
+            ui_.circle(sx, sy, capital.territory ? 2.8f : 3.3f,
+                       hex(0xFFC65C, 0.98f * capital_dots));
+            ui_.ring(sx, sy, capital.territory ? 5.0f : 6.0f, 1.3f,
+                     hex(0xFFE0A3, 0.55f * capital_dots));
             if (names_alpha <= 0.02f) continue;
-            const float size = 13.0f;
-            const float width = ui_.text_width(ui_.font_semibold(), size, capital.name);
-            const Rect box(sx + 4, sy - 27, width + 14, 23);
+            const float size = 15.5f;
+            const float width = ui_.text_width(ui_.font_bold(), size, capital.name);
+            const Rect box(sx + 7, sy - 31, width + 18, 27);
             if (!free_space(box)) continue;
             used.push_back(box);
-            ui_.rounded_rect(box, 7, paper(0.48f * names_alpha));
-            ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.96f * names_alpha)),
-                              capital.name, sx + 10, sy - 25, hex(0x000000, 0.30f * names_alpha));
+            ui_.rounded_rect(box, 8, paper(0.66f * names_alpha));
+            ui_.rect({box.x, box.y + 4, 2.6f, box.h - 8}, hex(0xFFC65C, 0.95f * names_alpha));
+            ui_.text_shadowed(style(ui_.font_bold(), size, ink(0.99f * names_alpha)),
+                              capital.name, sx + 13, sy - 28, hex(0x000000, 0.35f * names_alpha));
         }
     }
 
@@ -460,9 +528,11 @@ void App::draw_city_labels() {
     }
 
     // Cities last: they sit on top of both.
-    const int wanted = camera_.height > 4.0e6 ? 12 : 18;
-    const int min_pop = camera_.height > 4.0e6 ? 3000000
-                        : camera_.height > 1.5e6 ? 900000 : 300000;
+    // Tier 1-3: show the full populated hierarchy, letting free_space drop the
+    // ones that cannot be read instead of filtering by a hard count.
+    const int wanted = camera_.height > 4.0e6 ? 40 : camera_.height > 1.5e6 ? 70 : 110;
+    const int min_pop = camera_.height > 4.0e6 ? 1500000
+                        : camera_.height > 1.5e6 ? 400000 : 120000;
     const auto cities = hub_.places().label_cities(camera_.lat, camera_.lon, half_lat, half_lon,
                                                    wanted, min_pop);
     for (const City *city : cities) {
@@ -1131,12 +1201,12 @@ void App::draw_boot() {
     title.letter_spacing = 6.0f;
     title.align = 1;
     title.max_width = w;
-    ui_.text(title, "NIMBUS", 0, cy + 38);
+    ui_.text(title, "VARUNA", 0, cy + 38);
     TextStyle sub = style(ui_.font_medium(), 10, with_alpha(kAccent, 0.75f * alpha));
-    sub.letter_spacing = 4.5f;
+    sub.letter_spacing = 2.2f;
     sub.align = 1;
     sub.max_width = w;
-    ui_.text(sub, "LIVE EARTH", 0, cy + 100);
+    ui_.text(sub, "REAL-TIME WEATHER AND STORMS", 0, cy + 100);
     const float progress = std::min(1.0f, static_cast<float>(boot_elapsed_ / 2.2));
     ui_.rounded_rect({cx - 110, cy + 142, 220, 2}, 1, hex(0xFFFFFF, 0.07f));
     ui_.rounded_rect({cx - 110, cy + 142, 220 * progress, 2}, 1, kAccent);

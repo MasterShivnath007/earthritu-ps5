@@ -56,6 +56,23 @@ public:
 private:
     enum Screen { ScreenGlobe = 0, ScreenFlights = 1, ScreenSatellites = 2, ScreenSettings = 3 };
     enum Modal { ModalNone = 0, ModalLocation, ModalDiscover, ModalHelp, ModalCredits };
+    static constexpr int kWaterOcean = 0;
+    static constexpr int kWaterSea = 1;
+    static constexpr int kWaterGulf = 2;
+    static constexpr int kWaterStrait = 3;
+    static constexpr int kWaterBay = 4;
+    static constexpr int kWaterLake = 5;
+    static constexpr int kWaterRiver = 6;
+    static constexpr int kWaterIsland = 7;
+    struct WaterName {
+        std::string name;
+        int kind = kWaterSea;
+        float lat = 0;
+        float lon = 0;
+        float min_h = 0;
+        float max_h = 0;
+    };
+    std::vector<WaterName> water_names_;
     enum SettingId {
         SetHome = 0, SetStyle, SetTemp, SetWindUnit, SetDistance, SetClock,
         SetLayerDefault, SetWindOverlay, SetBorders, SetClouds, SetLabels,
