@@ -1134,7 +1134,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         // tile at every zoom.  Imagery keeps its natural colours.
         float wg[3] = {1, 1, 1};
         float lg[3] = {1, 1, 1};
-        if (basemap_ == 1) {
+        static const bool tone_off = std::getenv("NIMBUS_NO_TONE") != nullptr;
+        if (!tone_off && basemap_ == 1) {
             const float target_water[3] = {0.36f, 0.71f, 0.71f};
             const float target_land[3] = {0.72f, 0.72f, 0.72f};
             for (int c = 0; c < 3; ++c) {
@@ -1148,6 +1149,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         }
         tile_shader_.set_vec3("uWaterGain", wg[0], wg[1], wg[2]);
         tile_shader_.set_vec3("uLandGain", lg[0], lg[1], lg[2]);
+        tile_shader_.set_float("uFlatMap", basemap_ == 1 ? 1.0f : 0.0f);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
         if (overlay) {

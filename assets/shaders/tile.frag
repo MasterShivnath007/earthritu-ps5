@@ -16,6 +16,7 @@ uniform float uOverlayMode;
 uniform float uSaturation;
 uniform float uBrightness;
 uniform float uAlpha;
+uniform float uFlatMap;   // 1 = terrain: draw with a fixed two-tone palette
 uniform vec3 uWaterGain;
 uniform vec3 uLandGain;
 uniform float uPoleMode;
@@ -49,7 +50,18 @@ void main() {
     // normalise water to one reference colour and land to one grey, per tile.
     // Applied in sRGB before linearisation so the correction is exact.
     bool water = sampled.b > sampled.r + 0.06 && sampled.g > sampled.r + 0.04;
-    sampled = clamp(sampled * (water ? uWaterGain : uLandGain), 0.0, 1.0);
+    if (uFlatMap > 0.5) {
+        // Terrain: every tile is recoloured to the same land and water tones.
+        // Esri's coarse terrain tiles are different renderings (one smooth,
+        // one with bathymetry), so matching their means is not enough; a fixed
+        // palette makes the tone identical by construction.  The sampled luma
+        // is kept as a gentle relief so the terrain still reads.
+        float relief = clamp(dot(sampled, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+        vec3 base = water ? vec3(0.58, 0.82, 0.81) : vec3(0.86, 0.86, 0.85);
+        sampled = clamp(base * (0.82 + 0.30 * (0.35 + 0.65 * relief)), 0.0, 1.0);
+    } else {
+        sampled = clamp(sampled * (water ? uWaterGain : uLandGain), 0.0, 1.0);
+    }
     vec3 tex = srgb_to_linear(sampled);
     float luma = dot(tex, vec3(0.2126, 0.7152, 0.0722));
     tex = mix(vec3(luma), tex, uSaturation);
