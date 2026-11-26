@@ -25,8 +25,8 @@ FontAtlas::~FontAtlas() {
 
 bool FontAtlas::init(int size) {
     atlas_size_ = size;
-    std::vector<uint8_t> blank(static_cast<size_t>(size) * size, 0);
-    if (!texture_.create_r8(size, size, blank.data(), false)) return false;
+    pixels_.assign(static_cast<size_t>(size) * size, 0);
+    if (!texture_.create_r8(size, size, pixels_.data(), false)) return false;
     glBindTexture(GL_TEXTURE_2D, texture_.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -112,12 +112,17 @@ const Glyph &FontAtlas::bake(int font_index, int pixel_size, char32_t codepoint)
                                   static_cast<int>(codepoint));
         int atlas_x = 0, atlas_y = 0;
         if (!pack(width, height, atlas_x, atlas_y)) {
-            std::fprintf(stderr, "[font] atlas full while baking U+%04X at %dpx\n",
-                         static_cast<unsigned>(codepoint), pixel_size);
+            if (!batch_)
+                std::fprintf(stderr, "[font] atlas full while baking U+%04X at %dpx\n",
+                             static_cast<unsigned>(codepoint), pixel_size);
             glyphs_.emplace(key, glyph);
             return glyphs_[key];
         }
-        texture_.update_r8(atlas_x, atlas_y, width, height, bitmap.data());
+        for (int row = 0; row < height; ++row)
+            std::memcpy(&pixels_[static_cast<size_t>(atlas_y + row) * atlas_size_ + atlas_x],
+                        &bitmap[static_cast<size_t>(row) * width], width);
+        dirty_ = true;
+        if (!batch_) flush();
         glyph.u0 = static_cast<float>(atlas_x) / atlas_size_;
         glyph.u1 = static_cast<float>(atlas_x + width) / atlas_size_;
         // The bitmap's first row is uploaded at atlas_y, which is the bottom
@@ -149,6 +154,24 @@ float FontAtlas::measure(int font_index, int pixel_size, std::string_view utf8) 
         previous = cp;
     }
     return width;
+}
+
+void FontAtlas::flush() {
+    if (!dirty_ || !texture_.id || atlas_size_ <= 0) return;
+    texture_.update_r8(0, 0, atlas_size_, atlas_size_, pixels_.data());
+    dirty_ = false;
+}
+
+void FontAtlas::prebake(int font_index, int first_px, int last_px, char32_t first_cp,
+                        char32_t last_cp) {
+    if (font_index < 0) return;
+    batch_ = true;
+    for (int px = first_px; px <= last_px; ++px) {
+        if (high_water() >= atlas_size_ - 8) break;
+        for (char32_t cp = first_cp; cp <= last_cp; ++cp) bake(font_index, px, cp);
+    }
+    batch_ = false;
+    flush();
 }
 
 float FontAtlas::line_height(int font_index, int pixel_size) const {
