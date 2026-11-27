@@ -33,7 +33,7 @@ PY
 )
 app="$work/$title"
 out="$root/out"
-version=01.000.010
+version=01.000.011
 
 for path in "$template/Makefile" "$template/tooling/prospero-clang18" \
             "$template/runtime/libc.prx" "$sdk/bin/prospero-lld" \
@@ -131,6 +131,8 @@ if needle not in text:
     raise SystemExit("unexpected heap constant in sce_module_writer.cpp")
 writer.write_text(text.replace(needle, "write_u64(result.data, result.heap_size, 0x20000000ULL);"))
 
+# Fast iteration does not need either distribution zip; packaging rewrites the
+# whole archive twice, which dominated the edit/test loop.
 # The complete allocator wrap set is required by the ps5-opengl app heap.
 build = app / "tools/build.sh"
 text = build.read_text()
@@ -142,6 +144,21 @@ text = text.replace(
     "--eh-frame-hdr --wrap=malloc --wrap=calloc --wrap=realloc --wrap=free "
     "--wrap=posix_memalign --wrap=malloc_usable_size \\",
 )
+
+# Fast iteration does not need the distribution zip: rewrite it only for a
+# release build.  Match by line so the exact boilerplate text can change.
+lines = text.splitlines(keepends=True)
+wrapped = []
+wrapping = False
+for line in lines:
+    if line.startswith("printf '==> [zip]"):
+        wrapped.append("if [[ -z ${NIMBUS_SKIP_ZIP:-} ]]; then\n")
+        wrapping = True
+    wrapped.append(line)
+    if wrapping and "zip-open-modes.py" in line:
+        wrapped.append("fi\n")
+        wrapping = False
+text = "".join(wrapped)
 build.write_text(text)
 PY
 
@@ -221,12 +238,16 @@ done
 printf 'eboot.bin   %s bytes (signed SELF)\nlibc.prx    %s bytes (signed SELF)\n' \
     "$(stat -c %s "$dist/eboot.bin")" "$(stat -c %s "$dist/sce_module/libc.prx")"
 
-archive="$out/$title-$version.zip"
-rm -f -- "$archive"
-(cd "$app/dist" && zip -qr "$archive" "$title")
-if command -v sha256sum >/dev/null; then
-    (cd "$out" && sha256sum "$(basename "$archive")" | tee "$archive.sha256")
+if [[ -z ${NIMBUS_SKIP_ZIP:-} ]]; then
+    archive="$out/$title-$version.zip"
+    rm -f -- "$archive"
+    (cd "$app/dist" && zip -qr "$archive" "$title")
+    if command -v sha256sum >/dev/null; then
+        (cd "$out" && sha256sum "$(basename "$archive")" | tee "$archive.sha256")
+    else
+        (cd "$out" && shasum -a 256 "$(basename "$archive")" | tee "$archive.sha256")
+    fi
+    printf '\nNative title: %s\nArtifact:     %s\n' "$dist" "$archive"
 else
-    (cd "$out" && shasum -a 256 "$(basename "$archive")" | tee "$archive.sha256")
+    printf '\nNative title: %s\nArtifact:     (zip skipped for fast iteration)\n' "$dist"
 fi
-printf '\nNative title: %s\nArtifact:     %s\n' "$dist" "$archive"
