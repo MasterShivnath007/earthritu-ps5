@@ -90,7 +90,7 @@ void App::draw_brand(float x, float y, float scale) {
     // gradient that glyphs cannot reproduce); only the tagline stays text.
     TextStyle sub = style(ui_.font_medium(), 10.5f * scale, kAccent);
     sub.letter_spacing = 1.1f * scale;
-    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 34 * scale);
+    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 44 * scale);
 }
 
 void App::draw_top_bar() {
@@ -137,9 +137,12 @@ void App::draw_map_style_pill() {
     const float h = ui_.virtual_height();
     // Search lens, directly under the wordmark and aligned with the rail.
     {
-        const Rect lens(44.0f, 102.0f, 58.0f, 58.0f);
+        const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
         ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.82f));
-        ui_.ring(lens.x + 29, lens.y + 29, 28, 1.0f, hex(0xFFFFFF, 0.12f));
+        ui_.ring(lens.x + 29, lens.y + 29, 28,
+                 filter_nav_ && filter_focus_ == 5 ? 2.0f : 1.0f,
+                 filter_nav_ && filter_focus_ == 5 ? with_alpha(kAccent, 0.95f)
+                                                   : hex(0xFFFFFF, 0.12f));
         ui_.icon("search", lens.x + 29, lens.y + 29, 22, hex(0xEAFBFF));
         add_hit(lens, [this] {
             ambient_ = false;
@@ -154,6 +157,10 @@ void App::draw_map_style_pill() {
     // The face itself is drawn after the UI batch (see render); here only the
     // hit target and its click action are registered.
     const Rect layer(44.0f, h - 164.0f, 120.0f, 120.0f);
+    const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";
+    ui_.text(style(ui_.font_semibold(), 10.0f,
+                   filter_nav_ && filter_focus_ == 4 ? hex(0xEAFFFB) : hex(0xC6D6E2, 0.85f), 1),
+             other, layer.x + 2, layer.y + layer.h + 6);
     add_hit(layer, [this] {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
@@ -320,7 +327,7 @@ void App::draw_layer_rail() {
         {"gauge", "Pressure", 2},
     };
 
-    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.58f));
+    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.84f));
     for (const auto &button : filters) {
         const bool active = settings_.weather_layer == button.slot;
         const bool focused = filter_nav_ && filter_focus_ == button.slot;
@@ -331,12 +338,13 @@ void App::draw_layer_rail() {
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
                          : (active ? with_alpha(kAccent, 0.8f) : hex(0xFFFFFF, 0.10f)));
-        ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f + 0.5f, 22,
+        const float icon_dx = std::strcmp(button.icon, "thermometer") == 0 ? -2.0f : 0.0f;
+        ui_.icon(button.icon, x + size * 0.5f + icon_dx, y + size * 0.5f + 0.5f, 22,
                  active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
         if (filter_nav_) {
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
-                     button.label, x + size + 16, y + size * 0.5f - 8);
+                     button.label, x + size + 20, y + size * 0.5f - 8);
         }
         add_hit(rect, [this, slot = button.slot, label = button.label] {
             settings_.weather_layer = settings_.weather_layer == slot ? -1 : slot;

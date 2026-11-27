@@ -572,12 +572,12 @@ void App::handle_globe(const platform::Input &input, double dt) {
         toast(basemap_name(settings_.basemap));
     }
     if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
-        const int step = (input.pressed & platform::BtnDown) ? 1 : 3;
+        const int step = (input.pressed & platform::BtnDown) ? 1 : 5;
         if (!filter_nav_) {
             filter_nav_ = true;
             filter_focus_ = settings_.weather_layer >= 0 ? settings_.weather_layer : 0;
         } else {
-            filter_focus_ = (filter_focus_ + step) % 4;
+            filter_focus_ = (filter_focus_ + step) % 6;  // 3 filters, wind, map, search
         }
     }
     if (input.pressed & platform::BtnSquare) {
@@ -594,11 +594,23 @@ void App::handle_globe(const platform::Input &input, double dt) {
                 toast(settings_.weather_layer >= 0 && !hub_.grid().valid
                           ? "Weather data syncing — layer will appear shortly"
                           : layer_name(settings_.weather_layer));
-            } else {
+            } else if (filter_focus_ == 3) {
                 settings_.wind_layer = !settings_.wind_layer;
                 toast(settings_.wind_layer && !hub_.grid().valid
                           ? "Weather data syncing — wind will appear shortly"
                           : (settings_.wind_layer ? "Wind on" : "Wind off"));
+            } else if (filter_focus_ == 4) {
+                settings_.basemap = (settings_.basemap + 1) % 2;
+                toast(basemap_name(settings_.basemap));
+            } else {
+                filter_nav_ = false;
+                ambient_ = false;
+                hud_visible_ = true;
+                modal_ = ModalLocation;
+                location_keyboard_ = false;
+                location_query_.clear();
+                location_results_.clear();
+                return;
             }
             settings_dirty_ = true;
             apply_settings();
@@ -1352,7 +1364,7 @@ void App::render() {
     if (!boot_active_ && hud_visible_ && !ambient_ && screen_ != ScreenSettings && image_ready_) {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
-        draw_image(logo_tex_, 84.0f, 14.0f, logo_w, logo_h, 1.0f);
+        draw_image(logo_tex_, 84.0f, 26.0f, logo_w, logo_h, 1.0f);
         const float vh = static_cast<float>(ui_.virtual_height());
         const gfx::Texture2D &button =
             settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;

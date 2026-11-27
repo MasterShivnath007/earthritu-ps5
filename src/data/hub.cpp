@@ -533,7 +533,7 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
             request.token = static_cast<uint64_t>(chunk);
             request.kind = FetchKind::WeatherGrid;
             request.url = url;
-            request.cache_key = std::string("weather/") + region + "_v3_" + std::to_string(chunk) + ".json";
+            request.cache_key = std::string("weather/") + region + "_" + std::to_string(chunk) + ".json";
             request.max_cache_age = 900.0;
             request.priority = 80 + chunk;
             request.max_bytes = 4 * 1024 * 1024;
@@ -662,6 +662,7 @@ void DataHub::handle_weather_grid(FetchResult &result) {
         status_.weather_error = result.error;
         status_.weather_loading = false;
         weather_next_ = platform::monotonic_seconds() + 45.0;
+        std::fprintf(stderr, "[weather] grid error: %s\n", result.error.c_str());
         return;
     }
     Json root;
