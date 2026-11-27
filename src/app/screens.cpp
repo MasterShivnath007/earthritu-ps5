@@ -159,12 +159,9 @@ void App::draw_map_style_pill() {
     const Rect layer(44.0f, h - 280.0f, 120.0f, 120.0f);
     const bool focused_map = filter_nav_ && filter_focus_ == 4;
     const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";
-    const float name_w = ui_.text_width(ui_.font_semibold(), 11.0f, other) + 18;
-    const Rect name_pill(layer.x, layer.y + layer.h + 8, name_w, 22);
-    ui_.rounded_rect(name_pill, 11, hex(0x02050A, focused_map ? 0.85f : 0.60f));
-    ui_.text(style(ui_.font_semibold(), 11.0f,
-                   focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 0),
-             other, name_pill.x + 9, name_pill.y + 3);
+    ui_.text_shadowed(style(ui_.font_semibold(), 11.0f,
+                            focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 0),
+                      other, layer.x + 1, layer.y + layer.h + 10, hex(0x000000, 0.55f));
     add_hit(layer, [this] {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
@@ -424,7 +421,9 @@ void App::draw_scale_bar() {
         std::snprintf(label, sizeof(label), "%.0f km", distance / 1000.0);
     else
         std::snprintf(label, sizeof(label), "%.0f m", distance);
-    ui_.text(style(ui_.font_ui(), 9.5f, hex(0xFFFFFF, 0.85f), 1), label, x0, y - 19);
+    const float tw = ui_.text_width(ui_.font_ui(), 9.5f, label);
+    ui_.text(style(ui_.font_ui(), 9.5f, hex(0xFFFFFF, 0.85f), 0), label,
+             x0 + (px - tw) * 0.5f, y - 19);
 }
 
 void App::draw_temperature_legend() {

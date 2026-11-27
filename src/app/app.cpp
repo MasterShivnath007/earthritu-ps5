@@ -130,7 +130,10 @@ bool App::init(const AppOptions &options) {
         }
         std::fprintf(stderr, "[boot] water labels %zu\n", water_names_.size());
     }
-    if (std::getenv("NIMBUS_NAV")) filter_nav_ = true;
+    if (const char *nav = std::getenv("NIMBUS_NAV")) {
+        filter_nav_ = true;
+        filter_focus_ = std::max(0, std::min(5, std::atoi(nav)));
+    }
     if (image_shader_.build_from_files("image", platform::asset_dir() + "/shaders/image.vert",
                                        platform::asset_dir() + "/shaders/image.frag")) {
         logo_tex_ = gfx::load_texture(platform::asset_dir() + "/earthritu_wordmark.png", false,
@@ -1193,7 +1196,8 @@ void App::request_current_location_weather() {
 }
 
 void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
-                     float alpha, float radius) {
+                     float alpha, float radius, const gfx::Color &border,
+                     float border_width) {
     if (!texture.id || !image_shader_.valid() || !image_quad_.vertex_count) return;
     const float vw = std::max(1.0f, static_cast<float>(ui_.virtual_width()));
     const float vh = std::max(1.0f, static_cast<float>(ui_.virtual_height()));
@@ -1213,6 +1217,8 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
     image_shader_.set_int("uTex", 0);
     image_shader_.set_float("uAlpha", alpha);
     image_shader_.set_float("uRadius", radius);
+    image_shader_.set_vec4("uBorderColor", border.r, border.g, border.b, border.a);
+    image_shader_.set_float("uBorderWidth", border_width);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture.id);
     image_quad_.draw();
@@ -1369,7 +1375,10 @@ void App::render() {
         const float vh = static_cast<float>(ui_.virtual_height());
         const gfx::Texture2D &button =
             settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
-        draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f);
+        const bool map_focus = filter_nav_ && filter_focus_ == 4;
+        draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f, 0.14f,
+                   map_focus ? gfx::hex(0x6EE7D8, 0.98f) : gfx::hex(0xFFFFFF, 0.22f),
+                   map_focus ? 0.045f : 0.02f);
     }
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;
