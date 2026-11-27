@@ -7,6 +7,9 @@
 
 #include "app/app.hpp"
 #include "diag/trace.hpp"
+#include "gfx/mesh.hpp"
+#include "gfx/shader.hpp"
+#include "gfx/texture.hpp"
 #include "platform/platform.hpp"
 
 namespace {
@@ -126,13 +129,46 @@ int main(int argc, char **argv) {
 
     std::fprintf(stderr, "[boot] platform %.0f ms\n",
                  (nimbus::platform::monotonic_seconds() - boot_t0) * 1000.0);
+    // Put the loading artwork on screen before the heavy asset work starts, so
+    // the engine's init time is not a black screen.  The animated bar follows
+    // once the app's own boot screen is alive.
+    {
+        nimbus::gfx::Shader shader;
+        const std::string assets = nimbus::platform::asset_dir();
+        if (shader.build_from_files("splash", assets + "/shaders/image.vert",
+                                    assets + "/shaders/image.frag")) {
+            nimbus::gfx::Texture2D art = nimbus::gfx::load_texture(
+                assets + "/earthritu_loading.jpg", false, false);
+            if (art.id) {
+                const float quad[24] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
+                                        1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1};
+                nimbus::gfx::Mesh mesh;
+                mesh.upload(quad, sizeof(quad), 6, GL_TRIANGLES, {2, 2});
+                glDisable(GL_DEPTH_TEST);
+                glDisable(GL_SCISSOR_TEST);
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                shader.use();
+                shader.set_vec4("uRect", -1.0f, -1.0f, 2.0f, 2.0f);
+                shader.set_int("uTex", 0);
+                shader.set_float("uAlpha", 1.0f);
+                shader.set_float("uRadius", 0.0f);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, art.id);
+                mesh.draw();
+                glDisable(GL_BLEND);
+                glEnable(GL_DEPTH_TEST);
+                nimbus::platform::present();
+            }
+        }
+    }
     nimbus::App app;
     const double app_t0 = nimbus::platform::monotonic_seconds();
     if (!app.init(options)) {
         nimbus::platform::shutdown();
         return 1;
     }
-    std::fprintf(stderr, "[app] EarthRitu 01.000.009 Beta10\n");
+    std::fprintf(stderr, "[app] EarthRitu 01.000.009 Beta11\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;

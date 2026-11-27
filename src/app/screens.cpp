@@ -151,20 +151,9 @@ void App::draw_map_style_pill() {
         });
     }
 
-    // Layer thumbnail, bottom left: the map itself is the button face.
+    // The face itself is drawn after the UI batch (see render); here only the
+    // hit target and its click action are registered.
     const Rect layer(44.0f, h - 164.0f, 120.0f, 120.0f);
-    if (image_ready_) {
-        // Show what the button will switch TO, like Google Maps: when the map
-        // is terrain the face is satellite, and vice versa.
-        const gfx::Texture2D &thumb =
-            settings_.basemap == 1 ? basemap_imagery_ : basemap_terrain_;
-        draw_image(thumb, layer.x, layer.y, layer.w, layer.h, 0.98f, 0.14f);
-    }
-    const Rect tag(layer.x + 6, layer.y + layer.h - 36, layer.w - 12, 30);
-    ui_.rounded_rect(tag, 8, hex(0x02050A, 0.66f));
-    ui_.icon("layers", tag.x + 16, tag.y + 15, 20, hex(0xFFFFFF, 0.96f));
-    ui_.text(style(ui_.font_semibold(), 13.0f, hex(0xFFFFFF, 0.94f), 1), "Layers",
-             tag.x + 32, tag.y + 7);
     add_hit(layer, [this] {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;

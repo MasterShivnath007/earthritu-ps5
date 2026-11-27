@@ -140,6 +140,10 @@ bool App::init(const AppOptions &options) {
             gfx::load_texture(platform::asset_dir() + "/basemap_imagery.jpg", false, false);
         basemap_terrain_ =
             gfx::load_texture(platform::asset_dir() + "/basemap_terrain.jpg", false, false);
+        layer_button_imagery_ = gfx::load_texture(
+            platform::asset_dir() + "/basemap_imagery_button.png", false, false);
+        layer_button_terrain_ = gfx::load_texture(
+            platform::asset_dir() + "/basemap_terrain_button.png", false, false);
         const float quad[24] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
                                 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1};
         image_quad_.upload(quad, sizeof(quad), 6, GL_TRIANGLES, {2, 2});
@@ -307,8 +311,7 @@ void App::update(const platform::Input &input, double dt) {
 
     if (boot_active_) {
         boot_elapsed_ += dt;
-        if (boot_elapsed_ > 3.2 || (boot_elapsed_ > 1.5 && input.any_input) ||
-            options_.platform.screenshot)
+        if (boot_elapsed_ > 3.2 || options_.platform.screenshot)
             boot_active_ = false;
         if (boot_active_) {
             idle_seconds_ = 0;
@@ -1293,12 +1296,16 @@ void App::render() {
 
     if (boot_active_) {
         if (boot_tex_.id) {
+            // Close the (empty) first batch so the artwork is never drawn
+            // between UI vertices: doing that broke the console's UI state.
+            ui_.end();
             const float vw = static_cast<float>(ui_.virtual_width());
             const float vh = static_cast<float>(ui_.virtual_height());
             const float scale = std::max(vw / 3840.0f, vh / 2325.0f);
             const float iw = 3840.0f * scale;
             const float ih = 2325.0f * scale;
             draw_image(boot_tex_, (vw - iw) * 0.5f, (vh - ih) * 0.5f, iw, ih, 1.0f);
+            ui_.begin(window_w, window_h);
         }
         draw_boot();
         ui_.end();
@@ -1343,11 +1350,13 @@ void App::render() {
                            (t_ui - t_composite) * 1000.0);
 
     if (!boot_active_ && hud_visible_ && !ambient_ && screen_ != ScreenSettings && image_ready_) {
-        const float vw = static_cast<float>(ui_.virtual_width());
-        (void)vw;
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
         draw_image(logo_tex_, 84.0f, 14.0f, logo_w, logo_h, 1.0f);
+        const float vh = static_cast<float>(ui_.virtual_height());
+        const gfx::Texture2D &button =
+            settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
+        draw_image(button, 44.0f, vh - 164.0f, 120.0f, 120.0f, 1.0f);
     }
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;

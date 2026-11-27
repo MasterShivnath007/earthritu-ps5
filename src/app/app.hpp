@@ -81,6 +81,8 @@ private:
     gfx::Texture2D boot_tex_;
     gfx::Texture2D basemap_imagery_;
     gfx::Texture2D basemap_terrain_;
+    gfx::Texture2D layer_button_imagery_;
+    gfx::Texture2D layer_button_terrain_;
     gfx::Shader image_shader_;
     gfx::Mesh image_quad_;
     bool image_ready_ = false;
