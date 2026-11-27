@@ -67,11 +67,10 @@ const char *kSettingIcons[] = {
 
 gfx::Rect App::settings_row_rect(int index) const {
     const float w = ui_.virtual_width();
-    const int column = index / 10;
-    const int row = index % 10;
-    const float panel_x = column == 0 ? 56.0f : w * 0.5f + 28.0f;
-    const float panel_w = w * 0.5f - 84.0f;
-    return {panel_x + 12.0f, 256.0f + row * 60.0f, panel_w - 24.0f, 54.0f};
+    const float panel_w = std::min(w - 96.0f, 1240.0f);
+    const float panel_x = (w - panel_w) * 0.5f;
+    const int row = std::clamp(index % 10, 0, 9);
+    return {panel_x + 18.0f, 264.0f + row * 62.0f, panel_w - 36.0f, 56.0f};
 }
 
 void App::draw_settings_hud() {
@@ -91,29 +90,33 @@ void App::draw_settings_hud() {
 
     const float panel_top = 214;
     const float panel_h = 704;
-    const Rect panel(48, panel_top, w - 96, panel_h);
+    const float panel_w = std::min(w - 96.0f, 1240.0f);
+    const float panel_x = (w - panel_w) * 0.5f;
+    const Rect panel(panel_x, panel_top, panel_w, panel_h);
     ui_.panel(panel, 20, hex(0x071A2E, 0.62f), hex(0x6FD8FF, 0.20f));
 
-    // Two pages, switched with L1/R1, so one column can use the full width and
-    // a much larger type size than the split layout allowed.
+    // Page tabs sit at the top centre of the screen, under the Settings title,
+    // like the two-pane search header.
     const char *tabs[2] = {"PLANET · MAP · HOME", "EXPERIENCE · DATA"};
-    float tab_x = panel.x + 22;
+    float tab_w[2] = {0, 0};
+    for (int page = 0; page < 2; ++page) {
+        tab_w[page] = ui_.text_width(ui_.font_semibold(), 12.0f, tabs[page]) + 14.0f;
+    }
+    const float tab_total = tab_w[0] + tab_w[1] + 46.0f;
+    float tab_x = w * 0.5f - tab_total * 0.5f;
     for (int page = 0; page < 2; ++page) {
         const bool on = settings_page_ == page;
-        TextStyle tab = style(ui_.font_semibold(), 11.0f, on ? kText : kDim);
+        TextStyle tab = style(ui_.font_semibold(), 12.0f, on ? kText : kDim);
         tab.letter_spacing = 1.2f;
-        ui_.text(tab, tabs[page], tab_x, panel_top + 16);
-        const float tw = ui_.text_width(ui_.font_semibold(), 11.0f, tabs[page]) +
-                         tab.letter_spacing * static_cast<float>(std::strlen(tabs[page]));
-        if (on) ui_.rounded_rect({tab_x, panel_top + 32, tw, 2.5f}, 1.2f, kAccent);
-        add_hit({tab_x - 6, panel_top + 8, tw + 12, 28}, [this, page] {
+        ui_.text(tab, tabs[page], tab_x, 118.0f);
+        if (on) ui_.rounded_rect({tab_x, 136.0f, tab_w[page] - 14.0f, 2.5f}, 1.2f, kAccent);
+        add_hit({tab_x - 6, 108.0f, tab_w[page], 34.0f}, [this, page] {
             settings_page_ = page;
             settings_focus_ = page * 10;
         });
-        tab_x += tw + 34;
+        tab_x += tab_w[page] + 32.0f;
     }
-    ui_.text(style(ui_.font_ui(), 10.0f, kDim, 2), "L1 / R1  PAGE", panel.x + panel.w - 22,
-             panel_top + 16);
+    ui_.text(style(ui_.font_ui(), 10.0f, kDim, 2), "L1 / R1  PAGE", w - 44, 120);
 
     // One highlight for the whole list, gliding between rows while the page is
     // stable.
@@ -171,7 +174,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.011 Beta1 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.011 Beta2 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -498,7 +501,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for Varuna's own source.",
-            "Build — 01.000.011 Beta1 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.011 Beta2 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 8, 1.8f, with_alpha(kAccent, 0.7f));
