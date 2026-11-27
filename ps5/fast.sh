@@ -87,7 +87,7 @@ for name in ('admin1.bin', 'admin1.tsv', 'borders.bin', 'capitals.tsv', 'stars.b
              'constellations.bin', 'milkyway.jpg', 'admin1_capitals.tsv', 'waternames.tsv',
              'earth_night.jpg', 'earthritu_wordmark.png', 'earthritu_loading.jpg',
              'basemap_imagery.jpg', 'basemap_terrain.jpg', 'basemap_imagery_button.png',
-             'basemap_terrain_button.png'):
+             'basemap_terrain_button.png', 'support_qr.png'):
     put('assets/' + name, name, blocksize=512 * 1024)
 ftp.cwd(base + '/tilepack')
 put('tilepack/regions.txt', 'regions.txt')

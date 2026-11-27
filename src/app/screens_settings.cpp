@@ -97,16 +97,16 @@ void App::draw_settings_hud() {
 
     // Page tabs sit at the top centre of the screen, under the Settings title,
     // like the two-pane search header.
-    const char *tabs[2] = {"MAPS", "EXPERIENCE"};
-    float tab_w[2] = {0, 0};
-    for (int page = 0; page < 2; ++page) {
+    const char *tabs[3] = {"MAPS", "EXPERIENCE", "CREDITS"};
+    float tab_w[3] = {0, 0, 0};
+    for (int page = 0; page < 3; ++page) {
         const float spacing = 1.4f;
         tab_w[page] = ui_.text_width(ui_.font_semibold(), 20.0f, tabs[page]) +
                       spacing * static_cast<float>(std::strlen(tabs[page]));
     }
-    const float tab_total = tab_w[0] + tab_w[1] + 64.0f;
+    const float tab_total = tab_w[0] + tab_w[1] + tab_w[2] + 128.0f;
     float tab_x = w * 0.5f - tab_total * 0.5f;
-    for (int page = 0; page < 2; ++page) {
+    for (int page = 0; page < 3; ++page) {
         const bool on = settings_page_ == page;
         TextStyle tab = style(ui_.font_semibold(), 20.0f, on ? kText : kDim);
         tab.letter_spacing = 1.4f;
@@ -120,44 +120,73 @@ void App::draw_settings_hud() {
     }
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), "L1 / R1  PAGE", w - 44, 118);
 
-    // One highlight for the whole list, gliding between rows while the page is
-    // stable.
-    const Rect focus(settings_focus_rect_[0], settings_focus_rect_[1],
-                     settings_focus_rect_[2], settings_focus_rect_[3]);
-    ui_.rounded_rect(focus, 12, hex(0x1F6FEB, 0.20f));
-    ui_.rounded_rect({focus.x, focus.y + 9, 3.0f, focus.h - 18}, 1.5f, hex(0x1F6FEB));
-    if (settings_flash_ > 0.01f) {
-        ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
-    }
-
-    const int first = settings_page_ * 10;
-    const int last = std::min(static_cast<int>(SetCount), first + 10);
-    for (int i = first; i < last; ++i) {
-        const Rect rect = settings_row_rect(i);
-        const bool active = i == settings_focus_;
-        ui_.icon(kSettingIcons[i], rect.x + 30, rect.y + rect.h * 0.5f, 22,
-                 active ? kAccent : kMuted);
-        ui_.text(style(ui_.font_medium(), 20.0f, active ? kText : with_alpha(kText, 0.88f)),
-                 kSettingLabels[i], rect.x + 62, rect.y + 5);
-        ui_.text(style(ui_.font_ui(), 13.0f, active ? with_alpha(kMuted, 0.95f) : kDim),
-                 kSettingDescriptions[i], rect.x + 62, rect.y + 34);
-        const std::string value = setting_value(static_cast<SettingId>(i));
-        const float value_size = 18.0f;
-        const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 260);
-        ui_.text(style(ui_.font_ui(), value_size, active ? with_alpha(kAccent, 1.0f) : kMuted, 2),
-                 shown, rect.x + rect.w - 70, rect.y + 14);
-        if (i == SetHome || i == SetRefresh || i == SetHelp || i == SetCredits) {
-            ui_.icon("chevron-right", rect.x + rect.w - 22, rect.y + rect.h * 0.5f, 18,
-                     active ? kAccent : kDim);
-        } else {
-            ui_.icon("chevron-left", rect.x + rect.w - 52, rect.y + rect.h * 0.5f, 16, kDim);
-            ui_.icon("chevron-right", rect.x + rect.w - 22, rect.y + rect.h * 0.5f, 16,
-                     active ? kAccent : kDim);
+    if (settings_page_ < 2) {
+        const Rect focus(settings_focus_rect_[0], settings_focus_rect_[1],
+                         settings_focus_rect_[2], settings_focus_rect_[3]);
+        ui_.rounded_rect(focus, 12, hex(0x1F6FEB, 0.20f));
+        ui_.rounded_rect({focus.x, focus.y + 9, 3.0f, focus.h - 18}, 1.5f, hex(0x1F6FEB));
+        if (settings_flash_ > 0.01f) {
+            ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
         }
-        add_hit(rect, [this, i] {
-            settings_focus_ = i;
-            activate_setting(static_cast<SettingId>(i));
-        });
+        const int first = settings_page_ * 10;
+        const int last = std::min(static_cast<int>(SetCount), first + 10);
+        for (int i = first; i < last; ++i) {
+            const Rect rect = settings_row_rect(i);
+            const bool active = i == settings_focus_;
+            ui_.icon(kSettingIcons[i], rect.x + 30, rect.y + rect.h * 0.5f, 22,
+                     active ? kAccent : kMuted);
+            ui_.text(style(ui_.font_medium(), 20.0f,
+                           active ? kText : with_alpha(kText, 0.88f)),
+                     kSettingLabels[i], rect.x + 62, rect.y + 5);
+            ui_.text(style(ui_.font_ui(), 13.0f,
+                           active ? with_alpha(kMuted, 0.95f) : kDim),
+                     kSettingDescriptions[i], rect.x + 62, rect.y + 34);
+            const std::string value = setting_value(static_cast<SettingId>(i));
+            const float value_size = 18.0f;
+            const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 260);
+            ui_.text(style(ui_.font_ui(), value_size,
+                           active ? with_alpha(kAccent, 1.0f) : kMuted, 2),
+                     shown, rect.x + rect.w - 70, rect.y + 14);
+            if (i == SetHome || i == SetRefresh || i == SetHelp || i == SetCredits) {
+                ui_.icon("chevron-right", rect.x + rect.w - 22, rect.y + rect.h * 0.5f, 18,
+                         active ? kAccent : kDim);
+            } else {
+                ui_.icon("chevron-left", rect.x + rect.w - 52, rect.y + rect.h * 0.5f, 16,
+                         kDim);
+                ui_.icon("chevron-right", rect.x + rect.w - 22, rect.y + rect.h * 0.5f, 16,
+                         active ? kAccent : kDim);
+            }
+            add_hit(rect, [this, i] {
+                settings_focus_ = i;
+                activate_setting(static_cast<SettingId>(i));
+            });
+        }
+    } else {
+        // CREDITS: dedicated to the one developer behind EarthRitu.
+        const float cx = panel.x + 46.0f;
+        ui_.text(style(ui_.font_semibold(), 10.0f, kAccent, 0),
+                 "SUPPORT THE NEXT RELEASE", cx, panel_top + 56);
+        ui_.text(style(ui_.font_display_bold(), 40, hex(0xF4FBFF), 0),
+                 "Built by Ashwini Kumar", cx, panel_top + 78);
+        ui_.text(style(ui_.font_ui(), 14.0f, hex(0xA8C7DA, 0.92f), 0),
+                 "Design, engineering and every console test — one developer.", cx,
+                 panel_top + 142);
+        TextStyle body = style(ui_.font_ui(), 15.0f, hex(0xDCEBF5, 0.92f), 0);
+        body.max_width = 620.0f;
+        ui_.text(body,
+                 "If EarthRitu is useful to you, buy me a coffee or sponsor the next release. "
+                 "Every contribution pays for console testing, data and new features.",
+                 cx, panel_top + 184);
+        ui_.text(style(ui_.font_display_bold(), 24, hex(0x6EE7D8), 0),
+                 "github.com/sponsors/MasterShivnath007", cx, panel_top + 312);
+        ui_.text(style(ui_.font_ui(), 12.0f, hex(0x8FB8CC, 0.85f), 0),
+                 "Scan the code with your phone to support the next release.", cx,
+                 panel_top + 352);
+        ui_.text(style(ui_.font_ui(), 12.0f, hex(0x8FB8CC, 0.85f), 0),
+                 "MasterShivnath007 · PPSA99060 · open data and open source.", cx,
+                 panel_top + 380);
+        ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.75f), 0),
+                 "Thank you for flying with EarthRitu.", cx, panel_top + 520);
     }
 
     const float footer = h - 62;
@@ -176,7 +205,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.011 Beta4 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.011 Beta6 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -512,7 +541,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.000.011 Beta4 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.011 Beta6 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));

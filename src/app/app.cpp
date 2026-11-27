@@ -130,6 +130,7 @@ bool App::init(const AppOptions &options) {
         }
         std::fprintf(stderr, "[boot] water labels %zu\n", water_names_.size());
     }
+    if (const char *page = std::getenv("NIMBUS_PAGE")) settings_page_ = std::atoi(page);
     if (const char *nav = std::getenv("NIMBUS_NAV")) {
         filter_nav_ = true;
         filter_focus_ = std::max(0, std::min(5, std::atoi(nav)));
@@ -148,6 +149,7 @@ bool App::init(const AppOptions &options) {
             platform::asset_dir() + "/basemap_imagery_button.png", false, false);
         layer_button_terrain_ = gfx::load_texture(
             platform::asset_dir() + "/basemap_terrain_button.png", false, false);
+        support_qr_ = gfx::load_texture(platform::asset_dir() + "/support_qr.png", false, false);
         const float quad[24] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
                                 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1};
         image_quad_.upload(quad, sizeof(quad), 6, GL_TRIANGLES, {2, 2});
@@ -1153,13 +1155,14 @@ void App::handle_discover(const platform::Input &input) {
 
 void App::handle_settings(const platform::Input &input) {
     if (input.pressed & platform::BtnL1) {
-        settings_page_ = 0;
-        settings_focus_ = 0;
+        settings_page_ = (settings_page_ + 2) % 3;
+        settings_focus_ = settings_page_ * 10;
     }
     if (input.pressed & platform::BtnR1) {
-        settings_page_ = 1;
-        settings_focus_ = 10;
+        settings_page_ = (settings_page_ + 1) % 3;
+        settings_focus_ = settings_page_ * 10;
     }
+    if (settings_page_ >= 2) return;
     if (input.pressed & platform::BtnUp) {
         const int local = (settings_focus_ % 10 + 9) % 10;
         settings_focus_ = settings_page_ * 10 + local;
@@ -1471,6 +1474,14 @@ void App::render() {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
         draw_image(logo_tex_, 84.0f, 26.0f, logo_w, logo_h, 1.0f);
+        if (screen_ == ScreenSettings && settings_page_ == 2) {
+            const float vw = static_cast<float>(ui_.virtual_width());
+            const float panel_w = std::min(vw - 96.0f, 1240.0f);
+            const float panel_x = (vw - panel_w) * 0.5f;
+            const float qr = 340.0f;
+            draw_image(support_qr_, panel_x + panel_w - 42.0f - qr, 214.0f + 150.0f, qr, qr,
+                       1.0f);
+        }
         if (screen_ != ScreenSettings) {
             const float vh = static_cast<float>(ui_.virtual_height());
             const gfx::Texture2D &button =
