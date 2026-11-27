@@ -152,7 +152,7 @@ void App::draw_map_style_pill() {
     }
 
     // Layer thumbnail, bottom left: the map itself is the button face.
-    const Rect layer(44.0f, h - 334.0f, 120.0f, 120.0f);
+    const Rect layer(44.0f, h - 164.0f, 120.0f, 120.0f);
     if (image_ready_) {
         const gfx::Texture2D &thumb =
             settings_.basemap == 1 ? basemap_terrain_ : basemap_imagery_;
@@ -776,7 +776,6 @@ void App::draw_globe_hud() {
 
     draw_city_labels();
     draw_center_reticle();
-    ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
     draw_map_style_pill();
     draw_layer_rail();
     draw_temperature_legend();
@@ -1329,18 +1328,23 @@ void App::draw_ambient() {
 void App::draw_boot() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    const float progress = std::min(1.0f, static_cast<float>(boot_elapsed_ / 2.2));
+    const float progress = std::min(1.0f, static_cast<float>(boot_elapsed_ / 3.2));
     if (boot_tex_.id) {
         // The artwork already carries the wordmark; the bar sits in the gap
         // between it and the Earth limb.
         const float cx = w * 0.5f;
         const float y = 300.0f;
-        ui_.rounded_rect({cx - 210, y, 420, 3}, 1.5f, hex(0xFFFFFF, 0.20f));
-        ui_.rounded_rect({cx - 210, y, 420 * progress, 3}, 1.5f, kAccent);
-        TextStyle cap = style(ui_.font_ui(), 9.0f, kMuted, 1);
+        ui_.rounded_rect({cx - 260, y - 6, 520, 16}, 8, hex(0x02050A, 0.55f));
+        ui_.rounded_rect({cx - 252, y, 504, 5}, 2.5f, hex(0xFFFFFF, 0.22f));
+        ui_.rounded_rect({cx - 252, y, 504 * progress, 5}, 2.5f, kAccent);
+        char pct[16];
+        std::snprintf(pct, sizeof(pct), "%d%%", static_cast<int>(progress * 100.0f));
+        ui_.text(style(ui_.font_semibold(), 9.0f, hex(0xEAFBFF, 0.9f), 1), pct,
+                 cx + 262, y - 2);
+        TextStyle cap = style(ui_.font_ui(), 9.5f, kMuted, 1);
         cap.align = 1;
         cap.max_width = w;
-        ui_.text(cap, "ASSEMBLING THE PLANET · OPEN DATA", 0, y + 18);
+        ui_.text(cap, "ASSEMBLING THE PLANET · OPEN DATA", 0, y + 22);
         return;
     }
     ui_.rect({0, 0, w, h}, hex(0x03070C));

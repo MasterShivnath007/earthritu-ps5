@@ -307,11 +307,17 @@ void App::update(const platform::Input &input, double dt) {
 
     if (boot_active_) {
         boot_elapsed_ += dt;
-        if (boot_elapsed_ > 2.2 || input.any_input || options_.platform.screenshot) boot_active_ = false;
+        if (boot_elapsed_ > 3.2 || (boot_elapsed_ > 1.5 && input.any_input) ||
+            options_.platform.screenshot)
+            boot_active_ = false;
         if (boot_active_) {
             idle_seconds_ = 0;
             return;
         }
+        // Leaving the loader must never land in the screensaver.
+        idle_seconds_ = 0;
+        hud_visible_ = true;
+        ambient_ = false;
     }
 
     const bool had_input = input.any_input || input.pressed || input.mouse_pressed ||
@@ -1179,6 +1185,9 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
     const float ry = 1.0f - (y + h) / vh * 2.0f;
     const float rw = w / vw * 2.0f;
     const float rh = h / vh * 2.0f;
+    GLboolean scissor = GL_FALSE;
+    glGetBooleanv(GL_SCISSOR_TEST, &scissor);
+    glDisable(GL_SCISSOR_TEST);
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1191,6 +1200,7 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
     image_quad_.draw();
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
 }
 
 void App::render() {
@@ -1329,7 +1339,7 @@ void App::render() {
                            (t_composite - t_earth) * 1000.0,
                            (t_ui - t_composite) * 1000.0);
 
-    if (!boot_active_ && screen_ != ScreenSettings && image_ready_) {
+    if (!boot_active_ && hud_visible_ && !ambient_ && screen_ != ScreenSettings && image_ready_) {
         const float vw = static_cast<float>(ui_.virtual_width());
         (void)vw;
         const float logo_h = 42.0f;
