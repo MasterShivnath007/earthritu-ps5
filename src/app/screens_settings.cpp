@@ -97,26 +97,28 @@ void App::draw_settings_hud() {
 
     // Page tabs sit at the top centre of the screen, under the Settings title,
     // like the two-pane search header.
-    const char *tabs[2] = {"PLANET · MAP · HOME", "EXPERIENCE · DATA"};
+    const char *tabs[2] = {"Map", "Experience"};
     float tab_w[2] = {0, 0};
     for (int page = 0; page < 2; ++page) {
-        tab_w[page] = ui_.text_width(ui_.font_semibold(), 12.0f, tabs[page]) + 14.0f;
+        const float spacing = 1.4f;
+        tab_w[page] = ui_.text_width(ui_.font_semibold(), 15.0f, tabs[page]) +
+                      spacing * static_cast<float>(std::strlen(tabs[page]));
     }
-    const float tab_total = tab_w[0] + tab_w[1] + 46.0f;
+    const float tab_total = tab_w[0] + tab_w[1] + 64.0f;
     float tab_x = w * 0.5f - tab_total * 0.5f;
     for (int page = 0; page < 2; ++page) {
         const bool on = settings_page_ == page;
-        TextStyle tab = style(ui_.font_semibold(), 12.0f, on ? kText : kDim);
-        tab.letter_spacing = 1.2f;
-        ui_.text(tab, tabs[page], tab_x, 118.0f);
-        if (on) ui_.rounded_rect({tab_x, 136.0f, tab_w[page] - 14.0f, 2.5f}, 1.2f, kAccent);
-        add_hit({tab_x - 6, 108.0f, tab_w[page], 34.0f}, [this, page] {
+        TextStyle tab = style(ui_.font_semibold(), 15.0f, on ? kText : kDim);
+        tab.letter_spacing = 1.4f;
+        ui_.text(tab, tabs[page], tab_x, 112.0f);
+        if (on) ui_.rounded_rect({tab_x, 135.0f, tab_w[page], 3.0f}, 1.5f, kAccent);
+        add_hit({tab_x - 8, 102.0f, tab_w[page] + 16, 38.0f}, [this, page] {
             settings_page_ = page;
             settings_focus_ = page * 10;
         });
-        tab_x += tab_w[page] + 32.0f;
+        tab_x += tab_w[page] + 64.0f;
     }
-    ui_.text(style(ui_.font_ui(), 10.0f, kDim, 2), "L1 / R1  PAGE", w - 44, 120);
+    ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), "L1 / R1  PAGE", w - 44, 118);
 
     // One highlight for the whole list, gliding between rows while the page is
     // stable.
@@ -174,7 +176,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.011 Beta2 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.011 Beta3 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -411,23 +413,30 @@ void App::draw_discover_modal() {
 void App::draw_help_modal() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    ui_.rect({0, 0, w, h}, hex(0x02060B, 0.76f));
-    const Rect panel((w - 1120) * 0.5f, (h - 740) * 0.5f - 10, 1120, 740);
-    ui_.panel(panel, 28, kPanel, kBorder);
+    ui_.rect({0, 0, w, h}, hex(0x020A14, 0.66f));
+    ui_.gradient_rect({0, 0, w, h}, hex(0x0A2C4A, 0.16f), hex(0x01050A, 0.50f));
+    const float panel_w = std::min(w - 96.0f, 1360.0f);
+    const float panel_h = std::min(h - 96.0f, 820.0f);
+    const Rect panel((w - panel_w) * 0.5f, (h - panel_h) * 0.5f, panel_w, panel_h);
+    ui_.panel(panel, 24, hex(0x071A2E, 0.70f), hex(0x6FD8FF, 0.20f));
     const bool credits = modal_ == ModalCredits;
-    ui_.text(style(ui_.font_semibold(), 9.5f, kAccent), credits ? "TRANSPARENCY" : "DUALSENSE",
-             panel.x + 36, panel.y + 28);
-    ui_.text(style(ui_.font_display_bold(), 30, kText), credits ? "Data sources & credits" : "Controls & craft",
-             panel.x + 36, panel.y + 46);
-    ui_.text(style(ui_.font_ui(), 11.5f, kMuted),
-             credits ? "Varuna is built from open data and open source. Nothing is hidden."
-                     : "Built to be read at 10 feet. Every action is reachable from the controller.",
-             panel.x + 36, panel.y + 90);
 
-    const float col1 = panel.x + 42;
-    const float col2 = panel.x + 576;
-    float y1 = panel.y + 132;
-    float y2 = panel.y + 132;
+    ui_.text(style(ui_.font_semibold(), 10.0f, kAccent), credits ? "TRANSPARENCY" : "DUALSENSE",
+             panel.x + 42, panel.y + 30);
+    ui_.text(style(ui_.font_display_bold(), 36, hex(0xF4FBFF), 0),
+             credits ? "Data sources & credits" : "Controls & craft", panel.x + 42,
+             panel.y + 48);
+    ui_.text(style(ui_.font_ui(), 13.0f, hex(0xA8C7DA, 0.9f), 0),
+             credits ? "EarthRitu is built from open data and open source. Nothing is hidden."
+                     : "Built to be read at 10 feet. Every action is reachable from the controller.",
+             panel.x + 42, panel.y + 96);
+
+    const float col1 = panel.x + 42.0f;
+    const float col2 = panel.x + panel_w * 0.5f + 12.0f;
+    const float label_offset = 108.0f;
+    const float col_w = panel_w * 0.5f - 60.0f;
+    float y1 = panel.y + 142.0f;
+    float y2 = panel.y + 142.0f;
     if (!credits) {
         struct Row { const char *glyph; const char *label; };
         const Row rows1[] = {
@@ -454,30 +463,32 @@ void App::draw_help_modal() {
             {"search", "Location search supports a keyboard"},
             {"info", "Data: Open-Meteo, EOX, OSM, Celestrak, adsb.lol"},
         };
+        auto draw_key = [&](const char *glyph, float x, float y) {
+            const std::string key = glyph;
+            if (key == "plane" || key == "satellite" || key == "moon" || key == "clock" ||
+                key == "search" || key == "info") {
+                ui_.circle(x + 16, y + 13, 15, hex(0xFFFFFF, 0.07f));
+                ui_.ring(x + 16, y + 13, 15, 1.0f, hex(0xFFFFFF, 0.18f));
+                ui_.icon(key.c_str(), x + 16, y + 13, 17, kAccent);
+            } else {
+                draw_prompt(x, y - 1, glyph, "");
+            }
+        };
         auto draw_rows = [&](const Row *rows, int count, float x, float &y) {
             for (int i = 0; i < count; ++i) {
-                if (std::string(rows[i].glyph) == "plane" || std::string(rows[i].glyph) == "satellite" ||
-                    std::string(rows[i].glyph) == "moon" || std::string(rows[i].glyph) == "clock" ||
-                    std::string(rows[i].glyph) == "search" || std::string(rows[i].glyph) == "info") {
-                    ui_.circle(x + 10, y + 10, 10, hex(0xFFFFFF, 0.06f));
-                    ui_.icon(rows[i].glyph, x + 10, y + 10, 12, kAccent);
-                } else {
-                    draw_prompt(x, y, rows[i].glyph, "");
-                }
-                const bool wide_key = std::string(rows[i].glyph) == "touchpad" ||
-                                      std::string(rows[i].glyph) == "options";
-                const float label_x = wide_key ? x + 52 : x + 32;
-                ui_.text(style(ui_.font_medium(), 11.5f, kText), rows[i].label, label_x, y + 2);
-                y += 43;
+                draw_key(rows[i].glyph, x, y);
+                ui_.text(style(ui_.font_medium(), 15.5f, hex(0xF4FBFF), 0), rows[i].label,
+                         Rect{x + label_offset, y - 1, col_w - label_offset, 28});
+                y += 48;
             }
         };
         draw_rows(rows1, 10, col1, y1);
         draw_rows(rows2, 10, col2, y2);
-        ui_.rounded_rect({panel.x + 36, panel.y + panel.h - 96, panel.w - 72, 1}, 0.5f,
-                         hex(0xFFFFFF, 0.06f));
-        ui_.text(style(ui_.font_ui(), 9.5f, kDim),
+        ui_.rounded_rect({panel.x + 42, panel.y + panel.h - 84, panel_w - 84, 1}, 0.5f,
+                         hex(0xFFFFFF, 0.07f));
+        ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.8f), 0),
                  "Tip: click a city label with the mouse. On the surface the right stick rotates the map heading.",
-                 panel.x + 36, panel.y + panel.h - 76);
+                 panel.x + 42, panel.y + panel.h - 64);
     } else {
         const char *lines1[] = {
             "Earth imagery — Solar System Scope (CC BY 4.0), based on NASA data.",
@@ -497,29 +508,28 @@ void App::draw_help_modal() {
             "Satellite propagation — SGP4/SDP4, public domain implementation.",
             "Map tile access — EOX::Maps public WMTS, with attribution.",
             "Nothing here is affiliated with or endorsed by Sony Interactive Entertainment.",
-            "Varuna stores settings and a tile cache on this console only.",
+            "EarthRitu stores settings and a tile cache on this console only.",
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
-            "License — GPL-3.0-or-later for Varuna's own source.",
-            "Build — 01.000.011 Beta2 (PPSA99060) · native PS5 homebrew.",
+            "License — GPL-3.0-or-later for EarthRitu's own source.",
+            "Build — 01.000.011 Beta3 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
-            ui_.circle(col1 + 4, y1 + 8, 1.8f, with_alpha(kAccent, 0.7f));
-            TextStyle text = style(ui_.font_ui(), 10.5f, with_alpha(kText, 0.85f));
-            text.max_width = 500;
-            ui_.text(text, lines1[i], col1 + 16, y1);
-            y1 += 38;
-            ui_.circle(col2 + 4, y2 + 8, 1.8f, with_alpha(kAccent, 0.7f));
-            text.max_width = 500;
-            ui_.text(text, lines2[i], col2 + 16, y2);
-            y2 += 38;
+            ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
+            TextStyle text = style(ui_.font_ui(), 12.5f, with_alpha(hex(0xF4FBFF), 0.88f));
+            text.max_width = col_w - 20;
+            ui_.text(text, lines1[i], col1 + 18, y1);
+            y1 += 42;
+            ui_.circle(col2 + 4, y2 + 9, 2.2f, with_alpha(kAccent, 0.75f));
+            text.max_width = col_w - 20;
+            ui_.text(text, lines2[i], col2 + 18, y2);
+            y2 += 42;
         }
     }
 
-    draw_prompt(panel.x + 36, panel.y + panel.h - 34, "circle", "Close");
-    draw_prompt(panel.x + 168, panel.y + panel.h - 34, "cross", "Close");
-    ui_.text(style(ui_.font_ui(), 8.5f, kDim, 2), "EARTHRITU · OPEN DATA · OPEN SOURCE",
-             panel.x + panel.w - 36, panel.y + panel.h - 30);
+    draw_prompt(panel.x + 42, panel.y + panel.h - 38, "circle", "Close");
+    ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2), "EARTHRITU · OPEN DATA · OPEN SOURCE",
+             panel.x + panel.w - 42, panel.y + panel.h - 32);
 }
 
 }  // namespace nimbus

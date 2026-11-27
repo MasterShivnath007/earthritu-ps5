@@ -927,7 +927,7 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
                              hex(0xEAF4FB, 0.92f));
         label_x = x + key_width + 12.0f;
     } else {
-        const float key_width = key == "touchpad" ? 60.0f : 40.0f;
+        const float key_width = key == "touchpad" ? 82.0f : 44.0f;
         const Rect pill(x, centre - 13, key_width, 26);
         ui_.rounded_rect(pill, 13, hex(0xFFFFFF, 0.10f));
         TextStyle key_style = style(ui_.font_semibold(), 10.5f, line, 1);
