@@ -138,7 +138,7 @@ void App::draw_map_style_pill() {
     // Search lens, directly under the wordmark and aligned with the rail.
     {
         const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
-        ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.58f));
+        ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.50f));
         ui_.ring(lens.x + 29, lens.y + 29, 28,
                  filter_nav_ && filter_focus_ == 5 ? 2.0f : 1.0f,
                  filter_nav_ && filter_focus_ == 5 ? with_alpha(kAccent, 0.95f)
@@ -328,13 +328,13 @@ void App::draw_layer_rail() {
         {"gauge", "Pressure", 2},
     };
 
-    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.58f));
+    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.50f));
     for (const auto &button : filters) {
         const bool active = settings_.weather_layer == button.slot;
         const bool focused = filter_nav_ && filter_focus_ == button.slot;
         const Rect rect(x, y, size, size);
         ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
-                   active ? hex(0x0E3B3A, 0.74f) : hex(0x04101A, 0.58f));
+                   active ? hex(0x0E3B3A, 0.68f) : hex(0x04101A, 0.50f));
         ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
@@ -364,7 +364,7 @@ void App::draw_layer_rail() {
         const bool focused = filter_nav_ && filter_focus_ == 3;
         const Rect rect(x, y, size, size);
         ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
-                   active ? hex(0x0E3B3A, 0.74f) : hex(0x04101A, 0.58f));
+                   active ? hex(0x0E3B3A, 0.68f) : hex(0x04101A, 0.50f));
         ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
@@ -635,16 +635,23 @@ void App::draw_city_labels() {
                        hex(0xFFC65C, 0.98f * capital_dots));
             ui_.ring(sx, sy, capital.territory ? 5.0f : 6.0f, 1.3f,
                      hex(0xFFE0A3, 0.55f * capital_dots));
+            if (!capital.territory) {
+                const float ray = 3.0f * capital_dots;
+                ui_.line(sx - 9, sy, sx - 9 + ray, sy, 1.4f, hex(0xFFE0A3, 0.8f * capital_dots));
+                ui_.line(sx + 9 - ray, sy, sx + 9, sy, 1.4f, hex(0xFFE0A3, 0.8f * capital_dots));
+                ui_.line(sx, sy - 9, sx, sy - 9 + ray, 1.4f, hex(0xFFE0A3, 0.8f * capital_dots));
+                ui_.line(sx, sy + 9 - ray, sx, sy + 9, 1.4f, hex(0xFFE0A3, 0.8f * capital_dots));
+            }
             if (names_alpha <= 0.02f) continue;
-            const float size = 15.5f;
+            const float size = 16.0f;
             const float width = ui_.text_width(ui_.font_bold(), size, capital.name);
-            const Rect box(sx + 7, sy - 31, width + 18, 27);
+            const Rect box(sx + 7, sy - 32, width + 18, 28);
             if (!free_space(box)) continue;
             used.push_back(box);
-            ui_.rounded_rect(box, 8, paper(0.66f * names_alpha));
-            ui_.rect({box.x, box.y + 4, 2.6f, box.h - 8}, hex(0xFFC65C, 0.95f * names_alpha));
-            ui_.text_shadowed(style(ui_.font_bold(), size, ink(0.99f * names_alpha)),
-                              capital.name, sx + 13, sy - 28, hex(0x000000, 0.35f * names_alpha));
+            ui_.rounded_rect(box, 8, paper(0.70f * names_alpha));
+            ui_.rect({box.x, box.y + 4, 2.8f, box.h - 8}, hex(0xFFC65C, 0.98f * names_alpha));
+            ui_.text(style(ui_.font_bold(), size, ink(0.99f * names_alpha)), capital.name,
+                     Rect{box.x + 13, box.y, box.w - 16, box.h});
         }
     }
 
@@ -652,7 +659,7 @@ void App::draw_city_labels() {
     // visible, names once the camera is close enough to read them.
     const float state_cap_dots = static_cast<float>(smoothstep(4.5e6, 3.0e6, camera_.height));
     if (state_cap_dots > 0.02f) {
-        const float names_alpha = static_cast<float>(smoothstep(2.4e6, 1.4e6, camera_.height));
+        const float names_alpha = static_cast<float>(smoothstep(3.2e6, 2.0e6, camera_.height));
         for (const StateCapital &capital : hub_.places().state_capitals()) {
             const Vec3 point = latlon_to_unit(capital.lat, capital.lon) *
                                static_cast<float>(kEarthRadius);
@@ -661,15 +668,20 @@ void App::draw_city_labels() {
             if (sx < 36 || sy < 110 || sx > ui_.virtual_width() - 36 ||
                 sy > ui_.virtual_height() - 70)
                 continue;
-            ui_.circle(sx, sy, 2.1f, hex(0x2FC7B4, 0.85f * state_cap_dots));
+            // State capitals get their own mark: a square inside a gold ring,
+            // distinct from the city dots and the country-capital star.
+            ui_.rect({sx - 2.4f, sy - 2.4f, 4.8f, 4.8f}, hex(0xFFD27A, 0.95f * state_cap_dots));
+            ui_.ring(sx, sy, 6.4f, 1.2f, hex(0xFFC65C, 0.55f * state_cap_dots));
             if (names_alpha <= 0.02f) continue;
-            const float size = 12.0f;
-            const float width = ui_.text_width(ui_.font_semibold(), size, capital.name);
-            const Rect box(sx + 3, sy - 22, width + 10, 19);
+            const float size = 15.5f;
+            const float width = ui_.text_width(ui_.font_bold(), size, capital.name);
+            const Rect box(sx + 6, sy - 29, width + 16, 26);
             if (!free_space(box)) continue;
             used.push_back(box);
-            ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.85f * names_alpha)),
-                              capital.name, sx + 8, sy - 21, paper(0.45f * names_alpha));
+            ui_.panel(box, 8, paper(0.55f * names_alpha),
+                      hex(0xFFC65C, 0.42f * names_alpha));
+            ui_.text(style(ui_.font_bold(), size, ink(0.94f * names_alpha)), capital.name,
+                     Rect{box.x + 8, box.y, box.w - 12, box.h});
         }
     }
 
@@ -696,8 +708,8 @@ void App::draw_city_labels() {
         ui_.circle(sx, sy, 2.6f, with_alpha(kAccent, 0.95f));
         ui_.ring(sx, sy, 5.0f, 1.2f, with_alpha(kAccent, 0.45f));
         ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, paper(0.55f));
-        ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.97f)), city->name,
-                          sx + 11, sy - 27, hex(0x000000, 0.25f));
+        ui_.text(style(ui_.font_semibold(), size, ink(0.97f)), city->name,
+                 Rect{sx + 11, sy - 30, width + 2, 25});
         if (settings_.weather_layer == 0 && hub_.grid().valid &&
             hub_.grid().covers(city->lat, city->lon)) {
             const float c = hub_.grid().sample(city->lat, city->lon, hub_.grid().temperature);
@@ -1345,19 +1357,20 @@ void App::draw_boot() {
     if (boot_tex_.id) {
         // The artwork already carries the wordmark; the bar sits in the gap
         // between it and the Earth limb.
+        // Simple loader: a thin white rectangular border with a blue fill.
         const float cx = w * 0.5f;
         const float y = 300.0f;
-        ui_.rounded_rect({cx - 260, y - 6, 520, 16}, 8, hex(0x02050A, 0.55f));
-        ui_.rounded_rect({cx - 252, y, 504, 5}, 2.5f, hex(0xFFFFFF, 0.22f));
-        ui_.rounded_rect({cx - 252, y, 504 * progress, 5}, 2.5f, kAccent);
-        char pct[16];
-        std::snprintf(pct, sizeof(pct), "%d%%", static_cast<int>(progress * 100.0f));
-        ui_.text(style(ui_.font_semibold(), 9.0f, hex(0xEAFBFF, 0.9f), 1), pct,
-                 cx + 262, y - 2);
-        TextStyle cap = style(ui_.font_ui(), 9.5f, kMuted, 1);
-        cap.align = 1;
-        cap.max_width = w;
-        ui_.text(cap, "ASSEMBLING THE PLANET · OPEN DATA", 0, y + 22);
+        const float bar_w = 560.0f, bar_h = 12.0f;
+        const Rect frame(cx - bar_w * 0.5f, y, bar_w, bar_h);
+        const Color edge = hex(0xFFFFFF, 0.72f);
+        ui_.rect({frame.x, frame.y, frame.w, 1.5f}, edge);
+        ui_.rect({frame.x, frame.y + frame.h - 1.5f, frame.w, 1.5f}, edge);
+        ui_.rect({frame.x, frame.y, 1.5f, frame.h}, edge);
+        ui_.rect({frame.x + frame.w - 1.5f, frame.y, 1.5f, frame.h}, edge);
+        const float fill_w = (bar_w - 5.0f) * progress;
+        if (fill_w > 0.5f)
+            ui_.rect({frame.x + 2.5f, frame.y + 2.5f, fill_w, bar_h - 5.0f},
+                     hex(0x2F8CFF, 0.95f));
         return;
     }
     ui_.rect({0, 0, w, h}, hex(0x03070C));

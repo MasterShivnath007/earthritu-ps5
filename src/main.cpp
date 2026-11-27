@@ -149,7 +149,15 @@ int main(int argc, char **argv) {
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
                 shader.use();
-                shader.set_vec4("uRect", -1.0f, -1.0f, 2.0f, 2.0f);
+                // Cover-fit exactly like the boot screen, so the artwork does
+                // not stretch when the animated loader takes over.
+                const float vw = static_cast<float>(std::max(1, options.platform.width));
+                const float vh = static_cast<float>(std::max(1, options.platform.height));
+                const float scale = std::max(vw / 3840.0f, vh / 2325.0f);
+                const float iw = 3840.0f * scale, ih = 2325.0f * scale;
+                const float x0 = (vw - iw) * 0.5f, y0 = (vh - ih) * 0.5f;
+                shader.set_vec4("uRect", x0 / vw * 2.0f - 1.0f,
+                                1.0f - (y0 + ih) / vh * 2.0f, iw / vw * 2.0f, ih / vh * 2.0f);
                 shader.set_int("uTex", 0);
                 shader.set_float("uAlpha", 1.0f);
                 shader.set_float("uRadius", 0.0f);
@@ -168,7 +176,7 @@ int main(int argc, char **argv) {
         nimbus::platform::shutdown();
         return 1;
     }
-    std::fprintf(stderr, "[app] EarthRitu 01.000.010 Beta5\n");
+    std::fprintf(stderr, "[app] EarthRitu 01.000.010 Beta6\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;
