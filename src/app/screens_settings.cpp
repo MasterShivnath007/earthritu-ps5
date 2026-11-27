@@ -79,9 +79,9 @@ void App::draw_settings_hud() {
     const float h = ui_.virtual_height();
     // The map stays alive behind the settings: a translucent scrim and frosted
     // glass panels carry the text instead of an opaque sheet.
-    ui_.rect({0, 0, w, h}, hex(0x020A14, 0.56f));
-    ui_.gradient_rect({0, 0, w, h}, hex(0x0A2C4A, 0.22f), hex(0x01050A, 0.62f));
-    ui_.rounded_rect_gradient({0, 0, w, 280}, 0, hex(0x07131F, 0.72f), hex(0x07131F, 0.0f));
+    ui_.rect({0, 0, w, h}, hex(0x020A14, 0.38f));
+    ui_.gradient_rect({0, 0, w, h}, hex(0x0A2C4A, 0.12f), hex(0x01050A, 0.42f));
+    ui_.rounded_rect_gradient({0, 0, w, 280}, 0, hex(0x07131F, 0.58f), hex(0x07131F, 0.0f));
     draw_brand(44, 26, 1.0f);
     ui_.text(style(ui_.font_semibold(), 9.5f, kAccent), "CONTROL ROOM", 44, 96);
     ui_.text(style(ui_.font_display_bold(), 35, kText), "Settings", 44, 114);
@@ -93,8 +93,8 @@ void App::draw_settings_hud() {
     const float panel_h = 650;
     const Rect left_panel(56, panel_top, w * 0.5f - 84, panel_h);
     const Rect right_panel(w * 0.5f + 28, panel_top, w * 0.5f - 84, panel_h);
-    ui_.panel(left_panel, 18, hex(0x071A2E, 0.76f), hex(0x6FD8FF, 0.22f));
-    ui_.panel(right_panel, 18, hex(0x071A2E, 0.76f), hex(0x6FD8FF, 0.22f));
+    ui_.panel(left_panel, 18, hex(0x071A2E, 0.62f), hex(0x6FD8FF, 0.20f));
+    ui_.panel(right_panel, 18, hex(0x071A2E, 0.62f), hex(0x6FD8FF, 0.20f));
     ui_.text(style(ui_.font_semibold(), 9.0f, kDim), "PLANET · MAP · HOME", left_panel.x + 20,
              panel_top + 16);
     ui_.text(style(ui_.font_semibold(), 8.5f, kDim), "EXPERIENCE · DATA", right_panel.x + 20,
@@ -154,7 +154,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.010 Beta3 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.010 Beta4 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -481,7 +481,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for Varuna's own source.",
-            "Build — 01.000.010 Beta3 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.010 Beta4 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 8, 1.8f, with_alpha(kAccent, 0.7f));
