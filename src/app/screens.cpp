@@ -411,17 +411,29 @@ void App::draw_scale_bar() {
     const float x1 = w - 48.0f;
     const float x0 = x1 - px;
     const float y = h - 86.0f;
-    ui_.rounded_rect({x0 - 12, y - 22, px + 24, 34}, 8, hex(0x02050A, 0.58f));
-    const Color ink = hex(0xFFFFFF, 0.80f);
-    ui_.line(x0, y, x1, y, 1.4f, ink);
-    ui_.line(x0, y - 4, x0, y + 4, 1.4f, ink);
-    ui_.line(x1, y - 4, x1, y + 4, 1.4f, ink);
+    char zoom[64];
+    const bool max_zoom = camera_.height <= 1.02e6;
+    if (max_zoom)
+        std::snprintf(zoom, sizeof(zoom), "MAX ZOOM · 1000 KM");
+    else
+        std::snprintf(zoom, sizeof(zoom), "ZOOM %.0f KM", camera_.height / 1000.0);
     char label[32];
     if (distance >= 1000.0)
         std::snprintf(label, sizeof(label), "%.0f km", distance / 1000.0);
     else
         std::snprintf(label, sizeof(label), "%.0f m", distance);
+    const float zoom_w = ui_.text_width(ui_.font_semibold(), 9.0f, zoom);
     const float tw = ui_.text_width(ui_.font_ui(), 9.5f, label);
+    const float panel_w = std::max(px, std::max(zoom_w, tw)) + 24.0f;
+    const float panel_x = x0 + (px - panel_w) * 0.5f;
+    ui_.rounded_rect({panel_x, y - 40, panel_w, 56}, 8, hex(0x02050A, 0.60f));
+    const Color ink = hex(0xFFFFFF, 0.80f);
+    ui_.line(x0, y, x1, y, 1.4f, ink);
+    ui_.line(x0, y - 4, x0, y + 4, 1.4f, ink);
+    ui_.line(x1, y - 4, x1, y + 4, 1.4f, ink);
+    ui_.text(style(ui_.font_semibold(), 9.0f,
+                   max_zoom ? hex(0x6EE7D8, 0.95f) : hex(0xBFD9E6, 0.85f), 0),
+             zoom, x0 + (px - zoom_w) * 0.5f, y - 36);
     ui_.text(style(ui_.font_ui(), 9.5f, hex(0xFFFFFF, 0.85f), 0), label,
              x0 + (px - tw) * 0.5f, y - 19);
 }
