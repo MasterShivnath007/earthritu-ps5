@@ -151,7 +151,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "VARUNA 01.000.009 Beta2 · PPSA99060", w - 64, footer + 22);
+             "EARTH RITU 01.000.009 Beta3 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -162,7 +162,7 @@ void App::draw_location_modal() {
     const float panel_h = 760;
     const Rect panel((w - panel_w) * 0.5f, (h - panel_h) * 0.5f - 18, panel_w, panel_h);
     ui_.panel(panel, 28, kPanel, kBorder);
-    ui_.text(style(ui_.font_semibold(), 9.5f, kAccent), "VARUNA · HOME",
+    ui_.text(style(ui_.font_semibold(), 9.5f, kAccent), "EARTH RITU · HOME",
              panel.x + 36, panel.y + 30);
     ui_.text(style(ui_.font_display_bold(), 34, kText),
              location_for_home_ ? "Choose your home sky" : "Fly somewhere", panel.x + 36,
@@ -478,7 +478,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for Varuna's own source.",
-            "Build — 01.000.009 Beta2 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.009 Beta3 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 8, 1.8f, with_alpha(kAccent, 0.7f));
@@ -495,7 +495,7 @@ void App::draw_help_modal() {
 
     draw_prompt(panel.x + 36, panel.y + panel.h - 34, "circle", "Close");
     draw_prompt(panel.x + 168, panel.y + panel.h - 34, "cross", "Close");
-    ui_.text(style(ui_.font_ui(), 8.5f, kDim, 2), "VARUNA · OPEN DATA · OPEN SOURCE",
+    ui_.text(style(ui_.font_ui(), 8.5f, kDim, 2), "EARTH RITU · OPEN DATA · OPEN SOURCE",
              panel.x + panel.w - 36, panel.y + panel.h - 30);
 }
 

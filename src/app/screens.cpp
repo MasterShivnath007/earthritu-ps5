@@ -64,9 +64,9 @@ void App::draw_brand(float x, float y, float scale) {
     ui_.line(x + 3 * scale, y + 20 * scale, x + 26 * scale, y + 7 * scale, 1.1f * scale,
              with_alpha(mark, 0.8f));
     ui_.circle(x + 27 * scale, y + 5 * scale, 2.1f * scale, hex(0xE9FFFC));
-    TextStyle word = style(ui_.font_display_bold(), 23 * scale, kText);
-    word.letter_spacing = 2.2f * scale;
-    ui_.text(word, "VARUNA", x + 36 * scale, y - 1 * scale);
+    TextStyle word = style(ui_.font_display_bold(), 21 * scale, kText);
+    word.letter_spacing = 1.6f * scale;
+    ui_.text(word, "EARTH RITU", x + 36 * scale, y - 1 * scale);
     TextStyle sub = style(ui_.font_medium(), 8.5f * scale, kAccent);
     sub.letter_spacing = 1.7f * scale;
     ui_.text(sub, "REAL-TIME WEATHER AND STORMS", x + 37 * scale, y + 27 * scale);
@@ -1197,11 +1197,11 @@ void App::draw_boot() {
     ui_.circle(cx, cy - 42, 8, with_alpha(kAccent, 0.9f * alpha));
     ui_.line(cx - 58, cy - 29, cx + 58, cy - 55, 1.1f, with_alpha(kAccent, 0.45f * alpha));
     ui_.circle(cx + 61, cy - 56, 2.8f, with_alpha(hex(0xE9FFFC), alpha));
-    TextStyle title = style(ui_.font_display_bold(), 48, with_alpha(kText, alpha));
-    title.letter_spacing = 6.0f;
+    TextStyle title = style(ui_.font_display_bold(), 44, with_alpha(kText, alpha));
+    title.letter_spacing = 4.0f;
     title.align = 1;
     title.max_width = w;
-    ui_.text(title, "VARUNA", 0, cy + 38);
+    ui_.text(title, "EARTH RITU", 0, cy + 38);
     TextStyle sub = style(ui_.font_medium(), 10, with_alpha(kAccent, 0.75f * alpha));
     sub.letter_spacing = 2.2f;
     sub.align = 1;

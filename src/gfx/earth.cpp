@@ -1013,32 +1013,6 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // from a different source mosaic, so whole tiles sit at different
         // brightness.  Drawing them against one global reference removes those
         // rectangular steps without touching the imagery itself.
-        {
-            double wr = 0, wg = 0, wb = 0, lr = 0, lg = 0, lb = 0;
-            int wn = 0, ln = 0;
-            const size_t pixels = static_cast<size_t>(item.width) * item.height;
-            for (size_t i = 0; i < pixels; i += 17) {
-                const uint8_t *p = &item.pixels[i * 4];
-                const int r = p[0], g = p[1], b = p[2];
-                if (b > r + 15 && g > r + 10) {
-                    wr += r; wg += g; wb += b; ++wn;
-                } else {
-                    lr += r; lg += g; lb += b; ++ln;
-                }
-            }
-            if (wn > 0) {
-                slot.water_mean[0] = static_cast<float>(wr / wn / 255.0);
-                slot.water_mean[1] = static_cast<float>(wg / wn / 255.0);
-                slot.water_mean[2] = static_cast<float>(wb / wn / 255.0);
-                slot.has_water = true;
-            }
-            if (ln > 0) {
-                slot.land_mean[0] = static_cast<float>(lr / ln / 255.0);
-                slot.land_mean[1] = static_cast<float>(lg / ln / 255.0);
-                slot.land_mean[2] = static_cast<float>(lb / ln / 255.0);
-                slot.has_land = true;
-            }
-        }
         // One texture per tile, no mipmap chain.  The atlas experiment made
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.
@@ -1167,26 +1141,9 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
         tile_shader_.set_vec2("uUVOrigin", u0, v0);
         tile_shader_.set_vec2("uUVScale", du, du);
-        // Terrain reference tones: one water, one land, identical for every
-        // tile at every zoom.  Imagery keeps its natural colours.
-        float wg[3] = {1, 1, 1};
-        float lg[3] = {1, 1, 1};
-        static const bool tone_off = std::getenv("NIMBUS_NO_TONE") != nullptr;
-        if (!tone_off && basemap_ == 1) {
-            const float target_water[3] = {0.36f, 0.71f, 0.71f};
-            const float target_land[3] = {0.72f, 0.72f, 0.72f};
-            for (int c = 0; c < 3; ++c) {
-                if (found->second.has_water && found->second.water_mean[c] > 0.02f)
-                    wg[c] = std::clamp(target_water[c] / found->second.water_mean[c], 0.45f,
-                                       2.20f);
-                if (found->second.has_land && found->second.land_mean[c] > 0.02f)
-                    lg[c] = std::clamp(target_land[c] / found->second.land_mean[c], 0.45f,
-                                       2.20f);
-            }
-        }
-        tile_shader_.set_vec3("uWaterGain", wg[0], wg[1], wg[2]);
-        tile_shader_.set_vec3("uLandGain", lg[0], lg[1], lg[2]);
-        tile_shader_.set_vec3("uOceanColor", 0.07f, 0.19f, 0.33f);
+        // One deep-ocean reference for every imagery tile.  Applied only to
+        // dark water pixels, so the coast keeps its sediment and shelf detail.
+        tile_shader_.set_vec3("uDeepColor", 0.05f, 0.16f, 0.30f);
         tile_shader_.set_float("uFlatMap", basemap_ == 1 ? 1.0f : 0.0f);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
