@@ -1185,8 +1185,9 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
     const float ry = 1.0f - (y + h) / vh * 2.0f;
     const float rw = w / vw * 2.0f;
     const float rh = h / vh * 2.0f;
-    GLboolean scissor = GL_FALSE;
-    glGetBooleanv(GL_SCISSOR_TEST, &scissor);
+    // Never restore a stale clip: the UI batch flushes later and would be
+    // clipped to whatever box happened to be active here (which hid the whole
+    // HUD on the console).  Leave scissor off; the UI enables it per command.
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
@@ -1201,7 +1202,7 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
     image_quad_.draw();
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
-    if (scissor) glEnable(GL_SCISSOR_TEST);
+    glDisable(GL_SCISSOR_TEST);
 }
 
 void App::render() {
@@ -1285,6 +1286,7 @@ void App::render() {
     }
     const double t_composite = platform::monotonic_seconds();
     ui_.flush_atlas();
+    glDisable(GL_SCISSOR_TEST);
     ui_.begin(window_w, window_h);
     hits_.clear();
     label_rects_.clear();
