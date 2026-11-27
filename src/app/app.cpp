@@ -1177,7 +1177,7 @@ void App::request_current_location_weather() {
 }
 
 void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
-                     float alpha) {
+                     float alpha, float radius) {
     if (!texture.id || !image_shader_.valid() || !image_quad_.vertex_count) return;
     const float vw = std::max(1.0f, static_cast<float>(ui_.virtual_width()));
     const float vh = std::max(1.0f, static_cast<float>(ui_.virtual_height()));
@@ -1195,6 +1195,7 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
     image_shader_.set_vec4("uRect", rx, ry, rw, rh);
     image_shader_.set_int("uTex", 0);
     image_shader_.set_float("uAlpha", alpha);
+    image_shader_.set_float("uRadius", radius);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture.id);
     image_quad_.draw();

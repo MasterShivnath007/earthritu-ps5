@@ -157,7 +157,7 @@ private:
     void draw_scale_bar();
     void draw_temperature_legend();
     void draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
-                    float alpha);
+                    float alpha, float radius = 0.0f);
     gfx::Color ink(float alpha) const;
     gfx::Color paper(float alpha) const;
     void draw_center_reticle();
