@@ -475,7 +475,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     // the show, so particles are deliberately sparse and fine.
     std::mt19937 rng(0x51a7b00bu);
     std::uniform_real_distribution<float> random(0.0f, 1.0f);
-    particles_.resize(7000);
+    particles_.resize(14000);
     for (auto &p : particles_) {
         p.lat = std::asin(2.0f * random(rng) - 1.0f) / static_cast<float>(kDeg);
         p.lon = random(rng) * 360.0f - 180.0f;
@@ -1399,7 +1399,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     update_particles(dt);
     const float offset = static_cast<float>(clamp(camera.height * 0.0011, 4.0, 9000.0));
     const float radius = static_cast<float>(kEarthRadius) + offset;
-    const float tail_seconds = static_cast<float>(clamp(camera.height / 500000.0, 1.5, 16.0));
+    const float tail_seconds = static_cast<float>(clamp(camera.height / 380000.0, 2.0, 22.0));
     const float altitude_fade =
         0.42f + 0.58f * (1.0f - static_cast<float>(smoothstep(2.0e6, 10.0e6, camera.height)));
     wind_lines_.begin();
@@ -1408,9 +1408,9 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         weather_.wind_at(p.lat, p.lon, u, v);
         const float speed = std::sqrt(u * u + v * v);
         const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
-        double tail_lat = p.lat - v * 1200.0f * tail_seconds / static_cast<float>(kEarthRadius) /
+        double tail_lat = p.lat - v * 1800.0f * tail_seconds / static_cast<float>(kEarthRadius) /
                                        static_cast<float>(kDeg);
-        double tail_lon = p.lon - u * 1200.0f * tail_seconds /
+        double tail_lon = p.lon - u * 1800.0f * tail_seconds /
                                        static_cast<float>(kEarthRadius * std::cos(p.lat * kDeg)) /
                                        static_cast<float>(kDeg);
         if (tail_lat > 89) tail_lat = 89;
@@ -1419,9 +1419,10 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         if (tail_lon < -180) tail_lon += 360;
         const Vec3 a = latlon_to_unit(tail_lat, tail_lon) * radius;
         const Vec3 b = latlon_to_unit(p.lat, p.lon) * radius;
-        const float alpha = (0.22f + 0.62f * t) * altitude_fade;
-        const float ca[] = {a.x, a.y, a.z, 0.55f + 0.38f * t, 0.95f, 0.86f, alpha * 0.15f};
-        const float cb[] = {b.x, b.y, b.z, 0.65f + 0.30f * t, 1.0f, 0.90f, alpha};
+        const float alpha = (0.30f + 0.65f * t) * altitude_fade;
+        const float ca[] = {a.x, a.y, a.z, 0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f,
+                            alpha * 0.12f};
+        const float cb[] = {b.x, b.y, b.z, 0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
         wind_lines_.add_colored(ca, ca + 3, cb, cb + 3);
     }
     glEnable(GL_DEPTH_TEST);
@@ -1435,7 +1436,17 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     line_shader_.set_float("uAlpha", 1.0f);
     line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     line_shader_.set_float("uColorMix", 0.0f);
-    wind_lines_.flush();
+    // Two extra offset passes give the streamlines a visible width at TV
+    // distance; a single one-pixel core all but disappeared over bright tiles.
+    const float px_x = 2.0f / std::max(1, camera.viewport_w);
+    const float px_y = 2.0f / std::max(1, camera.viewport_h);
+    const float offsets[3][2] = {{0.0f, 0.0f}, {1.1f, 0.0f}, {0.0f, 1.1f}};
+    for (int pass = 0; pass < 3; ++pass) {
+        line_shader_.set_vec2("uNdcOffset", offsets[pass][0] * px_x, offsets[pass][1] * px_y);
+        line_shader_.set_float("uAlpha", pass == 0 ? 1.0f : 0.55f);
+        wind_lines_.flush();
+    }
+    line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
 }

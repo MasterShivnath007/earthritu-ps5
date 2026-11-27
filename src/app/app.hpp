@@ -73,6 +73,8 @@ private:
         float max_h = 0;
     };
     std::vector<WaterName> water_names_;
+    int filter_focus_ = 0;   // 0 temp, 1 rain, 2 pressure, 3 wind
+    bool filter_nav_ = false;
     // Wordmark and boot artwork are drawn as textured quads; the UI batch only
     // carries glyphs and solid shapes.
     gfx::Texture2D logo_tex_;
@@ -151,6 +153,7 @@ private:
     void draw_layer_rail();
     void draw_city_labels();
     void draw_scale_bar();
+    void draw_temperature_legend();
     void draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
                     float alpha);
     gfx::Color ink(float alpha) const;

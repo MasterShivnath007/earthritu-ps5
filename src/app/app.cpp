@@ -391,13 +391,12 @@ void App::handle_global(const platform::Input &input) {
     }
     if (input.pressed & platform::BtnTouchpad) reset_view(true);
     if ((input.pressed & platform::BtnTriangle) && screen_ == ScreenGlobe) {
-        if (ambient_) {
-            ambient_ = false;
-            hud_visible_ = true;
-        } else {
-            hud_visible_ = !hud_visible_;
-            if (hud_visible_) toast("Interface on");
-        }
+        ambient_ = false;
+        hud_visible_ = true;
+        modal_ = ModalLocation;
+        location_keyboard_ = false;
+        location_query_.clear();
+        location_results_.clear();
     }
     if (screen_ != ScreenSettings && modal_ == ModalNone) {
     }
@@ -546,31 +545,27 @@ void App::handle_globe(const platform::Input &input, double dt) {
     if (input.key_up) camera_.pan_pixels(0, -620.0f * dt);
     if (input.key_down) camera_.pan_pixels(0, 620.0f * dt);
 
+    // Left/right is the quick map switch; up/down walks the filter rail.
     if (input.pressed & platform::BtnLeft) {
-        settings_.weather_layer -= 1;
-        if (settings_.weather_layer < -1) settings_.weather_layer = 2;
-        settings_dirty_ = true;
-        apply_settings();
-        toast(layer_name(settings_.weather_layer));
-    }
-    if (input.pressed & platform::BtnRight) {
-        settings_.weather_layer += 1;
-        if (settings_.weather_layer > 2) settings_.weather_layer = -1;
-        settings_dirty_ = true;
-        apply_settings();
-        toast(layer_name(settings_.weather_layer));
-    }
-    if (input.pressed & platform::BtnUp) {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
         apply_settings();
         toast(basemap_name(settings_.basemap));
     }
-    if (input.pressed & platform::BtnDown) {
-        settings_.basemap = (settings_.basemap + 1) % 4;
+    if (input.pressed & platform::BtnRight) {
+        settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
         apply_settings();
         toast(basemap_name(settings_.basemap));
+    }
+    if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
+        const int step = (input.pressed & platform::BtnDown) ? 1 : 3;
+        if (!filter_nav_) {
+            filter_nav_ = true;
+            filter_focus_ = settings_.weather_layer >= 0 ? settings_.weather_layer : 0;
+        } else {
+            filter_focus_ = (filter_focus_ + step) % 4;
+        }
     }
     if (input.pressed & platform::BtnSquare) {
         settings_.wind_layer = !settings_.wind_layer;
@@ -579,6 +574,21 @@ void App::handle_globe(const platform::Input &input, double dt) {
         toast(settings_.wind_layer ? "Wind streamlines on" : "Wind streamlines off");
     }
     if (input.pressed & platform::BtnCross) {
+        if (filter_nav_) {
+            if (filter_focus_ < 3) {
+                settings_.weather_layer =
+                    settings_.weather_layer == filter_focus_ ? -1 : filter_focus_;
+                toast(layer_name(settings_.weather_layer));
+            } else {
+                settings_.wind_layer = !settings_.wind_layer;
+                toast(settings_.wind_layer ? "Wind on" : "Wind off");
+            }
+            settings_dirty_ = true;
+            apply_settings();
+            filter_nav_ = false;
+            platform::set_rumble(0.2f, 0.25f);
+            return;
+        }
         const City *city = nearest_city_to_center(camera_.height > 1500000.0 ? 8.0 : 2.2);
         if (city) {
             focus_city(*city, true);
@@ -588,11 +598,11 @@ void App::handle_globe(const platform::Input &input, double dt) {
         }
     }
     if (input.pressed & platform::BtnCircle) {
-        if (camera_.height < 2500000.0) {
-            fly_to(camera_.lat, camera_.lon, 12000.0, 0.0, 2.2);
+        if (filter_nav_) {
+            filter_nav_ = false;
         } else {
-            const City *city = nearest_city_to_center(10.0);
-            if (city) focus_city(*city, false);
+            hud_visible_ = !hud_visible_;
+            if (!hud_visible_) ambient_ = true;
         }
     }
     if (input.buttons & platform::BtnL3) {
@@ -711,7 +721,7 @@ std::string App::latlon_string(double lat, double lon) const {
 std::string App::layer_name(int layer) const {
     switch (layer) {
         case 0: return "Temperature";
-        case 1: return "Humidity";
+        case 1: return "Rainfall";
         case 2: return "Pressure";
         default: return "Weather off";
     }

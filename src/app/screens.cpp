@@ -57,6 +57,28 @@ Color pressure_gradient(float t) {
 
 }  // namespace
 
+gfx::Color temperature_colour(float celsius) {
+    const float stops_t[7] = {-30.0f, -10.0f, 0.0f, 10.0f, 20.0f, 30.0f, 50.0f};
+    const gfx::Color stops_c[7] = {gfx::hex(0x6A3FB5), gfx::hex(0x2E6FD0), gfx::hex(0x35C6C9),
+                                   gfx::hex(0x63D68B), gfx::hex(0xF0D64C), gfx::hex(0xF08A2E),
+                                   gfx::hex(0xB0122E)};
+    if (celsius <= stops_t[0]) return stops_c[0];
+    for (int i = 1; i < 7; ++i) {
+        if (celsius <= stops_t[i]) {
+            const float t = (celsius - stops_t[i - 1]) / (stops_t[i] - stops_t[i - 1]);
+            return mix(stops_c[i - 1], stops_c[i], t);
+        }
+    }
+    return stops_c[6];
+}
+
+std::string temperature_text(float celsius, bool use_celsius) {
+    char buffer[16];
+    if (use_celsius) std::snprintf(buffer, sizeof(buffer), "%.0f°", celsius);
+    else std::snprintf(buffer, sizeof(buffer), "%.0f°", celsius * 9.0f / 5.0f + 32.0f);
+    return buffer;
+}
+
 void App::draw_brand(float x, float y, float scale) {
     const Color mark = hex(0x6EE7D8);
     ui_.ring(x + 14 * scale, y + 14 * scale, 11 * scale, 1.6f * scale, mark);
@@ -112,8 +134,10 @@ void App::draw_screen_title(const std::string &eyebrow, const std::string &title
 }
 
 void App::draw_map_style_pill() {
-    const Rect rect(44, 108, 356, 46);
-    ui_.panel(rect, 23, hex(0x0A151F, 0.86f), kBorder);
+    const float w = ui_.virtual_width();
+    const float h = ui_.virtual_height();
+    const Rect rect(w - 48.0f - 320.0f, h - 152.0f, 320.0f, 46.0f);
+    ui_.panel(rect, 23, hex(0x0A151F, 0.88f), kBorder);
     const char *icon = settings_.map_style == 0 ? "satellite" : settings_.map_style == 1 ? "layers" : "globe";
     ui_.icon(icon, rect.x + 22, rect.y + 23, 17, kAccent);
     TextStyle label = style(ui_.font_semibold(), 12.0f, kText);
@@ -127,14 +151,11 @@ void App::draw_map_style_pill() {
     ui_.text(alt, altitude, rect.x + 196, rect.y + 14);
     ui_.icon("chevron-down", rect.x + rect.w - 20, rect.y + 23, 14, kDim);
     add_hit(rect, [this] {
-        settings_.map_style = (settings_.map_style + 1) % 4;
+        settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
         apply_settings();
-        toast(map_style_name(settings_.map_style));
+        toast(basemap_name(settings_.basemap));
     });
-    if (camera_.height < 2500000.0 && earth_.tile_stats().pending > 0) {
-        ui_.spinner(rect.x + rect.w + 18, rect.y + 18, 7, frame_phase_ * 3.2f, kAccent);
-    }
 }
 
 void App::draw_weather_card(const Rect &rect) {
@@ -277,54 +298,85 @@ void App::draw_weather_card(const Rect &rect) {
 
 void App::draw_layer_rail() {
     const float w = ui_.virtual_width();
+    const float h = ui_.virtual_height();
     const float size = 54.0f;
     const float gap = 12.0f;
-    const float x = w - 48.0f - size;
-    float y = 210.0f;
+    const float x = 48.0f;
+    const float group_h = size * 3 + gap * 2;
+    float y = h * 0.5f - (group_h + gap * 2 + size) * 0.5f;
 
     struct LayerButton {
         const char *icon;
         const char *label;
-        int layer;   // 0..2 field, -1 wind
+        int slot;  // 0..2 layer, 3 wind
     };
-    const LayerButton buttons[] = {
+    const LayerButton filters[] = {
         {"thermometer", "Temperature", 0},
-        {"wind", "Wind", -1},
-        {"droplets", "Humidity", 1},
+        {"droplets", "Rainfall", 1},
         {"gauge", "Pressure", 2},
     };
 
-    for (const auto &button : buttons) {
-        const bool active =
-            button.layer < 0 ? settings_.wind_layer : settings_.weather_layer == button.layer;
+    // The three forecast layers live in one translucent group; wind sits apart.
+    ui_.rounded_rect({x - 12, y - 12, size + 24, group_h + 24}, 16, hex(0x02050A, 0.55f));
+    for (const auto &button : filters) {
+        const bool active = settings_.weather_layer == button.slot;
+        const bool focused = filter_nav_ && filter_focus_ == button.slot;
         const Rect rect(x, y, size, size);
-        if (active) {
-            ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f, hex(0x0E3B3A, 0.92f));
-            ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1, 1.2f,
-                     with_alpha(kAccent, 0.85f));
-        } else {
-            ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f, hex(0x04101A, 0.72f));
-            ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1, 1.0f,
-                     hex(0xFFFFFF, 0.10f));
-        }
+        ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
+                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.78f));
+        ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
+                 focused ? 2.0f : 1.0f,
+                 focused ? with_alpha(kAccent, 0.95f)
+                         : (active ? with_alpha(kAccent, 0.8f) : hex(0xFFFFFF, 0.10f)));
         ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f, 20,
-                 active ? hex(0xEAFFFB) : hex(0x9FB6C6));
-        add_hit(rect, [this, layer = button.layer] {
-            if (layer < 0) {
-                settings_.wind_layer = !settings_.wind_layer;
-                toast(settings_.wind_layer ? "Wind on" : "Wind off");
-            } else if (settings_.weather_layer == layer) {
-                settings_.weather_layer = -1;
-                toast("Layer off");
-            } else {
-                settings_.weather_layer = layer;
-                toast(layer == 0 ? "Temperature" : layer == 1 ? "Humidity" : "Pressure");
-            }
+                 active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
+        if (filter_nav_) {
+            const float text_w = ui_.text_width(ui_.font_semibold(), 12.0f, button.label);
+            const Rect pill(x + size + 10, y + 13, text_w + 22, 28);
+            ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
+            ui_.text(style(ui_.font_semibold(), 12.0f,
+                           focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
+                     button.label, pill.x + 11, pill.y + 7);
+        }
+        add_hit(rect, [this, slot = button.slot, label = button.label] {
+            settings_.weather_layer = settings_.weather_layer == slot ? -1 : slot;
             settings_dirty_ = true;
             apply_settings();
+            toast(settings_.weather_layer < 0 ? "Layer off" : label);
+            filter_nav_ = false;
         });
         y += size + gap;
     }
+
+    y += gap;  // separate the wind toggle from the forecast group
+    {
+        const bool active = settings_.wind_layer;
+        const bool focused = filter_nav_ && filter_focus_ == 3;
+        const Rect rect(x, y, size, size);
+        ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
+                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.78f));
+        ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
+                 focused ? 2.0f : 1.0f,
+                 focused ? with_alpha(kAccent, 0.95f)
+                         : (active ? with_alpha(kAccent, 0.8f) : hex(0xFFFFFF, 0.10f)));
+        ui_.icon("wind", x + size * 0.5f, y + size * 0.5f, 20,
+                 active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
+        if (filter_nav_) {
+            const Rect pill(x + size + 10, y + 13, 78, 28);
+            ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
+            ui_.text(style(ui_.font_semibold(), 12.0f,
+                           focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
+                     "Wind", pill.x + 11, pill.y + 7);
+        }
+        add_hit(rect, [this] {
+            settings_.wind_layer = !settings_.wind_layer;
+            settings_dirty_ = true;
+            apply_settings();
+            toast(settings_.wind_layer ? "Wind on" : "Wind off");
+            filter_nav_ = false;
+        });
+    }
+    (void)w;
 }
 
 gfx::Color App::ink(float alpha) const {
@@ -359,6 +411,33 @@ void App::draw_scale_bar() {
     else
         std::snprintf(label, sizeof(label), "%.0f m", distance);
     ui_.text(style(ui_.font_ui(), 9.5f, hex(0xFFFFFF, 0.85f), 1), label, x0, y - 19);
+}
+
+void App::draw_temperature_legend() {
+    if (settings_.weather_layer != 0 || !hub_.grid().valid) return;
+    const float h = ui_.virtual_height();
+    const float bar_w = 300.0f;
+    const float x = 48.0f;
+    const float y = h - 96.0f;
+    ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
+    ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 1),
+             settings_.celsius ? "°C" : "°F", x, y - 22);
+    const int segments = 9;
+    const float seg_w = bar_w / segments;
+    for (int i = 0; i < segments; ++i) {
+        const float t0 = -30.0f + (80.0f * i) / segments;
+        const float t1 = -30.0f + (80.0f * (i + 1)) / segments;
+        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7}, temperature_colour(t0),
+                          temperature_colour(t1));
+    }
+    for (int v = -30; v <= 50; v += 10) {
+        const float px = x + (v + 30.0f) / 80.0f * bar_w;
+        const float label = settings_.celsius ? static_cast<float>(v)
+                                              : v * 9.0f / 5.0f + 32.0f;
+        char buf[8];
+        std::snprintf(buf, sizeof(buf), "%.0f", label);
+        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 1), buf, px - 6, y + 12);
+    }
 }
 
 void App::draw_city_labels() {
@@ -592,6 +671,16 @@ void App::draw_city_labels() {
         ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, paper(0.55f));
         ui_.text_shadowed(style(ui_.font_semibold(), size, ink(0.97f)), city->name,
                           sx + 11, sy - 27, hex(0x000000, 0.25f));
+        if (settings_.weather_layer == 0 && hub_.grid().valid &&
+            hub_.grid().covers(city->lat, city->lon)) {
+            const float c = hub_.grid().sample(city->lat, city->lon, hub_.grid().temperature);
+            const std::string text = temperature_text(c, settings_.celsius);
+            const float bw = ui_.text_width(ui_.font_semibold(), 10.5f, text) + 16;
+            const Rect bubble(sx + 11, sy - 3, bw, 18);
+            ui_.rounded_rect(bubble, 9, with_alpha(temperature_colour(c), 0.94f));
+            ui_.text(style(ui_.font_semibold(), 10.5f, hex(0x0A1016, 0.95f), 1), text,
+                     bubble.x + 8, bubble.y + 3);
+        }
     }
 }
 
@@ -676,6 +765,7 @@ void App::draw_globe_hud() {
     draw_map_style_pill();
     draw_layer_rail();
     ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
+    draw_temperature_legend();
     draw_scale_bar();
     draw_attribution();
     if (modal_ != ModalNone) return;

@@ -34,7 +34,7 @@ vec3 temp_color(float t) {
     return mix(c4, c5, (t - 0.8) / 0.2);
 }
 
-vec3 humidity_color(float t) {
+vec3 rain_color(float t) {
     t = clamp(t, 0.0, 1.0);
     return mix(mix(vec3(0.32, 0.12, 0.42), vec3(0.05, 0.48, 0.86), smoothstep(0.0, 0.55, t)),
                vec3(0.50, 1.0, 0.85), smoothstep(0.55, 1.0, t));
@@ -56,9 +56,9 @@ void main() {
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
     float value = uLayer == 0 ? mix(-60.0, 60.0, raw)
-                              : (uLayer == 1 ? raw * 100.0 : mix(880.0, 1060.0, raw));
-    float lo = uLayer == 0 ? uTempMin : (uLayer == 1 ? uHumidityMin : uPressureMin);
-    float hi = uLayer == 0 ? uTempMax : (uLayer == 1 ? uHumidityMax : uPressureMax);
+                              : (uLayer == 1 ? raw * 20.0 : mix(880.0, 1060.0, raw));
+    float lo = uLayer == 0 ? uTempMin : (uLayer == 1 ? 0.0 : uPressureMin);
+    float hi = uLayer == 0 ? uTempMax : (uLayer == 1 ? 20.0 : uPressureMax);
     float norm = clamp((value - lo) / max(0.0001, hi - lo), 0.0, 1.0);
 
     vec3 color;
@@ -66,7 +66,7 @@ void main() {
     if (uLayer == 0) {
         color = temp_color(norm);
     } else if (uLayer == 1) {
-        color = humidity_color(norm);
+        color = rain_color(norm);
     } else {
         color = pressure_color(norm);
         // Isobars.  At planetary scale they whisper; close to the ground they
