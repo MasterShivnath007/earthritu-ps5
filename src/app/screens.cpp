@@ -163,7 +163,7 @@ void App::draw_map_style_pill() {
     const Rect name_pill(layer.x, layer.y + layer.h + 8, name_w, 22);
     ui_.rounded_rect(name_pill, 11, hex(0x02050A, focused_map ? 0.85f : 0.60f));
     ui_.text(style(ui_.font_semibold(), 11.0f,
-                   focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 1),
+                   focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 0),
              other, name_pill.x + 9, name_pill.y + 3);
     add_hit(layer, [this] {
         settings_.basemap = (settings_.basemap + 1) % 2;
@@ -348,7 +348,7 @@ void App::draw_layer_rail() {
         if (filter_nav_) {
             const float line = 14.0f;
             ui_.text(style(ui_.font_semibold(), 12.0f,
-                           focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
+                           focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 0),
                      button.label, x + size + 30, y + (size - line) * 0.5f);
         }
         add_hit(rect, [this, slot = button.slot, label = button.label] {
@@ -380,7 +380,7 @@ void App::draw_layer_rail() {
             const Rect pill(x + size + 24, y + (size - 28.0f) * 0.5f, text_w + 28, 28);
             ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
-                           focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
+                           focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 0),
                      "Wind", pill.x + 14, pill.y + (28.0f - line) * 0.5f);
         }
         add_hit(rect, [this] {
@@ -434,7 +434,7 @@ void App::draw_temperature_legend() {
     const float x = 44.0f;
     const float y = h - 100.0f;
     ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
-    ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 1),
+    ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0),
              settings_.celsius ? "°C" : "°F", x, y - 22);
     const int segments = 9;
     const float seg_w = bar_w / segments;
@@ -451,7 +451,7 @@ void App::draw_temperature_legend() {
         char buf[8];
         std::snprintf(buf, sizeof(buf), "%.0f", label);
         const float tw = ui_.text_width(ui_.font_ui(), 8.5f, buf);
-        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 1), buf, px - tw * 0.5f,
+        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 0), buf, px - tw * 0.5f,
                  y + 12);
     }
 }
@@ -565,35 +565,35 @@ void App::draw_city_labels() {
         switch (water.kind) {
             case kWaterOcean:
                 label_style = style(ui_.font_display_bold(), 15.0f,
-                                    hex(0xBFE8F2, 0.62f * alpha), 1);
+                                    hex(0xBFE8F2, 0.62f * alpha), 0);
                 label_style.letter_spacing = 3.2f;
                 break;
             case kWaterGulf:
             case kWaterBay:
                 label_style = style(ui_.font_display_bold(), 12.5f,
-                                    hex(0xB6DFEA, 0.55f * alpha), 1);
+                                    hex(0xB6DFEA, 0.55f * alpha), 0);
                 label_style.letter_spacing = 1.8f;
                 break;
             case kWaterStrait:
                 label_style = style(ui_.font_semibold(), 11.0f,
-                                    hex(0xCDEAF2, 0.55f * alpha), 1);
+                                    hex(0xCDEAF2, 0.55f * alpha), 0);
                 label_style.letter_spacing = 0.8f;
                 break;
             case kWaterLake:
                 label_style = style(ui_.font_semibold(), 11.0f,
-                                    hex(0xCFEAF5, 0.60f * alpha), 1);
+                                    hex(0xCFEAF5, 0.60f * alpha), 0);
                 break;
             case kWaterRiver:
                 label_style = style(ui_.font_ui(), 10.5f,
-                                    hex(0x9FC9DE, 0.55f * alpha), 1);
+                                    hex(0x9FC9DE, 0.55f * alpha), 0);
                 break;
             case kWaterIsland:
                 label_style = style(ui_.font_semibold(), 12.5f,
-                                    ink(0.80f * alpha), 1);
+                                    ink(0.80f * alpha), 0);
                 break;
             default:
                 label_style = style(ui_.font_display_bold(), 13.0f,
-                                    hex(0xBFE8F2, 0.52f * alpha), 1);
+                                    hex(0xBFE8F2, 0.52f * alpha), 0);
                 label_style.letter_spacing = 2.2f;
                 break;
         }
@@ -694,7 +694,7 @@ void App::draw_city_labels() {
             const float bw = ui_.text_width(ui_.font_semibold(), 10.5f, text) + 16;
             const Rect bubble(sx + 11, sy - 3, bw, 18);
             ui_.rounded_rect(bubble, 9, with_alpha(temperature_colour(c), 0.94f));
-            ui_.text(style(ui_.font_semibold(), 10.5f, hex(0x0A1016, 0.95f), 1), text,
+            ui_.text(style(ui_.font_semibold(), 10.5f, hex(0x0A1016, 0.95f), 0), text,
                      bubble.x + 8, bubble.y + 3);
         }
     }
