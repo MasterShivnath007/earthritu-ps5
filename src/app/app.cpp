@@ -130,6 +130,7 @@ bool App::init(const AppOptions &options) {
         }
         std::fprintf(stderr, "[boot] water labels %zu\n", water_names_.size());
     }
+    if (std::getenv("NIMBUS_NAV")) filter_nav_ = true;
     if (image_shader_.build_from_files("image", platform::asset_dir() + "/shaders/image.vert",
                                        platform::asset_dir() + "/shaders/image.frag")) {
         logo_tex_ = gfx::load_texture(platform::asset_dir() + "/earthritu_wordmark.png", false,
@@ -1368,7 +1369,7 @@ void App::render() {
         const float vh = static_cast<float>(ui_.virtual_height());
         const gfx::Texture2D &button =
             settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
-        draw_image(button, 44.0f, vh - 164.0f, 120.0f, 120.0f, 1.0f);
+        draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f);
     }
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;

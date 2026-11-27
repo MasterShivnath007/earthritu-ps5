@@ -156,11 +156,15 @@ void App::draw_map_style_pill() {
 
     // The face itself is drawn after the UI batch (see render); here only the
     // hit target and its click action are registered.
-    const Rect layer(44.0f, h - 164.0f, 120.0f, 120.0f);
+    const Rect layer(44.0f, h - 280.0f, 120.0f, 120.0f);
+    const bool focused_map = filter_nav_ && filter_focus_ == 4;
     const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";
-    ui_.text(style(ui_.font_semibold(), 10.0f,
-                   filter_nav_ && filter_focus_ == 4 ? hex(0xEAFFFB) : hex(0xC6D6E2, 0.85f), 1),
-             other, layer.x + 2, layer.y + layer.h + 6);
+    const float name_w = ui_.text_width(ui_.font_semibold(), 11.0f, other) + 18;
+    const Rect name_pill(layer.x, layer.y + layer.h + 8, name_w, 22);
+    ui_.rounded_rect(name_pill, 11, hex(0x02050A, focused_map ? 0.85f : 0.60f));
+    ui_.text(style(ui_.font_semibold(), 11.0f,
+                   focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 1),
+             other, name_pill.x + 9, name_pill.y + 3);
     add_hit(layer, [this] {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
@@ -313,7 +317,7 @@ void App::draw_layer_rail() {
     const float gap = 10.0f;
     const float x = 44.0f;
     const float group_h = size * 3 + gap * 2;
-    const float panel_w = filter_nav_ ? 238.0f : size + 20.0f;
+    const float panel_w = filter_nav_ ? 220.0f : size + 20.0f;
     float y = h * 0.5f - (group_h + 26.0f + size + 20.0f) * 0.5f;
 
     struct LayerButton {
@@ -342,9 +346,10 @@ void App::draw_layer_rail() {
         ui_.icon(button.icon, x + size * 0.5f + icon_dx, y + size * 0.5f + 0.5f, 22,
                  active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
         if (filter_nav_) {
+            const float line = 14.0f;
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
-                     button.label, x + size + 20, y + size * 0.5f - 8);
+                     button.label, x + size + 30, y + (size - line) * 0.5f);
         }
         add_hit(rect, [this, slot = button.slot, label = button.label] {
             settings_.weather_layer = settings_.weather_layer == slot ? -1 : slot;
@@ -370,11 +375,13 @@ void App::draw_layer_rail() {
         ui_.icon("wind", x + size * 0.5f, y + size * 0.5f + 0.5f, 22,
                  active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
         if (filter_nav_) {
-            const Rect pill(x + size + 10, y + size * 0.5f - 14, 72, 28);
+            const float line = 14.0f;
+            const float text_w = ui_.text_width(ui_.font_semibold(), 12.0f, "Wind");
+            const Rect pill(x + size + 24, y + (size - 28.0f) * 0.5f, text_w + 28, 28);
             ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
-                     "Wind", pill.x + 12, pill.y + 7);
+                     "Wind", pill.x + 14, pill.y + (28.0f - line) * 0.5f);
         }
         add_hit(rect, [this] {
             settings_.wind_layer = !settings_.wind_layer;
@@ -424,8 +431,8 @@ void App::draw_temperature_legend() {
     if (settings_.weather_layer != 0 || !hub_.grid().valid) return;
     const float h = ui_.virtual_height();
     const float bar_w = 300.0f;
-    const float x = 140.0f;
-    const float y = h - 96.0f;
+    const float x = 44.0f;
+    const float y = h - 100.0f;
     ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
     ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 1),
              settings_.celsius ? "°C" : "°F", x, y - 22);
@@ -443,7 +450,9 @@ void App::draw_temperature_legend() {
                                               : v * 9.0f / 5.0f + 32.0f;
         char buf[8];
         std::snprintf(buf, sizeof(buf), "%.0f", label);
-        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 1), buf, px - 6, y + 12);
+        const float tw = ui_.text_width(ui_.font_ui(), 8.5f, buf);
+        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 1), buf, px - tw * 0.5f,
+                 y + 12);
     }
 }
 
