@@ -138,7 +138,7 @@ void App::draw_map_style_pill() {
     // Search lens, directly under the wordmark and aligned with the rail.
     {
         const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
-        ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.82f));
+        ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.58f));
         ui_.ring(lens.x + 29, lens.y + 29, 28,
                  filter_nav_ && filter_focus_ == 5 ? 2.0f : 1.0f,
                  filter_nav_ && filter_focus_ == 5 ? with_alpha(kAccent, 0.95f)
@@ -328,13 +328,13 @@ void App::draw_layer_rail() {
         {"gauge", "Pressure", 2},
     };
 
-    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.84f));
+    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.58f));
     for (const auto &button : filters) {
         const bool active = settings_.weather_layer == button.slot;
         const bool focused = filter_nav_ && filter_focus_ == button.slot;
         const Rect rect(x, y, size, size);
         ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
-                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.82f));
+                   active ? hex(0x0E3B3A, 0.74f) : hex(0x04101A, 0.58f));
         ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
@@ -364,7 +364,7 @@ void App::draw_layer_rail() {
         const bool focused = filter_nav_ && filter_focus_ == 3;
         const Rect rect(x, y, size, size);
         ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
-                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.82f));
+                   active ? hex(0x0E3B3A, 0.74f) : hex(0x04101A, 0.58f));
         ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
@@ -375,7 +375,7 @@ void App::draw_layer_rail() {
             const float line = 14.0f;
             const float text_w = ui_.text_width(ui_.font_semibold(), 12.0f, "Wind");
             const Rect pill(x + size + 24, y + (size - 28.0f) * 0.5f, text_w + 28, 28);
-            ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
+            ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.66f : 0.44f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 0),
                      "Wind", pill.x + 14, pill.y + (28.0f - line) * 0.5f);
@@ -1408,8 +1408,8 @@ void App::draw_search_modal() {
     const Rect left(margin, 104.0f, w * 0.52f - margin - 12.0f, h - 224.0f);
     const Rect right(left.x + left.w + 24.0f, 104.0f, w - margin - (left.x + left.w + 24.0f),
                      h - 224.0f);
-    ui_.panel(left, 26, hex(0x071A2E, 0.72f), hex(0x6FD8FF, 0.22f));
-    ui_.panel(right, 26, hex(0x071A2E, 0.72f), hex(0x6FD8FF, 0.22f));
+    ui_.panel(left, 26, hex(0x071A2E, 0.66f), hex(0x6FD8FF, 0.22f));
+    ui_.panel(right, 26, hex(0x071A2E, 0.66f), hex(0x6FD8FF, 0.22f));
 
     ui_.text(style(ui_.font_display_bold(), 27, hex(0xF4FBFF), 0), "Search results", left.x + 30,
              left.y + 24);
@@ -1470,11 +1470,11 @@ void App::draw_search_modal() {
              right.x + 28, right.y + 24);
     const Rect field(right.x + 26, right.y + 70, right.w - 52, 56);
     const bool field_focus = search_focus_ == 0;
-    ui_.rounded_rect(field, 28, hex(0x0C2742, 0.94f));
+    ui_.rounded_rect(field, 28, hex(0x0C2742, 0.76f));
     ui_.rounded_rect({field.x, field.y, field.w, field.h}, 28,
                      field_focus ? hex(0x6EE7D8, 0.85f) : hex(0x6FD8FF, 0.22f));
     ui_.rounded_rect({field.x + 2, field.y + 2, field.w - 4, field.h - 4}, 26,
-                     hex(0x0C2742, 0.96f));
+                     hex(0x0C2742, 0.78f));
     ui_.icon("search", field.x + 30, field.y + 28, 20, hex(0x9FE7FF));
     ui_.text(style(ui_.font_ui(), 13.5f,
                    search_query_.empty() ? hex(0x7FA3B8, 0.9f) : hex(0xF4FBFF), 0),
@@ -1492,7 +1492,7 @@ void App::draw_search_modal() {
     for (int i = 0; i < 3; ++i) {
         const float cw = 74.0f + i * 10.0f;
         const Rect chip(chip_x, right.y + 174, cw, 34);
-        ui_.rounded_rect(chip, 17, hex(i == 0 ? 0x2E7FA8 : 0x0C2742, i == 0 ? 0.55f : 0.85f));
+        ui_.rounded_rect(chip, 17, hex(i == 0 ? 0x2E7FA8 : 0x0C2742, i == 0 ? 0.46f : 0.66f));
         ui_.text(style(ui_.font_semibold(), 11.0f,
                        i == 0 ? hex(0xEAFBFF) : hex(0x9FB9C9), 0),
                  chips[i], chip.x + 16, chip.y + 9);
@@ -1515,7 +1515,7 @@ void App::draw_search_modal() {
              type_button.x + 24, type_button.y + 14);
     add_hit(type_button, [this] { open_search_keyboard(); });
     const Rect clear_button(right.x + 190, right.y + right.h - 82, 110, 46);
-    ui_.rounded_rect(clear_button, 23, hex(0x0C2742, 0.9f));
+    ui_.rounded_rect(clear_button, 23, hex(0x0C2742, 0.68f));
     ui_.text(style(ui_.font_semibold(), 12.5f, hex(0x9FB9C9), 0), "Clear",
              clear_button.x + 30, clear_button.y + 14);
     add_hit(clear_button, [this] {
