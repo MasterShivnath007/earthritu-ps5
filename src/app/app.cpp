@@ -1442,18 +1442,19 @@ void App::render() {
                            (t_composite - t_earth) * 1000.0,
                            (t_ui - t_composite) * 1000.0);
 
-    if (!boot_active_ && modal_ == ModalNone && hud_visible_ && !ambient_ &&
-        screen_ != ScreenSettings && image_ready_) {
+    if (!boot_active_ && modal_ == ModalNone && hud_visible_ && !ambient_ && image_ready_) {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
         draw_image(logo_tex_, 84.0f, 26.0f, logo_w, logo_h, 1.0f);
-        const float vh = static_cast<float>(ui_.virtual_height());
-        const gfx::Texture2D &button =
-            settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
-        const bool map_focus = filter_nav_ && filter_focus_ == 4;
-        draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f, 0.14f,
-                   map_focus ? gfx::hex(0x6EE7D8, 0.98f) : gfx::hex(0xFFFFFF, 0.22f),
-                   map_focus ? 0.045f : 0.02f);
+        if (screen_ != ScreenSettings) {
+            const float vh = static_cast<float>(ui_.virtual_height());
+            const gfx::Texture2D &button =
+                settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
+            const bool map_focus = filter_nav_ && filter_focus_ == 4;
+            draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f, 0.14f,
+                       map_focus ? gfx::hex(0x6EE7D8, 0.98f) : gfx::hex(0xFFFFFF, 0.22f),
+                       map_focus ? 0.045f : 0.02f);
+        }
     }
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;
