@@ -167,7 +167,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 10.0f, kAccent, 0),
                  "SUPPORT THE NEXT RELEASE", cx, panel_top + 56);
         ui_.text(style(ui_.font_display_bold(), 40, hex(0xF4FBFF), 0),
-                 "Built by Ashwini Kumar", cx, panel_top + 78);
+                 "Build by MasterShivnath007", cx, panel_top + 78);
         ui_.text(style(ui_.font_ui(), 14.0f, hex(0xA8C7DA, 0.92f), 0),
                  "Design, engineering and every console test — one developer.", cx,
                  panel_top + 142);
@@ -205,7 +205,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.011 Beta6 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.011 Beta7 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -541,7 +541,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.000.011 Beta6 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.011 Beta7 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
