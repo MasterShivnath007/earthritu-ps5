@@ -158,6 +158,13 @@ PS5_PAYLOAD_SDK="$sdk" sh "$app/tooling/prospero-clang18" -std=c11 -O2 -fPIC \
 "$sdk/bin/prospero-lld" --shared -soname libSceAgcDriver.prx \
     -o "$sdk/target/lib/libSceAgcDriver.so" "$work/imports/agc_driver_link_stub.o"
 
+# The IME dialog needs sceCommonDialogInitialize, which the payload SDK does
+# not export; the starter ships a link stub for it.  The kit links every .so in
+# target/lib, so dropping it there is enough for both the linker and the
+# metadata converter.
+mkdir -p "$sdk/target/lib"
+cp "$root/ps5/stubs/libSceCommonDialog.so" "$sdk/target/lib/"
+
 # --- Static group -------------------------------------------------------------
 compiler_runtime=$("$clang" --print-resource-dir)/lib/linux/libclang_rt.builtins-x86_64.a
 [[ -f $compiler_runtime ]] || {

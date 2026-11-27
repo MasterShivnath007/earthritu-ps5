@@ -75,6 +75,7 @@ private:
     std::vector<WaterName> water_names_;
     int filter_focus_ = 0;   // 0 temp, 1 rain, 2 pressure, 3 wind
     bool filter_nav_ = false;
+    bool search_keyboard_open_ = false;
     // Wordmark and boot artwork are drawn as textured quads; the UI batch only
     // carries glyphs and solid shapes.
     gfx::Texture2D logo_tex_;

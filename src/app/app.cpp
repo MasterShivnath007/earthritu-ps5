@@ -271,6 +271,20 @@ void App::apply_settings() {
 
 void App::update(const platform::Input &input, double dt) {
     if (!initialized_) return;
+    if (search_keyboard_open_) {
+        std::string text;
+        const platform::KeyboardState state = platform::keyboard_poll(text);
+        if (state == platform::KeyboardState::Open) return;
+        search_keyboard_open_ = false;
+        if (state == platform::KeyboardState::Accepted && !text.empty()) {
+            location_query_ = text;
+            location_results_ = hub_.places().search(text, 8);
+            modal_ = ModalLocation;
+            location_keyboard_ = false;
+            toast("Search: " + text);
+        }
+        return;
+    }
     dt = std::max(0.0, std::min(0.1, dt));
     window_w_ = std::max(1, input.view_w);
     window_h_ = std::max(1, input.view_h);
@@ -610,6 +624,12 @@ void App::handle_globe(const platform::Input &input, double dt) {
                 filter_nav_ = false;
                 ambient_ = false;
                 hud_visible_ = true;
+                if (platform::keyboard_open("Search EarthRitu", "City, country or place", "",
+                                            64)) {
+                    search_keyboard_open_ = true;
+                    platform::set_rumble(0.2f, 0.25f);
+                    return;
+                }
                 modal_ = ModalLocation;
                 location_keyboard_ = false;
                 location_query_.clear();

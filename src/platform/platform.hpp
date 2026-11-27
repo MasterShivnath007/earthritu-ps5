@@ -66,6 +66,14 @@ struct Options {
 
 bool init(Options &options, std::string &error);
 void shutdown();
+enum class KeyboardState { Idle, Open, Accepted, Cancelled, Failed };
+
+// The console's own IME dialog.  open() shows it over the app and returns
+// immediately; poll() must be called every frame until it leaves Open.
+bool keyboard_open(const std::string &title, const std::string &placeholder,
+                   const std::string &text, int max_length);
+KeyboardState keyboard_poll(std::string &text);
+
 void poll(Input &input);
 void present();
 double monotonic_seconds();

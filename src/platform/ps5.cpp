@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -317,4 +318,147 @@ void set_rumble(float low, float high) {
 void set_trigger_effect(float left, float right) { (void)left; (void)right; }
 void notify(const std::string &text) { send_notification(text); }
 
+}  // namespace nimbus::platform
+
+
+// ---------------------------------------------------------------------------
+// PS5 system keyboard (IME dialog)
+// ---------------------------------------------------------------------------
+namespace {
+struct ImeParam {
+    std::int32_t user_id, type;
+    std::uint64_t supported_languages;
+    std::int32_t enter_label, input_method;
+    void *filter;
+    std::uint32_t option, max_text_length;
+    std::uint16_t *input_text_buffer;
+    float pos_x, pos_y;
+    std::int32_t horizontal_alignment, vertical_alignment;
+    const std::uint16_t *placeholder, *title;
+    std::int8_t reserved[16];
+};
+struct ImeResult {
+    std::int32_t outcome;
+    std::int8_t reserved[12];
+};
+static_assert(sizeof(ImeParam) == 96);
+static_assert(offsetof(ImeParam, input_text_buffer) == 40);
+static_assert(offsetof(ImeParam, title) == 72);
+static_assert(sizeof(ImeResult) == 16);
+
+std::uint16_t g_ime_text[257];
+std::uint16_t g_ime_title[64];
+std::uint16_t g_ime_hint[64];
+char g_ime_out[1025];
+bool g_ime_ready = false;
+bool g_ime_open = false;
+double g_ime_opened = 0;
+double g_ime_closing = 0;
+
+void ime_to_utf16(const std::string &in, std::uint16_t *out, int room) {
+    int n = 0;
+    for (unsigned char c : in) {
+        if (n + 1 >= room) break;
+        out[n++] = c;
+    }
+    out[n] = 0;
+}
+
+void ime_to_utf8(const std::uint16_t *in, std::string &out) {
+    out.clear();
+    for (int i = 0; in[i]; ++i) {
+        std::uint32_t cp = in[i];
+        if (cp >= 0xd800 && cp <= 0xdbff && in[i + 1] >= 0xdc00 && in[i + 1] <= 0xdfff)
+            cp = 0x10000 + ((cp - 0xd800) << 10) + (in[++i] - 0xdc00);
+        else if (cp >= 0xd800 && cp <= 0xdfff)
+            cp = 0xfffd;
+        if (cp < 0x80)
+            out.push_back(static_cast<char>(cp));
+        else if (cp < 0x800) {
+            out.push_back(static_cast<char>(0xc0 | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else if (cp < 0x10000) {
+            out.push_back(static_cast<char>(0xe0 | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else {
+            out.push_back(static_cast<char>(0xf0 | (cp >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3f)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        }
+    }
+}
+
+double ime_millis() {
+    return std::chrono::duration<double, std::milli>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+}  // namespace
+
+extern "C" {
+int sceCommonDialogInitialize();
+int sceSysmoduleLoadModule(std::uint16_t id);
+int sceUserServiceGetForegroundUser(std::int32_t *user_id);
+int sceImeDialogInit(const ImeParam *param, const void *extended);
+int sceImeDialogGetStatus();
+int sceImeDialogGetResult(ImeResult *result);
+int sceImeDialogTerm();
+}
+
+namespace nimbus::platform {
+bool keyboard_open(const std::string &title, const std::string &placeholder,
+                   const std::string &text, int max_length) {
+    if (g_ime_open) return false;
+    if (!g_ime_ready) {
+        const int r = sceCommonDialogInitialize();
+        if (r < 0 && static_cast<std::uint32_t>(r) != 0x80b80002u) return false;
+        if (sceSysmoduleLoadModule(0x0096) < 0) return false;
+        g_ime_ready = true;
+    }
+    ImeParam param{};
+    if (sceUserServiceGetForegroundUser(&param.user_id) < 0) return false;
+    if (max_length < 1 || max_length > 256) max_length = 256;
+    ime_to_utf16(title, g_ime_title, 64);
+    ime_to_utf16(placeholder, g_ime_hint, 64);
+    ime_to_utf16(text, g_ime_text, max_length + 1);
+    param.max_text_length = static_cast<std::uint32_t>(max_length);
+    param.input_text_buffer = g_ime_text;
+    param.pos_x = 1920.0f * 0.5f;
+    param.pos_y = 1080.0f * 0.5f;
+    param.horizontal_alignment = 1;
+    param.vertical_alignment = 1;
+    param.placeholder = g_ime_hint;
+    param.title = g_ime_title;
+    if (sceImeDialogInit(&param, nullptr) != 0) return false;
+    g_ime_open = true;
+    g_ime_opened = ime_millis();
+    g_ime_closing = 0;
+    return true;
+}
+
+KeyboardState keyboard_poll(std::string &text) {
+    if (!g_ime_open) return KeyboardState::Idle;
+    const int status = sceImeDialogGetStatus();
+    if (status == 1 || (status == 0 && ime_millis() - g_ime_opened < 1000.0))
+        return KeyboardState::Open;
+    KeyboardState state = KeyboardState::Failed;
+    if (status == 2) {
+        ImeResult result{};
+        if (sceImeDialogGetResult(&result) >= 0) {
+            state = result.outcome == 0 ? KeyboardState::Accepted : KeyboardState::Cancelled;
+            if (state == KeyboardState::Accepted) ime_to_utf8(g_ime_text, text);
+        }
+    }
+    if (sceImeDialogTerm() < 0) {
+        const double now = ime_millis();
+        if (g_ime_closing == 0) g_ime_closing = now;
+        if (status == 2 && now - g_ime_closing < 2000.0) return KeyboardState::Open;
+        state = KeyboardState::Failed;
+    }
+    g_ime_open = false;
+    g_ime_closing = 0;
+    return state;
+}
 }  // namespace nimbus::platform

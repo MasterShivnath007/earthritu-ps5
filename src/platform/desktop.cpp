@@ -314,3 +314,11 @@ void notify(const std::string &text) { SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_I
 }  // namespace nimbus::platform
 
 #endif  // !NIMBUS_PS5
+
+bool nimbus::platform::keyboard_open(const std::string &, const std::string &,
+                                     const std::string &, int) {
+    return false;
+}
+nimbus::platform::KeyboardState nimbus::platform::keyboard_poll(std::string &) {
+    return nimbus::platform::KeyboardState::Idle;
+}
