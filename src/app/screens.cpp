@@ -88,9 +88,9 @@ void App::draw_brand(float x, float y, float scale) {
     ui_.circle(x + 27 * scale, y + 5 * scale, 2.1f * scale, hex(0xE9FFFC));
     // The wordmark itself is a texture drawn after the UI batch (it has a blue
     // gradient that glyphs cannot reproduce); only the tagline stays text.
-    TextStyle sub = style(ui_.font_medium(), 8.5f * scale, kAccent);
-    sub.letter_spacing = 1.5f * scale;
-    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 40 * scale);
+    TextStyle sub = style(ui_.font_medium(), 10.5f * scale, kAccent);
+    sub.letter_spacing = 1.1f * scale;
+    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 34 * scale);
 }
 
 void App::draw_top_bar() {
@@ -134,23 +134,42 @@ void App::draw_screen_title(const std::string &eyebrow, const std::string &title
 }
 
 void App::draw_map_style_pill() {
-    const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    const Rect rect(w - 48.0f - 320.0f, h - 152.0f, 320.0f, 46.0f);
-    ui_.panel(rect, 23, hex(0x0A151F, 0.88f), kBorder);
-    const char *icon = settings_.map_style == 0 ? "satellite" : settings_.map_style == 1 ? "layers" : "globe";
-    ui_.icon(icon, rect.x + 22, rect.y + 23, 17, kAccent);
-    TextStyle label = style(ui_.font_semibold(), 12.0f, kText);
-    label.letter_spacing = 0.6f;
-    ui_.text(label, basemap_name(settings_.basemap), rect.x + 44, rect.y + 13);
-    char altitude[48];
-    if (camera_.height >= 100000.0) std::snprintf(altitude, sizeof(altitude), "%.0f km", camera_.height / 1000.0);
-    else if (camera_.height >= 1000.0) std::snprintf(altitude, sizeof(altitude), "%.1f km", camera_.height / 1000.0);
-    else std::snprintf(altitude, sizeof(altitude), "%.0f m", camera_.height);
-    TextStyle alt = style(ui_.font_ui(), 11.0f, kMuted);
-    ui_.text(alt, altitude, rect.x + 196, rect.y + 14);
-    ui_.icon("chevron-down", rect.x + rect.w - 20, rect.y + 23, 14, kDim);
-    add_hit(rect, [this] {
+    // Search lens, directly under the wordmark and aligned with the rail.
+    {
+        const Rect lens(44.0f, 102.0f, 58.0f, 58.0f);
+        ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.82f));
+        ui_.ring(lens.x + 29, lens.y + 29, 28, 1.0f, hex(0xFFFFFF, 0.12f));
+        ui_.icon("search", lens.x + 29, lens.y + 29, 22, hex(0xEAFBFF));
+        add_hit(lens, [this] {
+            ambient_ = false;
+            hud_visible_ = true;
+            modal_ = ModalLocation;
+            location_keyboard_ = false;
+            location_query_.clear();
+            location_results_.clear();
+        });
+    }
+
+    // Layer thumbnail, bottom left: the map itself is the button face.
+    const Rect layer(44.0f, h - 334.0f, 120.0f, 120.0f);
+    if (image_ready_) {
+        const gfx::Texture2D &thumb =
+            settings_.basemap == 1 ? basemap_terrain_ : basemap_imagery_;
+        draw_image(thumb, layer.x, layer.y, layer.w, layer.h, 0.96f);
+    }
+    const Color edge = hex(0xFFFFFF, 0.22f);
+    ui_.line(layer.x - 1, layer.y - 1, layer.x + layer.w + 1, layer.y - 1, 1.0f, edge);
+    ui_.line(layer.x - 1, layer.y + layer.h + 1, layer.x + layer.w + 1, layer.y + layer.h + 1,
+             1.0f, edge);
+    ui_.line(layer.x - 1, layer.y - 1, layer.x - 1, layer.y + layer.h + 1, 1.0f, edge);
+    ui_.line(layer.x + layer.w + 1, layer.y - 1, layer.x + layer.w + 1, layer.y + layer.h + 1,
+             1.0f, edge);
+    ui_.rounded_rect({layer.x, layer.y + layer.h - 36, layer.w, 36}, 0, hex(0x02050A, 0.68f));
+    ui_.icon("layers", layer.x + 22, layer.y + layer.h - 18, 22, hex(0xFFFFFF, 0.96f));
+    ui_.text(style(ui_.font_semibold(), 13.0f, hex(0xFFFFFF, 0.94f), 1), "Layers",
+             layer.x + 40, layer.y + layer.h - 27);
+    add_hit(layer, [this] {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
         apply_settings();
@@ -297,18 +316,18 @@ void App::draw_weather_card(const Rect &rect) {
 }
 
 void App::draw_layer_rail() {
-    const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
-    const float size = 54.0f;
-    const float gap = 12.0f;
-    const float x = 48.0f;
+    const float size = 52.0f;
+    const float gap = 10.0f;
+    const float x = 44.0f;
     const float group_h = size * 3 + gap * 2;
-    float y = h * 0.5f - (group_h + gap * 2 + size) * 0.5f;
+    const float panel_w = filter_nav_ ? 238.0f : size + 20.0f;
+    float y = h * 0.5f - (group_h + 26.0f + size + 20.0f) * 0.5f;
 
     struct LayerButton {
         const char *icon;
         const char *label;
-        int slot;  // 0..2 layer, 3 wind
+        int slot;
     };
     const LayerButton filters[] = {
         {"thermometer", "Temperature", 0},
@@ -316,27 +335,23 @@ void App::draw_layer_rail() {
         {"gauge", "Pressure", 2},
     };
 
-    // The three forecast layers live in one translucent group; wind sits apart.
-    ui_.rounded_rect({x - 12, y - 12, size + 24, group_h + 24}, 16, hex(0x02050A, 0.55f));
+    ui_.rounded_rect({x - 10, y - 10, panel_w, group_h + 20}, 14, hex(0x02050A, 0.58f));
     for (const auto &button : filters) {
         const bool active = settings_.weather_layer == button.slot;
         const bool focused = filter_nav_ && filter_focus_ == button.slot;
         const Rect rect(x, y, size, size);
         ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
-                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.78f));
+                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.82f));
         ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
                          : (active ? with_alpha(kAccent, 0.8f) : hex(0xFFFFFF, 0.10f)));
-        ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f, 20,
+        ui_.icon(button.icon, x + size * 0.5f, y + size * 0.5f + 0.5f, 22,
                  active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
         if (filter_nav_) {
-            const float text_w = ui_.text_width(ui_.font_semibold(), 12.0f, button.label);
-            const Rect pill(x + size + 10, y + 13, text_w + 22, 28);
-            ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
-                     button.label, pill.x + 11, pill.y + 7);
+                     button.label, x + size + 16, y + size * 0.5f - 8);
         }
         add_hit(rect, [this, slot = button.slot, label = button.label] {
             settings_.weather_layer = settings_.weather_layer == slot ? -1 : slot;
@@ -348,25 +363,25 @@ void App::draw_layer_rail() {
         y += size + gap;
     }
 
-    y += gap;  // separate the wind toggle from the forecast group
+    y += 16.0f;
     {
         const bool active = settings_.wind_layer;
         const bool focused = filter_nav_ && filter_focus_ == 3;
         const Rect rect(x, y, size, size);
         ui_.circle(x + size * 0.5f, y + size * 0.5f, size * 0.5f,
-                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.78f));
+                   active ? hex(0x0E3B3A, 0.94f) : hex(0x04101A, 0.82f));
         ui_.ring(x + size * 0.5f, y + size * 0.5f, size * 0.5f - 1,
                  focused ? 2.0f : 1.0f,
                  focused ? with_alpha(kAccent, 0.95f)
                          : (active ? with_alpha(kAccent, 0.8f) : hex(0xFFFFFF, 0.10f)));
-        ui_.icon("wind", x + size * 0.5f, y + size * 0.5f, 20,
+        ui_.icon("wind", x + size * 0.5f, y + size * 0.5f + 0.5f, 22,
                  active || focused ? hex(0xEAFFFB) : hex(0x9FB6C6));
         if (filter_nav_) {
-            const Rect pill(x + size + 10, y + 13, 78, 28);
+            const Rect pill(x + size + 10, y + size * 0.5f - 14, 72, 28);
             ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.80f : 0.55f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 1),
-                     "Wind", pill.x + 11, pill.y + 7);
+                     "Wind", pill.x + 12, pill.y + 7);
         }
         add_hit(rect, [this] {
             settings_.wind_layer = !settings_.wind_layer;
@@ -376,7 +391,6 @@ void App::draw_layer_rail() {
             filter_nav_ = false;
         });
     }
-    (void)w;
 }
 
 gfx::Color App::ink(float alpha) const {
@@ -417,7 +431,7 @@ void App::draw_temperature_legend() {
     if (settings_.weather_layer != 0 || !hub_.grid().valid) return;
     const float h = ui_.virtual_height();
     const float bar_w = 300.0f;
-    const float x = 48.0f;
+    const float x = 140.0f;
     const float y = h - 96.0f;
     ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
     ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 1),
@@ -762,9 +776,9 @@ void App::draw_globe_hud() {
 
     draw_city_labels();
     draw_center_reticle();
+    ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
     draw_map_style_pill();
     draw_layer_rail();
-    ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
     draw_temperature_legend();
     draw_scale_bar();
     draw_attribution();

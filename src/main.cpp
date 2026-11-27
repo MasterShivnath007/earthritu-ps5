@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
         nimbus::platform::shutdown();
         return 1;
     }
-    std::fprintf(stderr, "[app] EarthRitu 01.000.009 Beta6\n");
+    std::fprintf(stderr, "[app] EarthRitu 01.000.009 Beta7\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;

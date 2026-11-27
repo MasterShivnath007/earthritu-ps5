@@ -136,6 +136,10 @@ bool App::init(const AppOptions &options) {
                                       false);
         boot_tex_ = gfx::load_texture(platform::asset_dir() + "/earthritu_loading.jpg", false,
                                       false);
+        basemap_imagery_ =
+            gfx::load_texture(platform::asset_dir() + "/basemap_imagery.jpg", false, false);
+        basemap_terrain_ =
+            gfx::load_texture(platform::asset_dir() + "/basemap_terrain.jpg", false, false);
         const float quad[24] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
                                 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1};
         image_quad_.upload(quad, sizeof(quad), 6, GL_TRIANGLES, {2, 2});
@@ -578,10 +582,14 @@ void App::handle_globe(const platform::Input &input, double dt) {
             if (filter_focus_ < 3) {
                 settings_.weather_layer =
                     settings_.weather_layer == filter_focus_ ? -1 : filter_focus_;
-                toast(layer_name(settings_.weather_layer));
+                toast(settings_.weather_layer >= 0 && !hub_.grid().valid
+                          ? "Weather data syncing — layer will appear shortly"
+                          : layer_name(settings_.weather_layer));
             } else {
                 settings_.wind_layer = !settings_.wind_layer;
-                toast(settings_.wind_layer ? "Wind on" : "Wind off");
+                toast(settings_.wind_layer && !hub_.grid().valid
+                          ? "Weather data syncing — wind will appear shortly"
+                          : (settings_.wind_layer ? "Wind on" : "Wind off"));
             }
             settings_dirty_ = true;
             apply_settings();

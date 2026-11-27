@@ -11,7 +11,7 @@ namespace nimbus {
 
 struct WeatherGrid {
     static constexpr int kCols = 72;
-    static constexpr int kRows = 36;
+    static constexpr int kRows = 40;
     static constexpr int kChunks = 8;
 
     std::array<std::array<float, kCols>, kRows> temperature{};
