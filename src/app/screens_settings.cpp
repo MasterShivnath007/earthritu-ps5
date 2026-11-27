@@ -97,22 +97,22 @@ void App::draw_settings_hud() {
 
     // Page tabs sit at the top centre of the screen, under the Settings title,
     // like the two-pane search header.
-    const char *tabs[2] = {"Map", "Experience"};
+    const char *tabs[2] = {"MAPS", "EXPERIENCE"};
     float tab_w[2] = {0, 0};
     for (int page = 0; page < 2; ++page) {
         const float spacing = 1.4f;
-        tab_w[page] = ui_.text_width(ui_.font_semibold(), 15.0f, tabs[page]) +
+        tab_w[page] = ui_.text_width(ui_.font_semibold(), 20.0f, tabs[page]) +
                       spacing * static_cast<float>(std::strlen(tabs[page]));
     }
     const float tab_total = tab_w[0] + tab_w[1] + 64.0f;
     float tab_x = w * 0.5f - tab_total * 0.5f;
     for (int page = 0; page < 2; ++page) {
         const bool on = settings_page_ == page;
-        TextStyle tab = style(ui_.font_semibold(), 15.0f, on ? kText : kDim);
+        TextStyle tab = style(ui_.font_semibold(), 20.0f, on ? kText : kDim);
         tab.letter_spacing = 1.4f;
-        ui_.text(tab, tabs[page], tab_x, 112.0f);
-        if (on) ui_.rounded_rect({tab_x, 135.0f, tab_w[page], 3.0f}, 1.5f, kAccent);
-        add_hit({tab_x - 8, 102.0f, tab_w[page] + 16, 38.0f}, [this, page] {
+        ui_.text(tab, tabs[page], tab_x, 106.0f);
+        if (on) ui_.rounded_rect({tab_x, 136.0f, tab_w[page], 3.0f}, 1.5f, kAccent);
+        add_hit({tab_x - 8, 98.0f, tab_w[page] + 16, 44.0f}, [this, page] {
             settings_page_ = page;
             settings_focus_ = page * 10;
         });
@@ -137,12 +137,12 @@ void App::draw_settings_hud() {
         const bool active = i == settings_focus_;
         ui_.icon(kSettingIcons[i], rect.x + 30, rect.y + rect.h * 0.5f, 22,
                  active ? kAccent : kMuted);
-        ui_.text(style(ui_.font_medium(), 18.0f, active ? kText : with_alpha(kText, 0.88f)),
-                 kSettingLabels[i], rect.x + 62, rect.y + 8);
-        ui_.text(style(ui_.font_ui(), 12.0f, active ? with_alpha(kMuted, 0.95f) : kDim),
+        ui_.text(style(ui_.font_medium(), 20.0f, active ? kText : with_alpha(kText, 0.88f)),
+                 kSettingLabels[i], rect.x + 62, rect.y + 5);
+        ui_.text(style(ui_.font_ui(), 13.0f, active ? with_alpha(kMuted, 0.95f) : kDim),
                  kSettingDescriptions[i], rect.x + 62, rect.y + 34);
         const std::string value = setting_value(static_cast<SettingId>(i));
-        const float value_size = 16.0f;
+        const float value_size = 18.0f;
         const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 260);
         ui_.text(style(ui_.font_ui(), value_size, active ? with_alpha(kAccent, 1.0f) : kMuted, 2),
                  shown, rect.x + rect.w - 70, rect.y + 14);
@@ -176,7 +176,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.011 Beta3 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.011 Beta4 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -512,7 +512,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.000.011 Beta3 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.011 Beta4 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
