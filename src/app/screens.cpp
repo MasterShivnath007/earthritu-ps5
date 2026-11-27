@@ -1399,4 +1399,135 @@ void App::draw_toast() {
     ui_.text(style(ui_.font_medium(), 11.5f, kText), toast_text_, pill.x + 27, pill.y + 9);
 }
 
+void App::draw_search_modal() {
+    const float w = ui_.virtual_width();
+    const float h = ui_.virtual_height();
+    ui_.rect({0, 0, w, h}, hex(0x020A14, 0.62f));
+    ui_.gradient_rect({0, 0, w, h}, hex(0x0A3358, 0.20f), hex(0x01050A, 0.55f));
+    const float margin = 48.0f;
+    const Rect left(margin, 104.0f, w * 0.52f - margin - 12.0f, h - 224.0f);
+    const Rect right(left.x + left.w + 24.0f, 104.0f, w - margin - (left.x + left.w + 24.0f),
+                     h - 224.0f);
+    ui_.panel(left, 26, hex(0x071A2E, 0.72f), hex(0x6FD8FF, 0.22f));
+    ui_.panel(right, 26, hex(0x071A2E, 0.72f), hex(0x6FD8FF, 0.22f));
+
+    ui_.text(style(ui_.font_display_bold(), 27, hex(0xF4FBFF), 0), "Search results", left.x + 30,
+             left.y + 24);
+    ui_.text(style(ui_.font_ui(), 11.0f, hex(0xA8C7DA, 0.85f), 0),
+             "Places, cities and countries from Open-Meteo geocoding", left.x + 30, left.y + 62);
+
+    const auto &results = hub_.search_results();
+    const int count = static_cast<int>(results.size());
+    if (hub_.search_loading()) {
+        ui_.text(style(ui_.font_semibold(), 16, hex(0x8FE6FF), 0), "Searching the world…",
+                 left.x + 30, left.y + 132);
+    } else if (count == 0) {
+        ui_.text(style(ui_.font_display_bold(), 21, hex(0xEAF6FF), 0),
+                 "Enter a place to search.", left.x + 30, left.y + 128);
+        ui_.text(style(ui_.font_ui(), 12, hex(0xA8C7DA, 0.8f), 0),
+                 search_query_.empty() ? "Press X to open the keyboard."
+                                       : "No internet matches for \"" + search_query_ + "\".",
+                 left.x + 30, left.y + 164);
+    }
+    const float row_y = left.y + 104.0f;
+    const float row_h = 58.0f;
+    for (int i = 0; i < count; ++i) {
+        const SearchPlace &place = results[i];
+        const Rect row(left.x + 18, row_y + i * row_h, left.w - 36, row_h - 6);
+        const bool focused = search_focus_ == i + 1;
+        if (focused) {
+            ui_.rounded_rect(row, 12, hex(0x2E7FA8, 0.30f));
+            ui_.rounded_rect({row.x, row.y, 3, row.h}, 1.5f, hex(0x6EE7D8, 0.95f));
+        }
+        ui_.text(style(ui_.font_semibold(), 15.5f, hex(0xF4FBFF), 0), place.name, row.x + 16,
+                 row.y + 8);
+        std::string line = place.admin;
+        if (!place.country.empty()) line += (line.empty() ? "" : " · ") + place.country;
+        ui_.text(style(ui_.font_ui(), 10.5f, hex(0xA8C7DA, 0.85f), 0), line, row.x + 16,
+                 row.y + 32);
+        if (place.population > 0) {
+            char pop[32];
+            if (place.population >= 1000000)
+                std::snprintf(pop, sizeof(pop), "%.1fM", place.population / 1000000.0);
+            else
+                std::snprintf(pop, sizeof(pop), "%dk", place.population / 1000);
+            ui_.text(style(ui_.font_ui(), 10.0f, hex(0x8FB8CC, 0.8f), 0), pop,
+                     row.x + row.w - 52, row.y + 20);
+        }
+        add_hit(row, [this, place] {
+            fly_to(place.lat, place.lon, 280.0, 0.0, 3.2);
+            hub_.request_point(place.lat, place.lon, place.name);
+            toast(place.name);
+            modal_ = ModalNone;
+        });
+    }
+    char found[64];
+    std::snprintf(found, sizeof(found), "%d %s", count, count == 1 ? "place" : "places");
+    ui_.text(style(ui_.font_ui(), 10.0f, hex(0x8FB8CC, 0.8f), 0), found, left.x + 30,
+             left.y + left.h - 30);
+
+    ui_.text(style(ui_.font_display_bold(), 26, hex(0xF4FBFF), 0), "Search and filter",
+             right.x + 28, right.y + 24);
+    const Rect field(right.x + 26, right.y + 70, right.w - 52, 56);
+    const bool field_focus = search_focus_ == 0;
+    ui_.rounded_rect(field, 28, hex(0x0C2742, 0.94f));
+    ui_.rounded_rect({field.x, field.y, field.w, field.h}, 28,
+                     field_focus ? hex(0x6EE7D8, 0.85f) : hex(0x6FD8FF, 0.22f));
+    ui_.rounded_rect({field.x + 2, field.y + 2, field.w - 4, field.h - 4}, 26,
+                     hex(0x0C2742, 0.96f));
+    ui_.icon("search", field.x + 30, field.y + 28, 20, hex(0x9FE7FF));
+    ui_.text(style(ui_.font_ui(), 13.5f,
+                   search_query_.empty() ? hex(0x7FA3B8, 0.9f) : hex(0xF4FBFF), 0),
+             search_query_.empty() ? "Search a city, country or place" : search_query_,
+             field.x + 56, field.y + 19);
+    ui_.rounded_rect({field.x + field.w - 76, field.y + 14, 58, 28}, 14, hex(0x6EE7D8, 0.20f));
+    ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8), 0), "X  Type",
+             field.x + field.w - 66, field.y + 21);
+    add_hit(field, [this] { open_search_keyboard(); });
+
+    ui_.text(style(ui_.font_semibold(), 9.0f, hex(0x8FB8CC, 0.9f), 0), "NARROW IT DOWN",
+             right.x + 28, right.y + 150);
+    const char *chips[] = {"Cities", "Countries", "Islands"};
+    float chip_x = right.x + 26;
+    for (int i = 0; i < 3; ++i) {
+        const float cw = 74.0f + i * 10.0f;
+        const Rect chip(chip_x, right.y + 174, cw, 34);
+        ui_.rounded_rect(chip, 17, hex(i == 0 ? 0x2E7FA8 : 0x0C2742, i == 0 ? 0.55f : 0.85f));
+        ui_.text(style(ui_.font_semibold(), 11.0f,
+                       i == 0 ? hex(0xEAFBFF) : hex(0x9FB9C9), 0),
+                 chips[i], chip.x + 16, chip.y + 9);
+        chip_x += cw + 10;
+    }
+    char match[64];
+    std::snprintf(match, sizeof(match), "%d", count);
+    ui_.text(style(ui_.font_display_bold(), 30, hex(0xF4FBFF), 0), match, right.x + 28,
+             right.y + 236);
+    const float mw = ui_.text_width(ui_.font_display_bold(), 30, match);
+    ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.9f), 0), "places match",
+             right.x + 34 + mw, right.y + 252);
+    ui_.text(style(ui_.font_ui(), 10.0f, hex(0x8FB8CC, 0.8f), 0),
+             "Suggestions update from the internet as you type.", right.x + 28,
+             right.y + 292);
+
+    const Rect type_button(right.x + 26, right.y + right.h - 82, 150, 46);
+    ui_.rounded_rect(type_button, 23, hex(0x6EE7D8, field_focus ? 0.24f : 0.16f));
+    ui_.text(style(ui_.font_semibold(), 12.5f, hex(0xEAFBFF), 0), "Type a place",
+             type_button.x + 24, type_button.y + 14);
+    add_hit(type_button, [this] { open_search_keyboard(); });
+    const Rect clear_button(right.x + 190, right.y + right.h - 82, 110, 46);
+    ui_.rounded_rect(clear_button, 23, hex(0x0C2742, 0.9f));
+    ui_.text(style(ui_.font_semibold(), 12.5f, hex(0x9FB9C9), 0), "Clear",
+             clear_button.x + 30, clear_button.y + 14);
+    add_hit(clear_button, [this] {
+        search_query_.clear();
+        search_focus_ = 0;
+        hub_.search_places("");
+    });
+
+    const float hint_y = h - 66.0f;
+    ui_.text(style(ui_.font_ui(), 11.0f, hex(0xA8C7DA, 0.85f), 0),
+             "X  Select / Type      O  Close      D-pad  Choose      Square  Clear", 48,
+             hint_y);
+}
+
 }  // namespace nimbus

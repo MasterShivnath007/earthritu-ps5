@@ -64,6 +64,15 @@ struct Satellite {
     std::string orbit_class;
 };
 
+struct SearchPlace {
+    std::string name;
+    std::string admin;
+    std::string country;
+    double lat = 0;
+    double lon = 0;
+    int population = 0;
+};
+
 struct Cyclone {
     std::string name;
     std::string source;
@@ -106,6 +115,10 @@ public:
     void request_flights(double lat, double lon, bool world);
     void request_weather_now();
     void request_cyclones_now();
+    void search_places(const std::string &query);
+    const std::vector<SearchPlace> &search_results() const { return search_results_; }
+    bool search_loading() const { return search_loading_; }
+    const std::string &search_error() const { return search_error_; }
 
     const WeatherGrid &grid() const { return grid_; }
     const WeatherPoint &point() const { return point_; }
@@ -133,6 +146,7 @@ private:
     void handle_weather_point(FetchResult &result);
     void handle_flights(FetchResult &result, bool world);
     void handle_cyclones(FetchResult &result);
+    void handle_geocode(FetchResult &result);
     void schedule(double now, int screen, bool online, gfx::EarthRenderer &earth,
                   const Camera &camera);
     void compute_satellites(double now);
@@ -156,6 +170,10 @@ private:
     std::vector<Aircraft> flights_;
     std::vector<Satellite> satellites_;
     std::vector<Cyclone> cyclones_;
+    std::vector<SearchPlace> search_results_;
+    bool search_loading_ = false;
+    std::string search_error_;
+    uint64_t search_token_ = 0;
     DataStatus status_;
     std::vector<Vec3> orbit_cache_;
     int orbit_cache_sat_ = -1;

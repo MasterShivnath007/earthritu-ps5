@@ -236,6 +236,11 @@ bool App::init(const AppOptions &options) {
     sky_time_ = wall_time_;
     last_frame_ = platform::monotonic_seconds();
     screenshot_start_ = last_frame_;
+    if (const char *search = std::getenv("NIMBUS_SEARCH")) {
+        modal_ = ModalSearch;
+        search_query_ = search;
+        hub_.search_places(search);
+    }
     initialized_ = true;
     std::fprintf(stderr, "[app] ready at %.3f, %.3f\n", settings_.home_lat, settings_.home_lon);
     return true;
@@ -277,10 +282,10 @@ void App::update(const platform::Input &input, double dt) {
         if (state == platform::KeyboardState::Open) return;
         search_keyboard_open_ = false;
         if (state == platform::KeyboardState::Accepted && !text.empty()) {
-            location_query_ = text;
-            location_results_ = hub_.places().search(text, 8);
-            modal_ = ModalLocation;
-            location_keyboard_ = false;
+            search_query_ = text;
+            search_focus_ = 0;
+            modal_ = ModalSearch;
+            hub_.search_places(text);
             toast("Search: " + text);
         }
         return;
@@ -366,6 +371,8 @@ void App::update(const platform::Input &input, double dt) {
             } else {
                 modal_ = ModalNone;
             }
+        } else if (modal_ == ModalSearch) {
+            handle_search(input);
         } else if (modal_ == ModalLocation) {
             handle_location(input);
         } else if (modal_ == ModalDiscover) {
@@ -373,6 +380,10 @@ void App::update(const platform::Input &input, double dt) {
         } else {
             handle_help(input);
         }
+        // Modals pause camera input, not the network: the search pane needs
+        // its geocoding results while it is open.
+        hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_), online_,
+                    earth_);
         return;
     }
 
@@ -406,6 +417,52 @@ void App::update(const platform::Input &input, double dt) {
     }
 }
 
+void App::open_search_keyboard() {
+    if (platform::keyboard_open("Search EarthRitu", "City, country or place", search_query_,
+                                64)) {
+        search_keyboard_open_ = true;
+        platform::set_rumble(0.2f, 0.25f);
+    }
+}
+
+void App::handle_search(const platform::Input &input) {
+    const int count = static_cast<int>(hub_.search_results().size());
+    if (input.pressed & (platform::BtnCircle | platform::BtnOptions)) {
+        modal_ = ModalNone;
+        return;
+    }
+    if (input.pressed & platform::BtnTriangle) {
+        open_search_keyboard();
+        return;
+    }
+    if (input.pressed & platform::BtnSquare) {
+        search_query_.clear();
+        search_focus_ = 0;
+        hub_.search_places("");
+        return;
+    }
+    if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
+        const int step = (input.pressed & platform::BtnDown) ? 1 : -1;
+        search_focus_ = (search_focus_ + step + count + 1) % (count + 1);
+        return;
+    }
+    if (input.pressed & platform::BtnCross) {
+        if (search_focus_ == 0) {
+            open_search_keyboard();
+            return;
+        }
+        const int index = search_focus_ - 1;
+        if (index >= 0 && index < count) {
+            const SearchPlace &place = hub_.search_results()[index];
+            fly_to(place.lat, place.lon, 280.0, 0.0, 3.2);
+            hub_.request_point(place.lat, place.lon, place.name);
+            toast(place.name + (place.country.empty() ? "" : " · " + place.country));
+            modal_ = ModalNone;
+            platform::set_rumble(0.3f, 0.4f);
+        }
+    }
+}
+
 void App::handle_global(const platform::Input &input) {
     // Options opens Settings, as it did before.  The controller hints live in
     // that screen's footer and nowhere else.
@@ -424,10 +481,11 @@ void App::handle_global(const platform::Input &input) {
     if ((input.pressed & platform::BtnTriangle) && screen_ == ScreenGlobe) {
         ambient_ = false;
         hud_visible_ = true;
-        modal_ = ModalLocation;
-        location_keyboard_ = false;
-        location_query_.clear();
-        location_results_.clear();
+        modal_ = ModalSearch;
+        search_query_.clear();
+        search_focus_ = 0;
+        hub_.search_places("");
+        open_search_keyboard();
     }
     if (screen_ != ScreenSettings && modal_ == ModalNone) {
     }
@@ -624,16 +682,11 @@ void App::handle_globe(const platform::Input &input, double dt) {
                 filter_nav_ = false;
                 ambient_ = false;
                 hud_visible_ = true;
-                if (platform::keyboard_open("Search EarthRitu", "City, country or place", "",
-                                            64)) {
-                    search_keyboard_open_ = true;
-                    platform::set_rumble(0.2f, 0.25f);
-                    return;
-                }
-                modal_ = ModalLocation;
-                location_keyboard_ = false;
-                location_query_.clear();
-                location_results_.clear();
+                modal_ = ModalSearch;
+                search_query_.clear();
+                search_focus_ = 0;
+                hub_.search_places("");
+                open_search_keyboard();
                 return;
             }
             settings_dirty_ = true;
@@ -1355,6 +1408,7 @@ void App::render() {
         draw_toast();
         if (modal_ == ModalLocation) draw_location_modal();
         else if (modal_ == ModalDiscover) draw_discover_modal();
+        else if (modal_ == ModalSearch) draw_search_modal();
         else draw_help_modal();
     } else if (ambient_ || (!hud_visible_ && screen_ == ScreenGlobe)) {
         draw_ambient();
@@ -1388,7 +1442,8 @@ void App::render() {
                            (t_composite - t_earth) * 1000.0,
                            (t_ui - t_composite) * 1000.0);
 
-    if (!boot_active_ && hud_visible_ && !ambient_ && screen_ != ScreenSettings && image_ready_) {
+    if (!boot_active_ && modal_ == ModalNone && hud_visible_ && !ambient_ &&
+        screen_ != ScreenSettings && image_ready_) {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
         draw_image(logo_tex_, 84.0f, 26.0f, logo_w, logo_h, 1.0f);

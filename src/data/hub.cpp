@@ -634,6 +634,9 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::Cyclones:
                 handle_cyclones(result);
                 break;
+            case FetchKind::Geocode:
+                handle_geocode(result);
+                break;
             default:
                 break;
         }
@@ -654,6 +657,77 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             weather_uploaded_unix_ = grid_.updated_unix;
         }
     }
+}
+
+void DataHub::search_places(const std::string &query) {
+    std::string q;
+    for (char c : query) {
+        if (c != ' ' || (!q.empty() && q.back() != ' ')) q.push_back(c);
+    }
+    while (!q.empty() && q.back() == ' ') q.pop_back();
+    if (q.empty()) {
+        search_results_.clear();
+        search_loading_ = false;
+        search_error_.clear();
+        return;
+    }
+    std::string encoded;
+    for (unsigned char c : q) {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '_' || c == '.' || c == '~') {
+            encoded.push_back(static_cast<char>(c));
+        } else {
+            char hex[4];
+            std::snprintf(hex, sizeof(hex), "%%%02X", c);
+            encoded += hex;
+        }
+    }
+    search_loading_ = true;
+    search_error_.clear();
+    FetchRequest request;
+    request.token = ++search_token_;
+    request.kind = FetchKind::Geocode;
+    request.url = "https://geocoding-api.open-meteo.com/v1/search?name=" + encoded +
+                  "&count=8&language=en&format=json";
+    request.priority = 95;
+    request.max_bytes = 512 * 1024;
+    request.max_cache_age = 600.0;
+    const bool queued = net_.enqueue(std::move(request));
+    std::fprintf(stderr, "[geocode] query=%s queued=%d online=%d\n", q.c_str(),
+                 static_cast<int>(queued), static_cast<int>(net_.online()));
+    if (!queued) search_loading_ = false;
+}
+
+void DataHub::handle_geocode(FetchResult &result) {
+    search_loading_ = false;
+    if (!result.ok) {
+        search_error_ = result.error;
+        std::fprintf(stderr, "[geocode] error: %s\n", result.error.c_str());
+        return;
+    }
+    Json root;
+    std::string error;
+    if (!parse_json(std::string_view(reinterpret_cast<char *>(result.body.data()),
+                                     result.body.size()),
+                    root, error)) {
+        search_error_ = error;
+        return;
+    }
+    search_results_.clear();
+    const Json *results = root.find("results");
+    if (!results || !results->is_array()) return;
+    for (size_t i = 0; i < results->size() && search_results_.size() < 8; ++i) {
+        const Json &item = (*results)[i];
+        SearchPlace place;
+        place.name = item.get("name").string_or("");
+        place.admin = item.get("admin1").string_or("");
+        place.country = item.get("country").string_or("");
+        place.lat = item.get("latitude").as_number();
+        place.lon = item.get("longitude").as_number();
+        place.population = item.get("population").as_int();
+        if (!place.name.empty()) search_results_.push_back(std::move(place));
+    }
+    std::fprintf(stderr, "[geocode] %zu results\n", search_results_.size());
 }
 
 void DataHub::handle_weather_grid(FetchResult &result) {

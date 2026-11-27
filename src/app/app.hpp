@@ -55,7 +55,7 @@ public:
 
 private:
     enum Screen { ScreenGlobe = 0, ScreenFlights = 1, ScreenSatellites = 2, ScreenSettings = 3 };
-    enum Modal { ModalNone = 0, ModalLocation, ModalDiscover, ModalHelp, ModalCredits };
+    enum Modal { ModalNone = 0, ModalLocation, ModalDiscover, ModalHelp, ModalCredits, ModalSearch };
     static constexpr int kWaterOcean = 0;
     static constexpr int kWaterSea = 1;
     static constexpr int kWaterGulf = 2;
@@ -76,6 +76,8 @@ private:
     int filter_focus_ = 0;   // 0 temp, 1 rain, 2 pressure, 3 wind
     bool filter_nav_ = false;
     bool search_keyboard_open_ = false;
+    int search_focus_ = 0;
+    std::string search_query_;
     // Wordmark and boot artwork are drawn as textured quads; the UI batch only
     // carries glyphs and solid shapes.
     gfx::Texture2D logo_tex_;
@@ -158,6 +160,9 @@ private:
     void draw_layer_rail();
     void draw_city_labels();
     void draw_scale_bar();
+    void draw_search_modal();
+    void handle_search(const platform::Input &input);
+    void open_search_keyboard();
     void draw_temperature_legend();
     void draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
                     float alpha, float radius = 0.0f,
