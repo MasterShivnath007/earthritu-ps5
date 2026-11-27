@@ -143,6 +143,7 @@ private:
     void draw_weather_card(const gfx::Rect &rect);
     void draw_layer_rail();
     void draw_city_labels();
+    void draw_scale_bar();
     gfx::Color ink(float alpha) const;
     gfx::Color paper(float alpha) const;
     void draw_center_reticle();

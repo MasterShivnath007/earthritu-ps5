@@ -71,12 +71,18 @@ with open('sce_sys/param.json', 'rb') as f:
     ftp.storbinary('STOR param.json', f)
 with open('sce_sys/icon0.png', 'rb') as f:
     ftp.storbinary('STOR icon0.png', f)
+for name in ('pic0.dds', 'pic1.dds'):
+    with open('sce_sys/' + name, 'rb') as f:
+        ftp.storbinary('STOR ' + name, f, blocksize=512 * 1024)
 ftp.cwd(base)
 with open('sce_sys/param.json', 'rb') as f:
     ftp.storbinary('STOR param.json', f)
 with open('sce_sys/icon0.png', 'rb') as f:
     ftp.storbinary('STOR icon0.png', f)
-print('installed param.json and icon0.png')
+for name in ('pic0.dds', 'pic1.dds'):
+    with open('sce_sys/' + name, 'rb') as f:
+        ftp.storbinary('STOR ' + name, f, blocksize=512 * 1024)
+print('installed param.json, icon0.png and shell art')
 ftp.quit()
 PY
 echo "== done"

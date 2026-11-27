@@ -64,12 +64,12 @@ void App::draw_brand(float x, float y, float scale) {
     ui_.line(x + 3 * scale, y + 20 * scale, x + 26 * scale, y + 7 * scale, 1.1f * scale,
              with_alpha(mark, 0.8f));
     ui_.circle(x + 27 * scale, y + 5 * scale, 2.1f * scale, hex(0xE9FFFC));
-    TextStyle word = style(ui_.font_display_bold(), 21 * scale, kText);
-    word.letter_spacing = 1.6f * scale;
-    ui_.text(word, "EARTH RITU", x + 36 * scale, y - 1 * scale);
+    TextStyle word = style(ui_.font_display_bold(), 24 * scale, kText);
+    word.letter_spacing = 1.4f * scale;
+    ui_.text(word, "EARTHRITU", x + 36 * scale, y - 2 * scale);
     TextStyle sub = style(ui_.font_medium(), 8.5f * scale, kAccent);
-    sub.letter_spacing = 1.7f * scale;
-    ui_.text(sub, "REAL-TIME WEATHER AND STORMS", x + 37 * scale, y + 27 * scale);
+    sub.letter_spacing = 1.5f * scale;
+    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 36 * scale);
 }
 
 void App::draw_top_bar() {
@@ -84,6 +84,21 @@ void App::draw_top_bar() {
     TextStyle home = style(ui_.font_medium(), 12, kMuted, 2);
     home.max_width = 430;
     ui_.text(home, settings_.home_name + " · " + settings_.home_country, right - 430, 56);
+    char feed[64];
+    const auto &status = hub_.status();
+    if (status.weather_live && status.weather_updated > 0) {
+        const double minutes = (platform::monotonic_seconds() - status.weather_updated) / 60.0;
+        if (minutes < 1.0)
+            std::snprintf(feed, sizeof(feed), "DATA LIVE · JUST UPDATED");
+        else
+            std::snprintf(feed, sizeof(feed), "DATA LIVE · UPDATED %.0fm AGO",
+                          std::min(999.0, minutes));
+    } else {
+        std::snprintf(feed, sizeof(feed), "DATA · SYNCING");
+    }
+    TextStyle feed_style = style(ui_.font_ui(), 9.5f, kAccent, 1);
+    feed_style.max_width = 430;
+    ui_.text(feed_style, feed, right - 430, 78);
 }
 
 void App::draw_screen_title(const std::string &eyebrow, const std::string &title,
@@ -319,6 +334,32 @@ gfx::Color App::ink(float alpha) const {
 
 gfx::Color App::paper(float alpha) const {
     return settings_.basemap == 1 ? gfx::hex(0xFFFFFF, alpha) : gfx::hex(0x04101A, alpha);
+}
+
+void App::draw_scale_bar() {
+    const float w = ui_.virtual_width();
+    const float h = ui_.virtual_height();
+    const double mpp = std::max(0.05, camera_.meters_per_pixel());
+    const double raw = mpp * 130.0;
+    const double pow10 = std::pow(10.0, std::floor(std::log10(std::max(1e-6, raw))));
+    const double norm = raw / pow10;
+    const double nice = norm < 1.5 ? 1.0 : norm < 3.5 ? 2.0 : 5.0;
+    const double distance = nice * pow10;
+    const float px = static_cast<float>(distance / mpp);
+    const float x1 = w - 48.0f;
+    const float x0 = x1 - px;
+    const float y = h - 86.0f;
+    ui_.rounded_rect({x0 - 12, y - 22, px + 24, 34}, 8, hex(0x02050A, 0.58f));
+    const Color ink = hex(0xFFFFFF, 0.80f);
+    ui_.line(x0, y, x1, y, 1.4f, ink);
+    ui_.line(x0, y - 4, x0, y + 4, 1.4f, ink);
+    ui_.line(x1, y - 4, x1, y + 4, 1.4f, ink);
+    char label[32];
+    if (distance >= 1000.0)
+        std::snprintf(label, sizeof(label), "%.0f km", distance / 1000.0);
+    else
+        std::snprintf(label, sizeof(label), "%.0f m", distance);
+    ui_.text(style(ui_.font_ui(), 9.5f, hex(0xFFFFFF, 0.85f), 1), label, x0, y - 19);
 }
 
 void App::draw_city_labels() {
@@ -636,6 +677,7 @@ void App::draw_globe_hud() {
     draw_map_style_pill();
     draw_layer_rail();
     ui_.gradient_rect({0, h - 140, w, 140}, hex(0x02050A, 0.0f), hex(0x02050A, 0.86f));
+    draw_scale_bar();
     draw_attribution();
     if (modal_ != ModalNone) return;
     if (screen_fade_ < 1.0f) {
@@ -1197,16 +1239,16 @@ void App::draw_boot() {
     ui_.circle(cx, cy - 42, 8, with_alpha(kAccent, 0.9f * alpha));
     ui_.line(cx - 58, cy - 29, cx + 58, cy - 55, 1.1f, with_alpha(kAccent, 0.45f * alpha));
     ui_.circle(cx + 61, cy - 56, 2.8f, with_alpha(hex(0xE9FFFC), alpha));
-    TextStyle title = style(ui_.font_display_bold(), 44, with_alpha(kText, alpha));
-    title.letter_spacing = 4.0f;
+    TextStyle title = style(ui_.font_display_bold(), 46, with_alpha(kText, alpha));
+    title.letter_spacing = 3.0f;
     title.align = 1;
     title.max_width = w;
-    ui_.text(title, "EARTH RITU", 0, cy + 38);
+    ui_.text(title, "EARTHRITU", 0, cy + 38);
     TextStyle sub = style(ui_.font_medium(), 10, with_alpha(kAccent, 0.75f * alpha));
     sub.letter_spacing = 2.2f;
     sub.align = 1;
     sub.max_width = w;
-    ui_.text(sub, "REAL-TIME WEATHER AND STORMS", 0, cy + 100);
+    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", 0, cy + 102);
     const float progress = std::min(1.0f, static_cast<float>(boot_elapsed_ / 2.2));
     ui_.rounded_rect({cx - 110, cy + 142, 220, 2}, 1, hex(0xFFFFFF, 0.07f));
     ui_.rounded_rect({cx - 110, cy + 142, 220 * progress, 2}, 1, kAccent);
