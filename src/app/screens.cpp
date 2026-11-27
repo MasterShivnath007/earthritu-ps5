@@ -64,12 +64,11 @@ void App::draw_brand(float x, float y, float scale) {
     ui_.line(x + 3 * scale, y + 20 * scale, x + 26 * scale, y + 7 * scale, 1.1f * scale,
              with_alpha(mark, 0.8f));
     ui_.circle(x + 27 * scale, y + 5 * scale, 2.1f * scale, hex(0xE9FFFC));
-    TextStyle word = style(ui_.font_display_bold(), 24 * scale, kText);
-    word.letter_spacing = 1.4f * scale;
-    ui_.text(word, "EARTHRITU", x + 36 * scale, y - 2 * scale);
+    // The wordmark itself is a texture drawn after the UI batch (it has a blue
+    // gradient that glyphs cannot reproduce); only the tagline stays text.
     TextStyle sub = style(ui_.font_medium(), 8.5f * scale, kAccent);
     sub.letter_spacing = 1.5f * scale;
-    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 36 * scale);
+    ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", x + 37 * scale, y + 40 * scale);
 }
 
 void App::draw_top_bar() {
@@ -1226,6 +1225,20 @@ void App::draw_ambient() {
 void App::draw_boot() {
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
+    const float progress = std::min(1.0f, static_cast<float>(boot_elapsed_ / 2.2));
+    if (boot_tex_.id) {
+        // The artwork already carries the wordmark; the bar sits in the gap
+        // between it and the Earth limb.
+        const float cx = w * 0.5f;
+        const float y = 300.0f;
+        ui_.rounded_rect({cx - 210, y, 420, 3}, 1.5f, hex(0xFFFFFF, 0.20f));
+        ui_.rounded_rect({cx - 210, y, 420 * progress, 3}, 1.5f, kAccent);
+        TextStyle cap = style(ui_.font_ui(), 9.0f, kMuted, 1);
+        cap.align = 1;
+        cap.max_width = w;
+        ui_.text(cap, "ASSEMBLING THE PLANET · OPEN DATA", 0, y + 18);
+        return;
+    }
     ui_.rect({0, 0, w, h}, hex(0x03070C));
     const float cx = w * 0.5f;
     const float cy = h * 0.46f;
@@ -1249,7 +1262,6 @@ void App::draw_boot() {
     sub.align = 1;
     sub.max_width = w;
     ui_.text(sub, "SEE THE EARTH. FEEL ITS RHYTHM.", 0, cy + 102);
-    const float progress = std::min(1.0f, static_cast<float>(boot_elapsed_ / 2.2));
     ui_.rounded_rect({cx - 110, cy + 142, 220, 2}, 1, hex(0xFFFFFF, 0.07f));
     ui_.rounded_rect({cx - 110, cy + 142, 220 * progress, 2}, 1, kAccent);
     ui_.text(style(ui_.font_ui(), 8.5f, kDim, 1), "ASSEMBLING THE PLANET · OPEN DATA", 0, cy + 164);

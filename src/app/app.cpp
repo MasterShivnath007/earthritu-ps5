@@ -130,6 +130,22 @@ bool App::init(const AppOptions &options) {
         }
         std::fprintf(stderr, "[boot] water labels %zu\n", water_names_.size());
     }
+    if (image_shader_.build_from_files("image", platform::asset_dir() + "/shaders/image.vert",
+                                       platform::asset_dir() + "/shaders/image.frag")) {
+        logo_tex_ = gfx::load_texture(platform::asset_dir() + "/earthritu_wordmark.png", false,
+                                      false);
+        boot_tex_ = gfx::load_texture(platform::asset_dir() + "/earthritu_loading.jpg", false,
+                                      false);
+        const float quad[24] = {0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1,
+                                1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1};
+        image_quad_.upload(quad, sizeof(quad), 6, GL_TRIANGLES, {2, 2});
+        image_ready_ = logo_tex_.id && boot_tex_.id;
+        std::fprintf(stderr, "[boot] logo %ux%u art %ux%u\n",
+                     static_cast<unsigned>(logo_tex_.width),
+                     static_cast<unsigned>(logo_tex_.height),
+                     static_cast<unsigned>(boot_tex_.width),
+                     static_cast<unsigned>(boot_tex_.height));
+    }
     const double data_t0 = platform::monotonic_seconds();
     const std::string ca = platform::asset_dir() + "/cacert.pem";
     if (!hub_.init(platform::asset_dir(), platform::data_dir(), ca, &settings_)) {
@@ -1136,6 +1152,29 @@ void App::request_current_location_weather() {
     hub_.request_point(camera_.lat, camera_.lon, "Selected location");
 }
 
+void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
+                     float alpha) {
+    if (!texture.id || !image_shader_.valid() || !image_quad_.vertex_count) return;
+    const float vw = std::max(1.0f, static_cast<float>(ui_.virtual_width()));
+    const float vh = std::max(1.0f, static_cast<float>(ui_.virtual_height()));
+    const float rx = x / vw * 2.0f - 1.0f;
+    const float ry = 1.0f - (y + h) / vh * 2.0f;
+    const float rw = w / vw * 2.0f;
+    const float rh = h / vh * 2.0f;
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    image_shader_.use();
+    image_shader_.set_vec4("uRect", rx, ry, rw, rh);
+    image_shader_.set_int("uTex", 0);
+    image_shader_.set_float("uAlpha", alpha);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture.id);
+    image_quad_.draw();
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+}
+
 void App::render() {
     if (!initialized_) return;
     const int window_w = window_w_;
@@ -1222,6 +1261,14 @@ void App::render() {
     label_rects_.clear();
 
     if (boot_active_) {
+        if (boot_tex_.id) {
+            const float vw = static_cast<float>(ui_.virtual_width());
+            const float vh = static_cast<float>(ui_.virtual_height());
+            const float scale = std::max(vw / 3840.0f, vh / 2325.0f);
+            const float iw = 3840.0f * scale;
+            const float ih = 2325.0f * scale;
+            draw_image(boot_tex_, (vw - iw) * 0.5f, (vh - ih) * 0.5f, iw, ih, 1.0f);
+        }
         draw_boot();
         ui_.end();
         return;
@@ -1264,6 +1311,13 @@ void App::render() {
                            (t_composite - t_earth) * 1000.0,
                            (t_ui - t_composite) * 1000.0);
 
+    if (!boot_active_ && screen_ != ScreenSettings && image_ready_) {
+        const float vw = static_cast<float>(ui_.virtual_width());
+        (void)vw;
+        const float logo_h = 42.0f;
+        const float logo_w = logo_h * 1392.0f / 307.0f;
+        draw_image(logo_tex_, 84.0f, 14.0f, logo_w, logo_h, 1.0f);
+    }
     if (options_.platform.screenshot) {
         const double elapsed = platform::monotonic_seconds() - screenshot_start_;
         const bool data_ready = hub_.status().weather_live || elapsed > options_.screenshot_wait + 8.0;

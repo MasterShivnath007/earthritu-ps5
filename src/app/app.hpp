@@ -73,6 +73,13 @@ private:
         float max_h = 0;
     };
     std::vector<WaterName> water_names_;
+    // Wordmark and boot artwork are drawn as textured quads; the UI batch only
+    // carries glyphs and solid shapes.
+    gfx::Texture2D logo_tex_;
+    gfx::Texture2D boot_tex_;
+    gfx::Shader image_shader_;
+    gfx::Mesh image_quad_;
+    bool image_ready_ = false;
     enum SettingId {
         SetHome = 0, SetStyle, SetTemp, SetWindUnit, SetDistance, SetClock,
         SetLayerDefault, SetWindOverlay, SetBorders, SetClouds, SetLabels,
@@ -144,6 +151,8 @@ private:
     void draw_layer_rail();
     void draw_city_labels();
     void draw_scale_bar();
+    void draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
+                    float alpha);
     gfx::Color ink(float alpha) const;
     gfx::Color paper(float alpha) const;
     void draw_center_reticle();
