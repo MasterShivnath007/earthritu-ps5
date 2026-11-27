@@ -909,9 +909,9 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
             ui_.line(x + 7.5f, centre - 7, x + 7.5f, centre + 7, 1.4f, line);
             ui_.line(x + 20.5f, centre - 7, x + 20.5f, centre + 7, 1.4f, line);
         } else {
-            ui_.line(x + 27, centre + 6, x + 14, centre - 7, 1.4f, line);
-            ui_.line(x + 14, centre - 7, x + 1, centre + 6, 1.4f, line);
-            ui_.line(x + 1, centre + 6, x + 27, centre + 6, 1.4f, line);
+            ui_.line(x + 24, centre + 7, x + 14, centre - 10, 1.5f, line);
+            ui_.line(x + 14, centre - 10, x + 4, centre + 7, 1.5f, line);
+            ui_.line(x + 4, centre + 7, x + 24, centre + 7, 1.5f, line);
         }
     } else if (key == "dpad") {
         ui_.rounded_rect({x + 3, centre - 5, 22, 10}, 3, hex(0xFFFFFF, 0.30f));

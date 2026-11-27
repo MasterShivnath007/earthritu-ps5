@@ -77,6 +77,7 @@ private:
     bool filter_nav_ = false;
     bool search_keyboard_open_ = false;
     int search_focus_ = 0;
+    int settings_page_ = 0;   // 0 = PLANET/MAP/HOME, 1 = EXPERIENCE/DATA
     std::string search_query_;
     // Wordmark and boot artwork are drawn as textured quads; the UI batch only
     // carries glyphs and solid shapes.

@@ -90,18 +90,33 @@ void App::draw_settings_hud() {
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2), "OPTIONS  ·  BACK", w - 44, 30);
 
     const float panel_top = 214;
-    const float panel_h = 650;
-    const Rect left_panel(56, panel_top, w * 0.5f - 84, panel_h);
-    const Rect right_panel(w * 0.5f + 28, panel_top, w * 0.5f - 84, panel_h);
-    ui_.panel(left_panel, 18, hex(0x071A2E, 0.62f), hex(0x6FD8FF, 0.20f));
-    ui_.panel(right_panel, 18, hex(0x071A2E, 0.62f), hex(0x6FD8FF, 0.20f));
-    ui_.text(style(ui_.font_semibold(), 9.0f, kDim), "PLANET · MAP · HOME", left_panel.x + 20,
-             panel_top + 16);
-    ui_.text(style(ui_.font_semibold(), 8.5f, kDim), "EXPERIENCE · DATA", right_panel.x + 20,
+    const float panel_h = 704;
+    const Rect panel(48, panel_top, w - 96, panel_h);
+    ui_.panel(panel, 20, hex(0x071A2E, 0.62f), hex(0x6FD8FF, 0.20f));
+
+    // Two pages, switched with L1/R1, so one column can use the full width and
+    // a much larger type size than the split layout allowed.
+    const char *tabs[2] = {"PLANET · MAP · HOME", "EXPERIENCE · DATA"};
+    float tab_x = panel.x + 22;
+    for (int page = 0; page < 2; ++page) {
+        const bool on = settings_page_ == page;
+        TextStyle tab = style(ui_.font_semibold(), 11.0f, on ? kText : kDim);
+        tab.letter_spacing = 1.2f;
+        ui_.text(tab, tabs[page], tab_x, panel_top + 16);
+        const float tw = ui_.text_width(ui_.font_semibold(), 11.0f, tabs[page]) +
+                         tab.letter_spacing * static_cast<float>(std::strlen(tabs[page]));
+        if (on) ui_.rounded_rect({tab_x, panel_top + 32, tw, 2.5f}, 1.2f, kAccent);
+        add_hit({tab_x - 6, panel_top + 8, tw + 12, 28}, [this, page] {
+            settings_page_ = page;
+            settings_focus_ = page * 10;
+        });
+        tab_x += tw + 34;
+    }
+    ui_.text(style(ui_.font_ui(), 10.0f, kDim, 2), "L1 / R1  PAGE", panel.x + panel.w - 22,
              panel_top + 16);
 
-    // One highlight for the whole list, gliding between rows and panels
-    // (updated in App::update) instead of a fill that jumps.
+    // One highlight for the whole list, gliding between rows while the page is
+    // stable.
     const Rect focus(settings_focus_rect_[0], settings_focus_rect_[1],
                      settings_focus_rect_[2], settings_focus_rect_[3]);
     ui_.rounded_rect(focus, 12, hex(0x1F6FEB, 0.20f));
@@ -110,26 +125,28 @@ void App::draw_settings_hud() {
         ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
     }
 
-    for (int i = 0; i < SetCount; ++i) {
+    const int first = settings_page_ * 10;
+    const int last = std::min(static_cast<int>(SetCount), first + 10);
+    for (int i = first; i < last; ++i) {
         const Rect rect = settings_row_rect(i);
         const bool active = i == settings_focus_;
-        ui_.icon(kSettingIcons[i], rect.x + 24, rect.y + rect.h * 0.5f, 18,
+        ui_.icon(kSettingIcons[i], rect.x + 30, rect.y + rect.h * 0.5f, 22,
                  active ? kAccent : kMuted);
-        ui_.text(style(ui_.font_medium(), 15, active ? kText : with_alpha(kText, 0.86f)),
-                 kSettingLabels[i], rect.x + 50, rect.y + 7);
-        ui_.text(style(ui_.font_ui(), 10, active ? with_alpha(kMuted, 0.95f) : kDim),
-                 kSettingDescriptions[i], rect.x + 50, rect.y + 31);
+        ui_.text(style(ui_.font_medium(), 18.0f, active ? kText : with_alpha(kText, 0.88f)),
+                 kSettingLabels[i], rect.x + 62, rect.y + 8);
+        ui_.text(style(ui_.font_ui(), 12.0f, active ? with_alpha(kMuted, 0.95f) : kDim),
+                 kSettingDescriptions[i], rect.x + 62, rect.y + 34);
         const std::string value = setting_value(static_cast<SettingId>(i));
-        const float value_size = 13.5f;
-        const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 210);
+        const float value_size = 16.0f;
+        const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 260);
         ui_.text(style(ui_.font_ui(), value_size, active ? with_alpha(kAccent, 1.0f) : kMuted, 2),
-                 shown, rect.x + rect.w - 58, rect.y + 15);
+                 shown, rect.x + rect.w - 70, rect.y + 14);
         if (i == SetHome || i == SetRefresh || i == SetHelp || i == SetCredits) {
-            ui_.icon("chevron-right", rect.x + rect.w - 18, rect.y + rect.h * 0.5f, 14,
+            ui_.icon("chevron-right", rect.x + rect.w - 22, rect.y + rect.h * 0.5f, 18,
                      active ? kAccent : kDim);
         } else {
-            ui_.icon("chevron-left", rect.x + rect.w - 42, rect.y + rect.h * 0.5f, 13, kDim);
-            ui_.icon("chevron-right", rect.x + rect.w - 18, rect.y + rect.h * 0.5f, 13,
+            ui_.icon("chevron-left", rect.x + rect.w - 52, rect.y + rect.h * 0.5f, 16, kDim);
+            ui_.icon("chevron-right", rect.x + rect.w - 22, rect.y + rect.h * 0.5f, 16,
                      active ? kAccent : kDim);
         }
         add_hit(rect, [this, i] {
@@ -143,7 +160,7 @@ void App::draw_settings_hud() {
         const char *glyph;
         const char *label;
     };
-    const Prompt prompts[] = {{"cross", "Change"},   {"dpad", "Navigate"}, {"l1", "Adjust"},
+    const Prompt prompts[] = {{"cross", "Change"},   {"dpad", "Navigate"}, {"l1", "Page"},
                               {"circle", "Back"},   {"triangle", "Controls"}};
     float prompt_x = 64;
     for (const auto &item : prompts) {
@@ -154,7 +171,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.011 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.011 Beta1 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -481,7 +498,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for Varuna's own source.",
-            "Build — 01.000.011 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.011 Beta1 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 8, 1.8f, with_alpha(kAccent, 0.7f));

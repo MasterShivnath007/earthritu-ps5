@@ -429,6 +429,7 @@ void App::handle_search(const platform::Input &input) {
     const int count = static_cast<int>(hub_.search_results().size());
     if (input.pressed & (platform::BtnCircle | platform::BtnOptions)) {
         modal_ = ModalNone;
+        location_for_home_ = false;
         return;
     }
     if (input.pressed & platform::BtnTriangle) {
@@ -454,6 +455,18 @@ void App::handle_search(const platform::Input &input) {
         const int index = search_focus_ - 1;
         if (index >= 0 && index < count) {
             const SearchPlace &place = hub_.search_results()[index];
+            if (location_for_home_) {
+                City home;
+                home.name = place.name;
+                home.country = place.country;
+                home.lat = static_cast<float>(place.lat);
+                home.lon = static_cast<float>(place.lon);
+                select_home(home);
+                location_for_home_ = false;
+                modal_ = ModalNone;
+                toast("Home location · " + place.name);
+                return;
+            }
             fly_to(place.lat, place.lon, 280.0, 0.0, 3.2);
             hub_.request_point(place.lat, place.lon, place.name);
             toast(place.name + (place.country.empty() ? "" : " · " + place.country));
@@ -1139,11 +1152,21 @@ void App::handle_discover(const platform::Input &input) {
 }
 
 void App::handle_settings(const platform::Input &input) {
+    if (input.pressed & platform::BtnL1) {
+        settings_page_ = 0;
+        settings_focus_ = 0;
+    }
+    if (input.pressed & platform::BtnR1) {
+        settings_page_ = 1;
+        settings_focus_ = 10;
+    }
     if (input.pressed & platform::BtnUp) {
-        settings_focus_ = (settings_focus_ + SetCount - 1) % SetCount;
+        const int local = (settings_focus_ % 10 + 9) % 10;
+        settings_focus_ = settings_page_ * 10 + local;
     }
     if (input.pressed & platform::BtnDown) {
-        settings_focus_ = (settings_focus_ + 1) % SetCount;
+        const int local = (settings_focus_ % 10 + 1) % 10;
+        settings_focus_ = settings_page_ * 10 + local;
     }
     if (input.pressed & platform::BtnLeft) cycle_setting(static_cast<SettingId>(settings_focus_), -1);
     if (input.pressed & platform::BtnRight) cycle_setting(static_cast<SettingId>(settings_focus_), 1);
@@ -1199,9 +1222,11 @@ void App::activate_setting(SettingId id) {
         case SetHome:
             location_for_home_ = true;
             location_keyboard_ = false;
-            location_query_.clear();
-            refresh_location_results();
-            modal_ = ModalLocation;
+            modal_ = ModalSearch;
+            search_query_.clear();
+            search_focus_ = 0;
+            hub_.search_places("");
+            open_search_keyboard();
             break;
         case SetTemp:
         case SetWindUnit:
