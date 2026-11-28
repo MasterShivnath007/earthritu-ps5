@@ -168,6 +168,7 @@ private:
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_u_{};
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_v_{};
     bool wind_valid_ = false;
+    double last_lat_span_ = 0.0;
     WeatherGrid weather_{};
     bool weather_valid_ = false;
     int weather_layer_ = 0;

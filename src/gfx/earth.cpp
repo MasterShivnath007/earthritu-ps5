@@ -1397,7 +1397,20 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
         p.life = 1.8f + static_cast<float>(next_random()) * 3.4f;
     };
 
+    // A zoom step changes the area the population has to fill.  Without this
+    // the old, tighter cloud of streaks hangs about for a few seconds while it
+    // dies off, so the density visibly sagged right after a zoom-out.
+    const bool rescatter =
+        last_lat_span_ > 1.0 && (lat_span / last_lat_span_ > 1.12 ||
+                                 last_lat_span_ / lat_span > 1.12);
+    last_lat_span_ = lat_span;
+
     for (auto &p : particles_) {
+        if (rescatter) {
+            respawn(p);
+            // Stagger the new lives so they do not all fade in together.
+            p.age = static_cast<float>(next_random()) * p.life * 0.8f;
+        }
         float east = 0, north = 0;
         const bool ok = weather_.wind_at(p.lat, p.lon, east, north);
         p.prev_lat = p.lat;
@@ -1479,14 +1492,14 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
         const float life_t0 = clamp(p.age / std::max(0.001f, p.life), 0.0f, 1.0f);
         const float grow = static_cast<float>(smoothstep(0.0f, 0.35f, life_t0));
-        const float length = tail_seconds * (0.55f + 0.95f * t) * (0.45f + 0.55f * grow);
-        // The trail uses the same speed scale as the advection, so a gust
-        // covers exactly its own length in the time it is drawn for.
-        double tail_lat = p.lat - v * 9000.0f * length / static_cast<float>(kEarthRadius) /
-                                   static_cast<float>(kDeg);
-        double tail_lon = p.lon - u * 9000.0f * length /
-                                   static_cast<float>(kEarthRadius * std::cos(p.lat * kDeg)) /
-                                   static_cast<float>(kDeg);
+        // Screen-constant size: a streak is the same length at every zoom, and
+        // only its speed (the advection) tells you how strong the wind is.
+        const float length_px = 46.0f * (0.45f + 0.55f * grow);
+        const float speed_now = std::max(1.0e-3f, std::sqrt(u * u + v * v));
+        const double length_deg = length_px * deg_per_px;
+        double tail_lat = p.lat - (v / speed_now) * length_deg;
+        double tail_lon = p.lon - (u / speed_now) * length_deg /
+                                   std::max(0.08, std::cos(p.lat * kDeg));
         if (tail_lat > 89) tail_lat = 89;
         if (tail_lat < -89) tail_lat = -89;
         if (tail_lon > 180) tail_lon -= 360;
@@ -1513,44 +1526,53 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         const float alpha = (0.34f + 0.62f * t) * altitude_fade * born * dying;
         const float ca[4] = {0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f, alpha * 0.10f};
         const float cb[4] = {0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
-        // A droplet, not a rectangle: the body tapers to a point at the tail
-        // and the head is a half disc.
+        // A soft capsule: an almost constant body with a round head and a
+        // round tail, and every rim vertex faded so no edge shows.
         const Vec3 axis = b - a;
         const Vec3 side_unit = side * (1.0f / half_width);
-        constexpr int kSegments = 3;
+        constexpr int kSegments = 2;
         for (int i = 0; i < kSegments; ++i) {
             const float t0 = static_cast<float>(i) / kSegments;
             const float t1 = static_cast<float>(i + 1) / kSegments;
-            const float w0 = half_width * std::pow(t0, 0.65f);
-            const float w1 = half_width * std::pow(t1, 0.65f);
+            const float w0 = half_width * (0.72f + 0.28f * t0);
+            const float w1 = half_width * (0.72f + 0.28f * t1);
             const Vec3 p0 = a + axis * t0;
             const Vec3 p1 = a + axis * t1;
-            float c0[4] = {ca[0], ca[1], ca[2], ca[3]};
-            float c1[4] = {cb[0], cb[1], cb[2], cb[3]};
-            c0[3] = static_cast<float>(ca[3] + (cb[3] - ca[3]) * t0);
-            c1[3] = static_cast<float>(ca[3] + (cb[3] - ca[3]) * t1);
+            float c0[4] = {ca[0], ca[1], ca[2], static_cast<float>(ca[3] + (cb[3] - ca[3]) * t0)};
+            float c1[4] = {cb[0], cb[1], cb[2], static_cast<float>(ca[3] + (cb[3] - ca[3]) * t1)};
+            float e0[4] = {c0[0], c0[1], c0[2], c0[3] * 0.55f};
+            float e1[4] = {c1[0], c1[1], c1[2], c1[3] * 0.55f};
             const Vec3 q0 = p0 - side_unit * w0;
             const Vec3 q1 = p0 + side_unit * w0;
             const Vec3 q2 = p1 + side_unit * w1;
             const Vec3 q3 = p1 - side_unit * w1;
-            push(q0, c0);
-            push(q1, c0);
-            push(q2, c1);
-            push(q0, c0);
-            push(q2, c1);
-            push(q3, c1);
+            push(q0, e0);
+            push(q1, e0);
+            push(q2, e1);
+            push(q0, e0);
+            push(q2, e1);
+            push(q3, e1);
         }
-        constexpr int kCap = 4;
+        // Round head and round tail.
+        constexpr int kCap = 6;
+        float head_edge[4] = {cb[0], cb[1], cb[2], cb[3] * 0.35f};
+        float tail_edge[4] = {ca[0], ca[1], ca[2], ca[3] * 0.35f};
         for (int i = 0; i < kCap; ++i) {
-            const float a0 = -1.5707963f + 3.14159265f * static_cast<float>(i) / kCap;
-            const float a1 = -1.5707963f + 3.14159265f * static_cast<float>(i + 1) / kCap;
-            const Vec3 q0 = b + dir * (std::sin(a0) * half_width) +
+            const float a0 = 3.14159265f * static_cast<float>(i) / kCap;
+            const float a1 = 3.14159265f * static_cast<float>(i + 1) / kCap;
+            const Vec3 h0 = b + dir * (std::sin(a0) * half_width) +
                             side_unit * (std::cos(a0) * half_width);
-            const Vec3 q1 = b + dir * (std::sin(a1) * half_width) +
+            const Vec3 h1 = b + dir * (std::sin(a1) * half_width) +
                             side_unit * (std::cos(a1) * half_width);
             push(b, cb);
-            push(q0, cb);
-            push(q1, cb);
+            push(h0, head_edge);
+            push(h1, head_edge);
+            const float tw = half_width * 0.72f;
+            const Vec3 t0v = a - dir * (std::sin(a0) * tw) + side_unit * (std::cos(a0) * tw);
+            const Vec3 t1v = a - dir * (std::sin(a1) * tw) + side_unit * (std::cos(a1) * tw);
+            push(a, ca);
+            push(t0v, tail_edge);
+            push(t1v, tail_edge);
         }
     }
     if (!wind_tri_data_.empty()) {
