@@ -698,6 +698,9 @@ void App::handle_globe(const platform::Input &input, double dt) {
                 toast(settings_.wind_layer && !hub_.grid().valid
                           ? "Weather data syncing — wind will appear shortly"
                           : (settings_.wind_layer ? "Wind on" : "Wind off"));
+            } else if (filter_focus_ == 4 && !map_locked) {
+                settings_.basemap = (settings_.basemap + 1) % 2;
+                toast(basemap_name(settings_.basemap));
             } else {
                 filter_nav_ = false;
                 ambient_ = false;

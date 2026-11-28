@@ -58,22 +58,59 @@ Color pressure_gradient(float t) {
 }  // namespace
 
 gfx::Color temperature_colour(float celsius) {
-    // Matches the shader ramp: absolute -30..50 C, so the legend, the city
-    // bubbles and the map all describe the same colours.
-    const float stops_t[12] = {-30.0f, -15.0f, 0.0f, 8.0f, 14.0f, 18.0f, 22.0f, 26.0f,
-                               30.0f, 34.0f, 38.0f, 44.0f};
-    const gfx::Color stops_c[12] = {
-        gfx::hex(0x141A4A), gfx::hex(0x1E3A8C), gfx::hex(0x1F6FB8), gfx::hex(0x29A8C9),
-        gfx::hex(0x3FC98F), gfx::hex(0xA5D94A), gfx::hex(0xF0E23F), gfx::hex(0xF5C22A),
-        gfx::hex(0xF08A1E), gfx::hex(0xE04A16), gfx::hex(0xC41618), gfx::hex(0x7C0A10)};
+    // The same 41-stop ramp the shader uses (-30..50 C, a stop every two
+    // degrees), so the legend, the city bubbles and the map agree.
+    static const float stops_t[41] = {-30.0f, -28.0f, -26.0f, -24.0f, -22.0f, -20.0f, -18.0f, -16.0f, -14.0f, -12.0f, -10.0f, -8.0f, -6.0f, -4.0f, -2.0f, 0.0f, 2.0f, 4.0f, 6.0f, 8.0f, 10.0f, 12.0f, 14.0f, 16.0f, 18.0f, 20.0f, 22.0f, 24.0f, 26.0f, 28.0f, 30.0f, 32.0f, 34.0f, 36.0f, 38.0f, 40.0f, 42.0f, 44.0f, 46.0f, 48.0f, 50.0f};
+    static const gfx::Color stops_c[41] = {
+        gfx::hex(0x1B1B4A),
+        gfx::hex(0x1D2058),
+        gfx::hex(0x1F2667),
+        gfx::hex(0x212D76),
+        gfx::hex(0x233585),
+        gfx::hex(0x253D92),
+        gfx::hex(0x26469F),
+        gfx::hex(0x2751AB),
+        gfx::hex(0x275DB5),
+        gfx::hex(0x276ABE),
+        gfx::hex(0x2778C6),
+        gfx::hex(0x2686CC),
+        gfx::hex(0x2595D0),
+        gfx::hex(0x28A3D1),
+        gfx::hex(0x2BB1CE),
+        gfx::hex(0x30BEC7),
+        gfx::hex(0x38CABC),
+        gfx::hex(0x42D5AE),
+        gfx::hex(0x4DDE9E),
+        gfx::hex(0x5AE58D),
+        gfx::hex(0x6AEA7B),
+        gfx::hex(0x7CEE69),
+        gfx::hex(0x91F057),
+        gfx::hex(0xA8F047),
+        gfx::hex(0xC0EE38),
+        gfx::hex(0xD8EA2D),
+        gfx::hex(0xEFE22A),
+        gfx::hex(0xF7D227),
+        gfx::hex(0xF7BE22),
+        gfx::hex(0xF6A81E),
+        gfx::hex(0xF4911A),
+        gfx::hex(0xF27A16),
+        gfx::hex(0xEF6213),
+        gfx::hex(0xE94A11),
+        gfx::hex(0xE03310),
+        gfx::hex(0xD31D10),
+        gfx::hex(0xC00E12),
+        gfx::hex(0xA80614),
+        gfx::hex(0x8A0412),
+        gfx::hex(0x6A0210),
+        gfx::hex(0x4A0009)};
     if (celsius <= stops_t[0]) return stops_c[0];
-    for (int i = 1; i < 12; ++i) {
+    for (int i = 1; i < 41; ++i) {
         if (celsius <= stops_t[i]) {
             const float t = (celsius - stops_t[i - 1]) / (stops_t[i] - stops_t[i - 1]);
             return mix(stops_c[i - 1], stops_c[i], t);
         }
     }
-    return stops_c[11];
+    return stops_c[40];
 }
 
 std::string temperature_text(float celsius, bool use_celsius) {
@@ -383,7 +420,7 @@ void App::draw_layer_rail() {
             ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.66f : 0.44f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 0),
-                     "Wind", pill.x + 14, pill.y + (28.0f - line) * 0.5f);
+                     "Wind", Rect{pill.x + 14, pill.y, text_w, pill.h});
         }
         add_hit(rect, [this] {
             settings_.wind_layer = !settings_.wind_layer;
@@ -452,7 +489,7 @@ void App::draw_temperature_legend() {
     ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
     ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0),
              settings_.celsius ? "°C" : "°F", x, y - 22);
-    const int segments = 9;
+    const int segments = 40;
     const float seg_w = bar_w / segments;
     for (int i = 0; i < segments; ++i) {
         const float t0 = -30.0f + (80.0f * i) / segments;
@@ -637,12 +674,16 @@ void App::draw_city_labels() {
         const float bh = 21.0f;
         const float bw = tw + 20;
         const Rect bubble(sx + 11, sy - 3, bw, bh);
+        const gfx::Color fill = temperature_colour(c);
+        const float luma = 0.299f * fill.r + 0.587f * fill.g + 0.114f * fill.b;
         ui_.rounded_rect({bubble.x + 1.5f, bubble.y + 2.5f, bubble.w, bubble.h}, 10.5f,
-                         hex(0x000000, 0.55f));
+                         hex(0x000000, 0.42f));
         ui_.rounded_rect({bubble.x - 1.5f, bubble.y - 1.5f, bubble.w + 3.0f, bubble.h + 3.0f},
-                         12.0f, hex(0x03121C, 0.85f));
-        ui_.rounded_rect(bubble, 10.5f, with_alpha(temperature_colour(c), 1.0f));
-        ui_.text(style(ui_.font_semibold(), 12.0f, hex(0x08101A, 0.98f), 0), text,
+                         12.0f, hex(0x2C3A44, 0.72f));
+        ui_.rounded_rect(bubble, 10.5f, with_alpha(fill, 1.0f));
+        // A deep blue pill needs light text; a yellow one needs dark text.
+        const gfx::Color label = luma < 0.56f ? hex(0xF4FBFF, 0.98f) : hex(0x08101A, 0.98f);
+        ui_.text(style(ui_.font_semibold(), 12.0f, label, 0), text,
                  Rect{bubble.x + (bubble.w - tw) * 0.5f, bubble.y, tw, bubble.h});
     };
 

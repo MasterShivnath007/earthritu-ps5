@@ -20,33 +20,57 @@ uniform float uTime;
 
 out vec4 fragColor;
 
+// One stop every two degrees from -30 C to +50 C: the ramp has its own
+// shade for every couple of degrees, so a hot region shows its structure
+// instead of one flat band of red.
+const vec3 kTempStops[41] = vec3[41](
+    vec3(0.106, 0.106, 0.290),
+    vec3(0.114, 0.125, 0.345),
+    vec3(0.122, 0.149, 0.404),
+    vec3(0.129, 0.176, 0.463),
+    vec3(0.137, 0.208, 0.522),
+    vec3(0.145, 0.239, 0.573),
+    vec3(0.149, 0.275, 0.624),
+    vec3(0.153, 0.318, 0.671),
+    vec3(0.153, 0.365, 0.710),
+    vec3(0.153, 0.416, 0.745),
+    vec3(0.153, 0.471, 0.776),
+    vec3(0.149, 0.525, 0.800),
+    vec3(0.145, 0.584, 0.816),
+    vec3(0.157, 0.639, 0.820),
+    vec3(0.169, 0.694, 0.808),
+    vec3(0.188, 0.745, 0.780),
+    vec3(0.220, 0.792, 0.737),
+    vec3(0.259, 0.835, 0.682),
+    vec3(0.302, 0.871, 0.620),
+    vec3(0.353, 0.898, 0.553),
+    vec3(0.416, 0.918, 0.482),
+    vec3(0.486, 0.933, 0.412),
+    vec3(0.569, 0.941, 0.341),
+    vec3(0.659, 0.941, 0.278),
+    vec3(0.753, 0.933, 0.220),
+    vec3(0.847, 0.918, 0.176),
+    vec3(0.937, 0.886, 0.165),
+    vec3(0.969, 0.824, 0.153),
+    vec3(0.969, 0.745, 0.133),
+    vec3(0.965, 0.659, 0.118),
+    vec3(0.957, 0.569, 0.102),
+    vec3(0.949, 0.478, 0.086),
+    vec3(0.937, 0.384, 0.075),
+    vec3(0.914, 0.290, 0.067),
+    vec3(0.878, 0.200, 0.063),
+    vec3(0.827, 0.114, 0.063),
+    vec3(0.753, 0.055, 0.071),
+    vec3(0.659, 0.024, 0.078),
+    vec3(0.541, 0.016, 0.071),
+    vec3(0.416, 0.008, 0.063),
+    vec3(0.290, 0.000, 0.035));
+
 vec3 temp_color(float t) {
-    // Absolute scale: -30 C at 0, +50 C at 1, so Tibet stays deep blue and the
-    // Sahara stays blood red no matter what the field's own range is.
-    vec3 c0 = vec3(0.078, 0.102, 0.290);  // -30  deep indigo
-    vec3 c1 = vec3(0.118, 0.227, 0.549);  // -15
-    vec3 c2 = vec3(0.122, 0.435, 0.722);  //   0
-    vec3 c3 = vec3(0.161, 0.659, 0.788);  //   8
-    vec3 c4 = vec3(0.247, 0.788, 0.561);  //  14
-    vec3 c5 = vec3(0.647, 0.851, 0.290);  //  18
-    vec3 c6 = vec3(0.941, 0.886, 0.247);  //  22  yellow
-    vec3 c7 = vec3(0.961, 0.761, 0.165);  //  26
-    vec3 c8 = vec3(0.941, 0.541, 0.118);  //  30  orange
-    vec3 c9 = vec3(0.878, 0.290, 0.086);  //  34
-    vec3 ca = vec3(0.769, 0.086, 0.094);  //  38  red
-    vec3 cb = vec3(0.486, 0.039, 0.063);  //  44  blood
-    t = clamp(t, 0.0, 1.0);
-    if (t < 0.1875) return mix(c0, c1, t / 0.1875);
-    if (t < 0.375) return mix(c1, c2, (t - 0.1875) / 0.1875);
-    if (t < 0.475) return mix(c2, c3, (t - 0.375) / 0.10);
-    if (t < 0.55) return mix(c3, c4, (t - 0.475) / 0.075);
-    if (t < 0.60) return mix(c4, c5, (t - 0.55) / 0.05);
-    if (t < 0.65) return mix(c5, c6, (t - 0.60) / 0.05);
-    if (t < 0.70) return mix(c6, c7, (t - 0.65) / 0.05);
-    if (t < 0.75) return mix(c7, c8, (t - 0.70) / 0.05);
-    if (t < 0.80) return mix(c8, c9, (t - 0.75) / 0.05);
-    if (t < 0.85) return mix(c9, ca, (t - 0.80) / 0.05);
-    return mix(ca, cb, (t - 0.85) / 0.15);
+    t = clamp(t, 0.0, 1.0) * 40.0;
+    int i = int(floor(t));
+    int j = min(i + 1, 40);
+    return mix(kTempStops[i], kTempStops[j], t - float(i));
 }
 
 vec3 rain_color(float t) {
