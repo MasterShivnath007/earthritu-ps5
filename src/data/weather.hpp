@@ -9,13 +9,42 @@
 
 namespace nimbus {
 
-struct WeatherGrid {
-    // 24x12 in two chunks: Open-Meteo counts every requested location
-    // against the free hourly limit, so the field is fetched at 288
-    // points and bilinearly interpolated by the shader.
+// A coarse global lattice: what the point-based sources (Open-Meteo, MET
+// Norway) can afford to fetch.  Expanded into the full WeatherGrid.
+struct WeatherLattice {
     static constexpr int kCols = 24;
     static constexpr int kRows = 12;
+    std::array<std::array<float, kCols>, kRows> temperature{};
+    std::array<std::array<float, kCols>, kRows> humidity{};
+    std::array<std::array<float, kCols>, kRows> pressure{};
+    std::array<std::array<float, kCols>, kRows> cloud{};
+    std::array<std::array<float, kCols>, kRows> wind_u{};
+    std::array<std::array<float, kCols>, kRows> wind_v{};
+    std::array<std::array<float, kCols>, kRows> precipitation{};
+    std::array<bool, 2> chunk_ready{};
+    int chunks_ready = 0;
+    bool valid = false;
+    void reset() { *this = WeatherLattice{}; }
+    void mark_chunk(int chunk) {
+        if (chunk >= 0 && chunk < 2 && !chunk_ready[static_cast<size_t>(chunk)]) {
+            chunk_ready[static_cast<size_t>(chunk)] = true;
+            ++chunks_ready;
+        }
+    }
+    bool complete() const { return chunks_ready >= 2; }
+};
+
+struct WeatherGrid {
+    // One degree, whole planet: the field always covers the Earth, so the
+    // layer never ends in a rectangle and panning never needs a new request.
+    // GFS fills every cell; the point-based sources fill a coarse lattice that
+    // is expanded into this grid.
+    static constexpr int kCols = 360;
+    static constexpr int kRows = 180;
     static constexpr int kChunks = 2;
+    // Lattice used by the point-based sources (Open-Meteo, MET Norway).
+    static constexpr int kLatticeCols = 24;
+    static constexpr int kLatticeRows = 12;
 
     std::array<std::array<float, kCols>, kRows> temperature{};
     std::array<std::array<float, kCols>, kRows> humidity{};
@@ -66,6 +95,8 @@ struct WeatherGrid {
 
     void reset();
     void mark_chunk(int chunk);
+    // Bilinear expansion of a coarse lattice over the same area.
+    void expand_lattice(const struct WeatherLattice &lattice);
     bool complete() const { return chunks_ready >= kChunks; }
     void finalize();
     void build_texture(std::vector<uint8_t> &rgba, int width = 720, int height = 360) const;

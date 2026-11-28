@@ -58,18 +58,22 @@ Color pressure_gradient(float t) {
 }  // namespace
 
 gfx::Color temperature_colour(float celsius) {
-    const float stops_t[7] = {-30.0f, -10.0f, 0.0f, 10.0f, 20.0f, 30.0f, 50.0f};
-    const gfx::Color stops_c[7] = {gfx::hex(0x6A3FB5), gfx::hex(0x2E6FD0), gfx::hex(0x35C6C9),
-                                   gfx::hex(0x63D68B), gfx::hex(0xF0D64C), gfx::hex(0xF08A2E),
-                                   gfx::hex(0xB0122E)};
+    // Matches the shader ramp: absolute -30..50 C, so the legend, the city
+    // bubbles and the map all describe the same colours.
+    const float stops_t[11] = {-30.0f, -15.0f, 0.0f, 8.0f, 16.0f, 22.0f, 28.0f, 33.0f, 38.0f,
+                               44.0f, 50.0f};
+    const gfx::Color stops_c[11] = {
+        gfx::hex(0x10123A), gfx::hex(0x1B2E77), gfx::hex(0x1E5FA8), gfx::hex(0x2E9BC4),
+        gfx::hex(0x3FBF8F), gfx::hex(0x8FD24B), gfx::hex(0xE8D63F), gfx::hex(0xF2A227),
+        gfx::hex(0xE4591C), gfx::hex(0xC01D18), gfx::hex(0x7E0A10)};
     if (celsius <= stops_t[0]) return stops_c[0];
-    for (int i = 1; i < 7; ++i) {
+    for (int i = 1; i < 11; ++i) {
         if (celsius <= stops_t[i]) {
             const float t = (celsius - stops_t[i - 1]) / (stops_t[i] - stops_t[i - 1]);
             return mix(stops_c[i - 1], stops_c[i], t);
         }
     }
-    return stops_c[6];
+    return stops_c[10];
 }
 
 std::string temperature_text(float celsius, bool use_celsius) {
@@ -140,8 +144,8 @@ void App::draw_map_style_pill() {
         const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
         ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.50f));
         ui_.ring(lens.x + 29, lens.y + 29, 28,
-                 filter_nav_ && filter_focus_ == 5 ? 2.0f : 1.0f,
-                 filter_nav_ && filter_focus_ == 5 ? with_alpha(kAccent, 0.95f)
+                 filter_nav_ && filter_focus_ == 4 ? 2.0f : 1.0f,
+                 filter_nav_ && filter_focus_ == 4 ? with_alpha(kAccent, 0.95f)
                                                    : hex(0xFFFFFF, 0.12f));
         ui_.icon("search", lens.x + 29, lens.y + 29, 22, hex(0xEAFBFF));
         add_hit(lens, [this] {
@@ -154,20 +158,6 @@ void App::draw_map_style_pill() {
         });
     }
 
-    // The face itself is drawn after the UI batch (see render); here only the
-    // hit target and its click action are registered.
-    const Rect layer(44.0f, h - 280.0f, 120.0f, 120.0f);
-    const bool focused_map = filter_nav_ && filter_focus_ == 4;
-    const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";
-    ui_.text_shadowed(style(ui_.font_semibold(), 11.0f,
-                            focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 0),
-                      other, layer.x + 1, layer.y + layer.h + 10, hex(0x000000, 0.55f));
-    add_hit(layer, [this] {
-        settings_.basemap = (settings_.basemap + 1) % 2;
-        settings_dirty_ = true;
-        apply_settings();
-        toast(basemap_name(settings_.basemap));
-    });
 }
 
 void App::draw_weather_card(const Rect &rect) {
@@ -575,28 +565,28 @@ void App::draw_city_labels() {
         TextStyle label_style;
         switch (water.kind) {
             case kWaterOcean:
-                label_style = style(ui_.font_display_bold(), 15.0f,
-                                    hex(0xBFE8F2, 0.62f * alpha), 0);
+                label_style = style(ui_.font_display_bold(), 18.0f,
+                                    hex(0x9BDCFF, 0.88f * alpha), 0);
                 label_style.letter_spacing = 3.2f;
                 break;
             case kWaterGulf:
             case kWaterBay:
-                label_style = style(ui_.font_display_bold(), 12.5f,
-                                    hex(0xB6DFEA, 0.55f * alpha), 0);
+                label_style = style(ui_.font_display_bold(), 15.5f,
+                                    hex(0x8AD6FF, 0.86f * alpha), 0);
                 label_style.letter_spacing = 1.8f;
                 break;
             case kWaterStrait:
-                label_style = style(ui_.font_semibold(), 11.0f,
-                                    hex(0xCDEAF2, 0.55f * alpha), 0);
+                label_style = style(ui_.font_semibold(), 14.0f,
+                                    hex(0x8FD9FF, 0.86f * alpha), 0);
                 label_style.letter_spacing = 0.8f;
                 break;
             case kWaterLake:
-                label_style = style(ui_.font_semibold(), 11.0f,
-                                    hex(0xCFEAF5, 0.60f * alpha), 0);
+                label_style = style(ui_.font_semibold(), 13.5f,
+                                    hex(0x84D2FF, 0.90f * alpha), 0);
                 break;
             case kWaterRiver:
-                label_style = style(ui_.font_ui(), 10.5f,
-                                    hex(0x9FC9DE, 0.55f * alpha), 0);
+                label_style = style(ui_.font_ui(), 12.5f,
+                                    hex(0x7CCBFF, 0.88f * alpha), 0);
                 break;
             case kWaterIsland:
                 label_style = style(ui_.font_semibold(), 12.5f,
@@ -614,8 +604,10 @@ void App::draw_city_labels() {
         const Rect box(sx - width * 0.5f, sy - 11, width, 22);
         if (!free_space(box)) continue;
         used.push_back(box);
-        ui_.text_shadowed(label_style, water.name.c_str(), box.x, sy - 9,
-                          paper(0.40f * alpha));
+        // A dark shadow keeps the blue reading on pale terrain as well as on
+        // the dark satellite ocean.
+        ui_.text_shadowed(label_style, water.name.c_str(), box.x, sy - 10,
+                          gfx::hex(0x02101C, 0.55f * alpha));
     }
 
     // Capitals: every one gets its dot, whether or not there is room for the
@@ -718,7 +710,7 @@ void App::draw_city_labels() {
             const Rect bubble(sx + 11, sy - 3, bw, 18);
             ui_.rounded_rect(bubble, 9, with_alpha(temperature_colour(c), 0.94f));
             ui_.text(style(ui_.font_semibold(), 10.5f, hex(0x0A1016, 0.95f), 0), text,
-                     bubble.x + 8, bubble.y + 3);
+                     Rect{bubble.x, bubble.y, bubble.w, bubble.h});
         }
     }
 }

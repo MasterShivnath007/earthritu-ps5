@@ -23,6 +23,8 @@ enum class FetchKind : int {
     WorldFlights = 8,
     Geocode = 9,
     WeatherMet = 10,
+    WeatherGfs = 11,
+    WeatherGfsField = 12,
 };
 
 struct FetchRequest {

@@ -78,6 +78,45 @@ float WeatherGrid::sample(double lat, double lon,
     return lerpf(a, b, ty);
 }
 
+void WeatherGrid::expand_lattice(const WeatherLattice &lattice) {
+    // Bilinear between the lattice cell centres.  The lattice and the grid
+    // describe the same area (the whole planet), so a cell maps directly onto
+    // a fractional lattice coordinate.
+    auto expand = [](const std::array<std::array<float, WeatherLattice::kCols>,
+                                      WeatherLattice::kRows> &source,
+                     std::array<std::array<float, kCols>, kRows> &target) {
+        const double fx = static_cast<double>(WeatherLattice::kCols) / kCols;
+        const double fy = static_cast<double>(WeatherLattice::kRows) / kRows;
+        for (int row = 0; row < kRows; ++row) {
+            const double v = (row + 0.5) * fy - 0.5;
+            int r0 = static_cast<int>(std::floor(v));
+            const double ty = v - r0;
+            r0 = std::clamp(r0, 0, WeatherLattice::kRows - 1);
+            const int r1 = std::min(WeatherLattice::kRows - 1, r0 + 1);
+            for (int col = 0; col < kCols; ++col) {
+                const double u = (col + 0.5) * fx - 0.5;
+                int c0 = static_cast<int>(std::floor(u));
+                const double tx = u - c0;
+                c0 = std::clamp(c0, 0, WeatherLattice::kCols - 1);
+                const int c1 = std::min(WeatherLattice::kCols - 1, c0 + 1);
+                const float a = source[r0][c0];
+                const float b = source[r0][c1];
+                const float c = source[r1][c0];
+                const float d = source[r1][c1];
+                target[row][col] = static_cast<float>((a * (1.0 - tx) + b * tx) * (1.0 - ty) +
+                                                      (c * (1.0 - tx) + d * tx) * ty);
+            }
+        }
+    };
+    expand(lattice.temperature, temperature);
+    expand(lattice.humidity, humidity);
+    expand(lattice.pressure, pressure);
+    expand(lattice.cloud, cloud);
+    expand(lattice.wind_u, wind_u);
+    expand(lattice.wind_v, wind_v);
+    expand(lattice.precipitation, precipitation);
+}
+
 void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int height) const {
     rgba.resize(static_cast<size_t>(width) * height * 4);
     for (int y = 0; y < height; ++y) {

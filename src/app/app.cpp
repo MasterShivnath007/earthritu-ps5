@@ -133,7 +133,7 @@ bool App::init(const AppOptions &options) {
     if (const char *page = std::getenv("NIMBUS_PAGE")) settings_page_ = std::atoi(page);
     if (const char *nav = std::getenv("NIMBUS_NAV")) {
         filter_nav_ = true;
-        filter_focus_ = std::max(0, std::min(5, std::atoi(nav)));
+        filter_focus_ = std::max(0, std::min(4, std::atoi(nav)));
     }
     if (image_shader_.build_from_files("image", platform::asset_dir() + "/shaders/image.vert",
                                        platform::asset_dir() + "/shaders/image.frag")) {
@@ -651,26 +651,13 @@ void App::handle_globe(const platform::Input &input, double dt) {
     if (input.key_up) camera_.pan_pixels(0, -620.0f * dt);
     if (input.key_down) camera_.pan_pixels(0, 620.0f * dt);
 
-    // Left/right is the quick map switch; up/down walks the filter rail.
-    if (input.pressed & platform::BtnLeft) {
-        settings_.basemap = (settings_.basemap + 1) % 2;
-        settings_dirty_ = true;
-        apply_settings();
-        toast(basemap_name(settings_.basemap));
-    }
-    if (input.pressed & platform::BtnRight) {
-        settings_.basemap = (settings_.basemap + 1) % 2;
-        settings_dirty_ = true;
-        apply_settings();
-        toast(basemap_name(settings_.basemap));
-    }
     if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
         const int step = (input.pressed & platform::BtnDown) ? 1 : 5;
         if (!filter_nav_) {
             filter_nav_ = true;
             filter_focus_ = settings_.weather_layer >= 0 ? settings_.weather_layer : 0;
         } else {
-            filter_focus_ = (filter_focus_ + step) % 6;  // 3 filters, wind, map, search
+            filter_focus_ = (filter_focus_ + step) % 5;  // 3 filters, wind, search
         }
     }
     if (input.pressed & platform::BtnSquare) {
@@ -684,7 +671,15 @@ void App::handle_globe(const platform::Input &input, double dt) {
             if (filter_focus_ < 3) {
                 settings_.weather_layer =
                     settings_.weather_layer == filter_focus_ ? -1 : filter_focus_;
-                if (settings_.weather_layer >= 0) hub_.request_weather_now();
+                if (settings_.weather_layer >= 0) {
+                    hub_.request_weather_now();
+                    // The temperature field is built for the terrain map: it
+                    // reads through a pale basemap where the imagery is too
+                    // dark to show the terrain under the layer.
+                    settings_.basemap = 1;
+                    settings_dirty_ = true;
+                    apply_settings();
+                }
                 toast(settings_.weather_layer >= 0 && !hub_.grid().valid
                           ? "Weather data syncing — layer will appear shortly"
                           : layer_name(settings_.weather_layer));
@@ -693,9 +688,6 @@ void App::handle_globe(const platform::Input &input, double dt) {
                 toast(settings_.wind_layer && !hub_.grid().valid
                           ? "Weather data syncing — wind will appear shortly"
                           : (settings_.wind_layer ? "Wind on" : "Wind off"));
-            } else if (filter_focus_ == 4) {
-                settings_.basemap = (settings_.basemap + 1) % 2;
-                toast(basemap_name(settings_.basemap));
             } else {
                 filter_nav_ = false;
                 ambient_ = false;
@@ -1194,7 +1186,12 @@ void App::cycle_setting(SettingId id, int direction) {
         case SetClock: settings_.clock_24h = !settings_.clock_24h; break;
         case SetLayerDefault:
             settings_.weather_layer = std::max(-1, std::min(2, settings_.weather_layer + direction));
-            if (settings_.weather_layer >= 0) hub_.request_weather_now();
+            if (settings_.weather_layer >= 0) {
+                hub_.request_weather_now();
+                settings_.basemap = 1;
+                settings_dirty_ = true;
+                apply_settings();
+            }
             break;
         case SetWindOverlay: settings_.wind_layer = !settings_.wind_layer; break;
         case SetBorders: settings_.borders = !settings_.borders; break;
@@ -1485,15 +1482,6 @@ void App::render() {
             const float qr = 340.0f;
             draw_image(support_qr_, panel_x + panel_w - 42.0f - qr, 214.0f + 150.0f, qr, qr,
                        1.0f);
-        }
-        if (screen_ != ScreenSettings) {
-            const float vh = static_cast<float>(ui_.virtual_height());
-            const gfx::Texture2D &button =
-                settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
-            const bool map_focus = filter_nav_ && filter_focus_ == 4;
-            draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f, 0.14f,
-                       map_focus ? gfx::hex(0x6EE7D8, 0.98f) : gfx::hex(0xFFFFFF, 0.22f),
-                       map_focus ? 0.045f : 0.02f);
         }
     }
     if (options_.platform.screenshot) {

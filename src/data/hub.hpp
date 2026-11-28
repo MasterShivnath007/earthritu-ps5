@@ -147,8 +147,14 @@ private:
     void drain_network(double now, gfx::EarthRenderer &earth);
     void handle_weather_grid(FetchResult &result);
     void handle_weather_met(FetchResult &result);
+    void handle_gfs_das(FetchResult &result);
+    void handle_gfs_field(FetchResult &result);
+    std::string gfs_field_url() const;
+    void start_lattice_fetch(double now);
     void start_met_fallback(double now);
     void assemble_met_grid(double now, bool force);
+    void apply_lattice(const WeatherLattice &lattice, double now);
+    void finish_grid(double now);
     void load_weather_cache(gfx::EarthRenderer &earth, const Camera &camera);
     void save_weather_cache() const;
     void handle_weather_point(FetchResult &result);
@@ -217,13 +223,19 @@ private:
     // Last requested region, shared by both weather sources.
     double region_lat0_ = 0, region_lon0_ = 0, region_dlat_ = 0, region_dlon_ = 0;
     double last_cam_lat_ = 0, last_cam_lon_ = 0;
+    WeatherLattice lattice_;
+    WeatherLattice met_lattice_;
     std::array<bool, 72> met_ready_{};
     int met_inflight_ = 0;
     int met_received_ = 0;
     bool met_assembled_ = true;
     double met_next_ = 0;
     double met_started_ = 0;
-    WeatherGrid met_grid_;
+    int gfs_stage_ = 0;  // 0 idle, 1 waiting for the .das, 2 waiting for the field
+    int gfs_inflight_ = 0;
+    double gfs_next_ = 0;
+    double gfs_epoch_ = 0;
+    int gfs_index_ = 0;
     bool satcat_loaded_ = false;
 };
 

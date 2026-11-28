@@ -12,7 +12,6 @@ uniform float uHumidityMax;
 uniform float uPressureMin;
 uniform float uPressureMax;
 uniform float uOpacity;
-uniform float uScrim;   // 1 = darken the map under the field (bright basemaps)
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform vec3 uSunDir;
@@ -21,18 +20,30 @@ uniform float uTime;
 out vec4 fragColor;
 
 vec3 temp_color(float t) {
-    vec3 c0 = vec3(0.10, 0.22, 0.65);
-    vec3 c1 = vec3(0.06, 0.72, 0.96);
-    vec3 c2 = vec3(0.24, 0.92, 0.62);
-    vec3 c3 = vec3(0.94, 0.90, 0.34);
-    vec3 c4 = vec3(0.99, 0.54, 0.15);
-    vec3 c5 = vec3(0.86, 0.12, 0.18);
+    // Absolute scale: -30 C at 0, +50 C at 1, so Tibet stays deep blue and the
+    // Sahara stays blood red no matter what the field's own range is.
+    vec3 c0 = vec3(0.063, 0.071, 0.227);  // -30  near-black indigo
+    vec3 c1 = vec3(0.106, 0.180, 0.467);  // -15
+    vec3 c2 = vec3(0.118, 0.373, 0.659);  //   0
+    vec3 c3 = vec3(0.180, 0.608, 0.769);  //   8
+    vec3 c4 = vec3(0.247, 0.749, 0.561);  //  16
+    vec3 c5 = vec3(0.561, 0.824, 0.294);  //  22
+    vec3 c6 = vec3(0.910, 0.839, 0.247);  //  28
+    vec3 c7 = vec3(0.949, 0.635, 0.153);  //  33
+    vec3 c8 = vec3(0.894, 0.349, 0.110);  //  38
+    vec3 c9 = vec3(0.753, 0.114, 0.094);  //  44
+    vec3 ca = vec3(0.494, 0.039, 0.063);  //  50  blood
     t = clamp(t, 0.0, 1.0);
-    if (t < 0.2) return mix(c0, c1, t / 0.2);
-    if (t < 0.4) return mix(c1, c2, (t - 0.2) / 0.2);
-    if (t < 0.6) return mix(c2, c3, (t - 0.4) / 0.2);
-    if (t < 0.8) return mix(c3, c4, (t - 0.6) / 0.2);
-    return mix(c4, c5, (t - 0.8) / 0.2);
+    if (t < 0.19) return mix(c0, c1, t / 0.19);
+    if (t < 0.375) return mix(c1, c2, (t - 0.19) / 0.185);
+    if (t < 0.475) return mix(c2, c3, (t - 0.375) / 0.10);
+    if (t < 0.575) return mix(c3, c4, (t - 0.475) / 0.10);
+    if (t < 0.65) return mix(c4, c5, (t - 0.575) / 0.075);
+    if (t < 0.725) return mix(c5, c6, (t - 0.65) / 0.075);
+    if (t < 0.7875) return mix(c6, c7, (t - 0.725) / 0.0625);
+    if (t < 0.85) return mix(c7, c8, (t - 0.7875) / 0.0625);
+    if (t < 0.925) return mix(c8, c9, (t - 0.85) / 0.075);
+    return mix(c9, ca, (t - 0.925) / 0.075);
 }
 
 vec3 rain_color(float t) {
@@ -53,12 +64,6 @@ void main() {
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     if (raw <= 0.001) discard;
-    // A bright basemap (terrain, atlas) washes a translucent field out; it is
-    // darkened first so the colours read the same on every map style.
-    if (uScrim > 0.5) {
-        fragColor = vec4(0.02, 0.05, 0.09, 0.45);
-        return;
-    }
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
@@ -83,6 +88,11 @@ void main() {
         color = mix(color, vec3(0.92, 0.97, 1.0), line * 0.62);
         alpha += line * uContourAlpha;
     }
+
+    // A touch more saturation and contrast so the field reads at TV distance.
+    float luma = dot(color, vec3(0.299, 0.587, 0.114));
+    color = mix(vec3(luma), color, 1.18);
+    color = clamp((color - 0.5) * 1.06 + 0.5, 0.0, 1.0);
 
     // A fine grain keeps the large smooth fields from banding on a TV.
     float grain = fract(sin(dot(vUV * 1483.0 + uTime * 0.01, vec2(12.9898, 78.233))) * 43758.5453);
