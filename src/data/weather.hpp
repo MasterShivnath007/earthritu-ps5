@@ -45,8 +45,13 @@ struct WeatherGrid {
     bool covers(double lat, double lon) const {
         if (lat < lat0 - dlat * 0.5 || lat > lat0 + dlat * (kRows - 0.5)) return false;
         if (wraps_longitude()) return true;
-        double delta = wrap_longitude(lon - lon0);
-        return delta >= -dlon * 0.5 && delta <= dlon * (kCols - 0.5);
+        const double delta = wrap_longitude(lon - lon0);
+        const double high = dlon * (kCols - 0.5);
+        // A grid that spans almost the whole planet (but not the full 360) is
+        // stored unwrapped; a sample just west of lon0 wraps to a large
+        // negative delta even though it is inside the field.
+        if (delta >= -dlon * 0.5 && delta <= high) return true;
+        return delta + 360.0 <= high;
     }
 
     static constexpr float kTempLo = -60.0f;

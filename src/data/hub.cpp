@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <unordered_map>
@@ -18,6 +19,79 @@
 namespace nimbus {
 
 namespace {
+
+// The lat/lon rectangle that is actually on screen.  The renderer's own ground
+// box pads for the tile pipeline and extends grazing rays past the horizon, so
+// at altitude it can be several times wider than the visible ground; a weather
+// grid sized from it ends up either needlessly coarse or, once it spans nearly
+// the whole planet, half covered.  This version intersects the camera's real
+// rays and clamps a grazing ray at the horizon point along its azimuth.
+struct ViewBox {
+    double lat_s = -85, lat_n = 85, lon_w = -180, lon_e = 180;
+    bool ok = false;
+};
+
+ViewBox visible_ground_box(const Camera &camera) {
+    ViewBox box;
+    const Vec3 o = camera.eye;
+    const double ox = o.x, oy = o.y, oz = o.z;
+    const double c = ox * ox + oy * oy + oz * oz - kEarthRadius * kEarthRadius;
+    const Vec3 focus = latlon_to_unit(camera.lat, camera.lon);
+    const double fx = focus.x, fy = focus.y, fz = focus.z;
+    const double eye_len = std::max(static_cast<double>(o.length()), kEarthRadius);
+    const double horizon = std::acos(std::clamp(kEarthRadius / eye_len, -1.0, 1.0));
+    const double horizon_sin = std::sin(horizon);
+    const double horizon_cos = std::cos(horizon);
+    double min_lat = 90, max_lat = -90, min_rel = 180, max_rel = -180;
+    bool any = false;
+    // A 5x5 grid over a slightly padded screen: the corners are the extremes,
+    // the interior samples catch a limb that bulges past the corner rays.
+    const float ndc[] = {-1.04f, -0.5f, 0.0f, 0.5f, 1.04f};
+    for (float ny : ndc) {
+        for (float nx : ndc) {
+            const Vec3 d = camera.ray_direction(nx, ny);
+            const double b = ox * d.x + oy * d.y + oz * d.z;
+            const double disc = b * b - c;
+            Vec3 hit;
+            if (disc >= 0.0) {
+                const double t = -b - std::sqrt(std::max(0.0, disc));
+                if (t <= 0.0) continue;
+                hit = Vec3(ox + d.x * t, oy + d.y * t, oz + d.z * t);
+            } else {
+                // Grazing past the limb: the horizon point along this azimuth.
+                const double along = d.x * fx + d.y * fy + d.z * fz;
+                Vec3 tangent(d.x - fx * along, d.y - fy * along, d.z - fz * along);
+                const float length = tangent.length();
+                if (length < 1e-5f) continue;
+                tangent = tangent * (1.0f / length);
+                hit = (focus * static_cast<float>(horizon_cos) +
+                       tangent * static_cast<float>(horizon_sin)) *
+                      static_cast<float>(kEarthRadius);
+            }
+            const double length = hit.length();
+            if (length < 1.0) continue;
+            const double lat = std::asin(std::clamp(static_cast<double>(hit.z) / length, -1.0, 1.0)) /
+                               0.017453292519943295;
+            const double lon = std::atan2(hit.y, hit.x) / 0.017453292519943295;
+            const double rel = wrap_longitude(lon - camera.lon);
+            min_lat = std::min(min_lat, lat);
+            max_lat = std::max(max_lat, lat);
+            min_rel = std::min(min_rel, rel);
+            max_rel = std::max(max_rel, rel);
+            any = true;
+        }
+    }
+    if (!any) return box;
+    // A small margin so the field never ends exactly on the screen edge.
+    const double pad_lat = std::max(0.4, (max_lat - min_lat) * 0.10);
+    const double pad_lon = std::max(0.4, (max_rel - min_rel) * 0.10);
+    box.lat_s = std::max(-89.0, min_lat - pad_lat);
+    box.lat_n = std::min(89.0, max_lat + pad_lat);
+    box.lon_w = min_rel - pad_lon;
+    box.lon_e = max_rel + pad_lon;
+    box.ok = true;
+    return box;
+}
 
 std::string trim(const std::string &value) {
     size_t start = 0, end = value.size();
@@ -474,22 +548,60 @@ void DataHub::request_cyclones_now() {
 void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &earth,
                        const Camera &camera) {
     if (!online) return;
-    // The weather grid follows the view.  A city screen is described by
-    // city-sized cells (about 0.3 degrees here), not by the 15-degree planet
-    // grid that used to stretch four colours across the whole map.
-    const double height_km = camera.height / 1000.0;
-    const double span_lat = std::clamp(height_km * 0.02, 6.0, 180.0);
-    const double cos_lat = std::max(0.35, std::cos(camera.lat * 0.017453292519943295));
-    const double span_lon =
-        span_lat >= 170.0 ? 360.0 : std::min(360.0, span_lat / cos_lat);
+    // The weather grid has to cover everything on screen: a smaller grid left
+    // a visible rectangular edge through the map, and a grid sized from the
+    // tile pipeline's padded box became planet-wide at altitude.
+    const ViewBox view = visible_ground_box(camera);
+    double span_lat = std::clamp(view.lat_n - view.lat_s, 4.0, 180.0);
+    double span_lon = std::clamp(view.lon_e - view.lon_w, 4.0, 360.0);
+    // Anything wider than a hemisphere becomes a true global field, whose
+    // longitudes wrap.  A grid a few degrees short of 360 leaves a seam.
+    if (span_lon > 300.0) span_lon = 360.0;
     const double dlat = span_lat / WeatherGrid::kRows;
     const double dlon = span_lon / WeatherGrid::kCols;
+    const double center_lat = (view.lat_s + view.lat_n) * 0.5;
+    double center_lon = camera.lon + (view.lon_w + view.lon_e) * 0.5;
+    while (center_lon < -180.0) center_lon += 360.0;
+    while (center_lon > 180.0) center_lon -= 360.0;
     const double lat0 =
-        std::clamp(camera.lat - span_lat * 0.5 + dlat * 0.5, -90.0 + dlat * 0.5,
-                   90.0 - dlat * (WeatherGrid::kRows - 0.5));
-    double lon0 = camera.lon - span_lon * 0.5 + dlon * 0.5;
+        std::clamp(center_lat - span_lat * 0.5 + dlat * 0.5,
+                   -90.0 + dlat * 0.5, 90.0 - dlat * (WeatherGrid::kRows - 0.5));
+    double lon0 = center_lon - span_lon * 0.5 + dlon * 0.5;
     while (lon0 < -180.0) lon0 += 360.0;
-    while (lon0 > 180.0) lon0 -= 360.0;
+    while (lon0 >= 180.0) lon0 -= 360.0;
+
+    // Desktop-only visual check: NIMBUS_SYNTH_WEATHER fills the exact same
+    // region with a synthetic field, so heatmap coverage can be inspected when
+    // the live API is rate limited.  Never active in a normal run.
+    if (std::getenv("NIMBUS_SYNTH_WEATHER")) {
+        const bool same = grid_.valid && grid_.chunks_ready == WeatherGrid::kChunks &&
+                          std::fabs(grid_.lat0 - lat0) < dlat * 0.5 &&
+                          std::fabs(wrap_longitude(grid_.lon0 - lon0)) < dlon * 0.5 &&
+                          std::fabs(grid_.dlat - dlat) < dlat * 0.5;
+        if (!same) {
+            grid_.reset();
+            grid_.begin_region(lat0, lon0, dlat, dlon);
+            for (int row = 0; row < WeatherGrid::kRows; ++row) {
+                for (int col = 0; col < WeatherGrid::kCols; ++col) {
+                    const double la = lat0 + dlat * row;
+                    const double lo = lon0 + dlon * col;
+                    const double wave = std::sin(la * 0.16) * std::cos(lo * 0.16);
+                    grid_.temperature[row][col] = static_cast<float>(20.0 + 26.0 * wave);
+                    grid_.humidity[row][col] = static_cast<float>(55.0 + 35.0 * wave);
+                    grid_.pressure[row][col] = static_cast<float>(1012.0 - 22.0 * wave);
+                    grid_.precipitation[row][col] = static_cast<float>(std::max(0.0, wave) * 9.0);
+                    grid_.cloud[row][col] = static_cast<float>(std::max(0.0, wave) * 90.0);
+                    grid_.wind_u[row][col] = static_cast<float>(wave * 6.0);
+                    grid_.wind_v[row][col] = static_cast<float>(wave * 4.0);
+                }
+            }
+            for (int chunk = 0; chunk < WeatherGrid::kChunks; ++chunk) grid_.mark_chunk(chunk);
+            grid_.finalize();
+            earth.update_weather(grid_);
+            earth.update_wind(grid_);
+        }
+        return;
+    }
 
     const bool region_changed = !grid_.valid || !grid_.covers(camera.lat, camera.lon) ||
                                 std::fabs(grid_.dlat - dlat) > dlat * 0.75 ||
