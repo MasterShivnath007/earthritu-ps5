@@ -656,10 +656,14 @@ void App::draw_city_labels() {
         const Rect box(sx - width * 0.5f, sy - 11, width, 22);
         if (!free_space(box)) continue;
         used.push_back(box);
-        // A dark shadow keeps the blue reading on pale terrain as well as on
-        // the dark satellite ocean.
-        ui_.text_shadowed(label_style, water.name.c_str(), box.x, sy - 10,
-                          gfx::hex(0x02101C, 0.55f * alpha));
+        // A tight, faint shadow: at +1.5 px the offset reads as a second copy
+        // of the name on a thin face.
+        {
+            TextStyle shadow = label_style;
+            shadow.color = gfx::hex(0x02101C, 0.38f * alpha);
+            ui_.text(shadow, water.name.c_str(), box.x + 0.7f, sy - 9.3f);
+            ui_.text(label_style, water.name.c_str(), box.x, sy - 10.0f);
+        }
     }
 
     // The temperature pill under a label.  Capitals, state capitals and cities
@@ -684,7 +688,7 @@ void App::draw_city_labels() {
         // A deep blue pill needs light text; a yellow one needs dark text.
         const gfx::Color label = luma < 0.56f ? hex(0xF4FBFF, 0.98f) : hex(0x08101A, 0.98f);
         ui_.text(style(ui_.font_semibold(), 12.0f, label, 0), text,
-                 Rect{bubble.x + (bubble.w - tw) * 0.5f, bubble.y, tw, bubble.h});
+                 Rect{bubble.x + (bubble.w - tw) * 0.5f, bubble.y, tw + 12.0f, bubble.h});
     };
 
     // Capitals: every one gets its dot, whether or not there is room for the
@@ -720,7 +724,7 @@ void App::draw_city_labels() {
             ui_.rounded_rect(box, 8, paper(0.70f * names_alpha));
             ui_.rect({box.x, box.y + 4, 2.8f, box.h - 8}, hex(0xFFC65C, 0.98f * names_alpha));
             ui_.text(style(ui_.font_bold(), size, ink(0.99f * names_alpha)), capital.name,
-                     Rect{box.x + 13, box.y, box.w - 16, box.h});
+                     Rect{box.x + 13, box.y, box.w - 12, box.h});
             draw_temp_bubble(box.x, sy, capital.lat, capital.lon);
         }
     }
@@ -751,7 +755,7 @@ void App::draw_city_labels() {
             ui_.panel(box, 8, paper(0.55f * names_alpha),
                       hex(0xFFC65C, 0.42f * names_alpha));
             ui_.text(style(ui_.font_bold(), size, ink(0.94f * names_alpha)), capital.name,
-                     Rect{box.x + 8, box.y, box.w - 12, box.h});
+                     Rect{box.x + 8, box.y, box.w - 8, box.h});
             draw_temp_bubble(box.x, sy, capital.lat, capital.lon);
         }
     }
@@ -780,7 +784,7 @@ void App::draw_city_labels() {
         ui_.ring(sx, sy, 5.0f, 1.2f, with_alpha(kAccent, 0.45f));
         ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, paper(0.55f));
         ui_.text(style(ui_.font_semibold(), size, ink(0.97f)), city->name,
-                 Rect{sx + 11, sy - 30, width + 2, 25});
+                 Rect{sx + 11, sy - 30, width + 12, 25});
         draw_temp_bubble(sx, sy, city->lat, city->lon);
     }
 }

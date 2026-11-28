@@ -1298,7 +1298,7 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     const float inner_fade =
-        static_cast<float>(smoothstep(6.5e6, 3.2e6, camera.height)) *
+        static_cast<float>(smoothstep(1.9e6, 1.05e6, camera.height)) *
         static_cast<float>(line_alpha);
     const float px_x = 2.0f / std::max(1, camera.viewport_w);
     const float px_y = 2.0f / std::max(1, camera.viewport_h);
