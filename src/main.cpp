@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -170,9 +171,11 @@ int main(int argc, char **argv) {
             }
         }
     }
-    nimbus::App app;
+    // The app owns the planet-sized weather grids and the renderer's caches:
+    // several megabytes that must not live on the main thread stack.
+    auto app = std::make_unique<nimbus::App>();
     const double app_t0 = nimbus::platform::monotonic_seconds();
-    if (!app.init(options)) {
+    if (!app->init(options)) {
         nimbus::platform::shutdown();
         return 1;
     }
@@ -181,7 +184,7 @@ int main(int argc, char **argv) {
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;
     nimbus::diag::start(nimbus::platform::data_dir() + "/nimbus-trace.log");
-    while (!app.wants_quit()) {
+    while (!app->wants_quit()) {
         nimbus::platform::Input input;
         nimbus::platform::poll(input);
         if (input.quit) break;
@@ -189,9 +192,9 @@ int main(int argc, char **argv) {
         const double dt = std::min(0.1, std::max(0.0, now - previous));
         previous = now;
         const double frame_start = nimbus::platform::monotonic_seconds();
-        app.update(input, dt);
+        app->update(input, dt);
         const double update_done = nimbus::platform::monotonic_seconds();
-        app.render();
+        app->render();
         const double render_done = nimbus::platform::monotonic_seconds();
         nimbus::platform::present();
         const double present_done = nimbus::platform::monotonic_seconds();
@@ -207,7 +210,7 @@ int main(int argc, char **argv) {
     }
     nimbus::diag::stop();
 
-    app.shutdown();
+    app->shutdown();
     nimbus::platform::shutdown();
     return 0;
 }
