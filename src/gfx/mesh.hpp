@@ -41,6 +41,11 @@ public:
     void add_colored(const float a[3], const float color_a[4], const float b[3],
                      const float color_b[4]);
     void flush();
+    // Draw the batch again without re-uploading it: the wind stroke is built
+    // once and stamped a few times with a screen-space offset to give it width.
+    void draw_uploaded() const {
+        if (uploaded_) mesh_.draw();
+    }
 
 private:
     std::vector<float> data_;

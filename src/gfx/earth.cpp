@@ -1403,7 +1403,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
         } else {
             // Exaggerate the advection so the circulation is readable at globe
             // scale; the direction and relative speed are from the real field.
-            const float time_scale = 700.0f;
+            const float time_scale = 9000.0f;
             const double cos_lat = std::max(0.08, std::cos(p.lat * kDeg));
             p.lat += north * time_scale * dt / static_cast<float>(kEarthRadius) /
                      static_cast<float>(kDeg);
@@ -1429,21 +1429,58 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     update_particles(dt, camera);
     const float offset = static_cast<float>(clamp(camera.height * 0.0011, 4.0, 9000.0));
     const float radius = static_cast<float>(kEarthRadius) + offset;
-    // Longer streaks: the gust has to be readable as a stroke, not a tick.
-    const float tail_seconds = static_cast<float>(clamp(camera.height / 180000.0, 3.0, 30.0));
+    // A gust should cross its own length in about the time it lives, otherwise
+    // the line is long but barely moves.  The streak is sized in screen space
+    // (about 35 px for a typical 8 m/s wind) and the advection uses the same
+    // speed scale, so the motion matches the length at every zoom.
+    // How much ground the screen covers: the angle to the horizon from this
+    // altitude, top to bottom.  (The tile box is padded for streaming and is
+    // nearly twice the visible span, which made every stroke twice too wide.)
+    const double eye = std::max(static_cast<double>(kEarthRadius),
+                                std::max(static_cast<double>(camera.height) + kEarthRadius,
+                                         static_cast<double>(camera.eye.length())));
+    const double horizon_deg =
+        std::clamp(2.0 * std::acos(kEarthRadius / eye) / kDeg, 4.0, 180.0);
+    const float deg_per_px =
+        static_cast<float>(horizon_deg / std::max(1, static_cast<int>(camera.viewport_h)));
+    const double span_deg = horizon_deg;
+    const float tail_seconds =
+        clamp(35.0f * deg_per_px * 111000.0f / (8.0f * 9000.0f), 1.6f, 12.0f);
     const float altitude_fade =
         0.62f + 0.38f * (1.0f - static_cast<float>(smoothstep(2.0e6, 1.2e7, camera.height)));
-    wind_lines_.begin();
-    for (const auto &p : particles_) {
+    // Solid strokes: each gust is built as a two-triangle ribbon whose width is
+    // measured in pixels, so it reads as one thick line at any zoom instead of
+    // a stack of offset hairlines.
+    // Metres per pixel on the ground, taken from the visible box: the ribbon
+    // width has to be a constant number of pixels, not a constant angle.
+    const float world_per_px =
+        static_cast<float>(span_deg * 111000.0 / std::max(1, static_cast<int>(camera.viewport_w)));
+    const float half_width = world_per_px * 2.5f;
+    // From orbit the whole globe is on screen, so the same population looks
+    // like a downpour; thin it out as the view widens.
+    const float density =
+        1.0f - 0.40f * static_cast<float>(smoothstep(7.0e6, 1.9e7, camera.height));
+    wind_tri_data_.clear();
+    wind_tri_data_.reserve(particles_.size() * 6 * 7);
+    auto push = [&](const Vec3 &pos, const float color[4]) {
+        wind_tri_data_.insert(wind_tri_data_.end(), {pos.x, pos.y, pos.z, color[0], color[1],
+                                                     color[2], color[3]});
+    };
+    for (size_t index = 0; index < particles_.size(); ++index) {
+        if ((index % 100) * 0.01f >= density) continue;
+        const auto &p = particles_[index];
         float u = 0, v = 0;
         weather_.wind_at(p.lat, p.lon, u, v);
         const float speed = std::sqrt(u * u + v * v);
         const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
-        // A gust is longer the stronger it blows: a uniform length read as rain.
-        const float length = tail_seconds * (0.55f + 0.95f * t);
-        double tail_lat = p.lat - v * 1800.0f * length / static_cast<float>(kEarthRadius) /
+        const float life_t0 = clamp(p.age / std::max(0.001f, p.life), 0.0f, 1.0f);
+        const float grow = static_cast<float>(smoothstep(0.0f, 0.35f, life_t0));
+        const float length = tail_seconds * (0.55f + 0.95f * t) * (0.45f + 0.55f * grow);
+        // The trail uses the same speed scale as the advection, so a gust
+        // covers exactly its own length in the time it is drawn for.
+        double tail_lat = p.lat - v * 9000.0f * length / static_cast<float>(kEarthRadius) /
                                    static_cast<float>(kDeg);
-        double tail_lon = p.lon - u * 1800.0f * length /
+        double tail_lon = p.lon - u * 9000.0f * length /
                                    static_cast<float>(kEarthRadius * std::cos(p.lat * kDeg)) /
                                    static_cast<float>(kDeg);
         if (tail_lat > 89) tail_lat = 89;
@@ -1452,16 +1489,37 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         if (tail_lon < -180) tail_lon += 360;
         const Vec3 a = latlon_to_unit(tail_lat, tail_lon) * radius;
         const Vec3 b = latlon_to_unit(p.lat, p.lon) * radius;
-        // Fade in and out over the life of the streak: popping births read as
-        // blinking at TV distance.
-        const float life_t = clamp(p.age / std::max(0.001f, p.life), 0.0f, 1.0f);
+        Vec3 dir = b - a;
+        const float dir_len = dir.length();
+        if (dir_len < 1e-3f) continue;
+        dir = dir * (1.0f / dir_len);
+        const Vec3 mid = (a + b) * 0.5f;
+        Vec3 view = mid - camera.eye;
+        const float view_len = view.length();
+        if (view_len < 1.0f) continue;
+        view = view * (1.0f / view_len);
+        Vec3 side = dir.cross(view);
+        const float side_len = side.length();
+        if (side_len < 1e-4f) continue;
+        side = side * (half_width / side_len);
+
+        const float life_t = life_t0;
         const float born = static_cast<float>(smoothstep(0.0f, 0.18f, life_t));
         const float dying = 1.0f - static_cast<float>(smoothstep(0.78f, 1.0f, life_t));
         const float alpha = (0.34f + 0.62f * t) * altitude_fade * born * dying;
-        const float ca[] = {a.x, a.y, a.z, 0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f,
-                            alpha * 0.12f};
-        const float cb[] = {b.x, b.y, b.z, 0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
-        wind_lines_.add_colored(ca, ca + 3, cb, cb + 3);
+        const float ca[4] = {0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f, alpha * 0.10f};
+        const float cb[4] = {0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
+        const Vec3 a0 = a - side, a1 = a + side, b0 = b - side, b1 = b + side;
+        push(a0, ca);
+        push(a1, ca);
+        push(b1, cb);
+        push(a0, ca);
+        push(b1, cb);
+        push(b0, cb);
+    }
+    if (!wind_tri_data_.empty()) {
+        wind_mesh_.upload(wind_tri_data_.data(), wind_tri_data_.size() * sizeof(float),
+                          static_cast<int>(wind_tri_data_.size() / 7), GL_TRIANGLES, {3, 4});
     }
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
@@ -1478,13 +1536,9 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     // distance; a single one-pixel core all but disappeared over bright tiles.
     const float px_x = 2.0f / std::max(1, camera.viewport_w);
     const float px_y = 2.0f / std::max(1, camera.viewport_h);
-    const float offsets[5][2] = {{0.0f, 0.0f},  {1.3f, 0.0f}, {-1.3f, 0.0f},
-                                 {0.0f, 1.3f}, {0.0f, -1.3f}};
-    for (int pass = 0; pass < 5; ++pass) {
-        line_shader_.set_vec2("uNdcOffset", offsets[pass][0] * px_x, offsets[pass][1] * px_y);
-        line_shader_.set_float("uAlpha", pass == 0 ? 1.0f : 0.62f);
-        wind_lines_.flush();
-    }
+    line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
+    line_shader_.set_float("uAlpha", 1.0f);
+    if (wind_mesh_.vertex_count > 0) wind_mesh_.draw();
     line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

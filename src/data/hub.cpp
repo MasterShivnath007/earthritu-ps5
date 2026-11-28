@@ -1216,25 +1216,34 @@ void DataHub::assemble_met_grid(double now, bool force) {
         status_.weather_error = "Weather sources unavailable";
         return;
     }
-    // Fill the odd lattice cells by averaging the sampled neighbours.
+    // Bilinear fill from the sampled lattice.  (Averaging neighbours only
+    // worked for cells with both coordinates odd: every other cell found no
+    // sampled neighbour and stayed at zero, which is why a fallback field
+    // could read as 0 C with no wind.)
+    constexpr int sample_cols = WeatherLattice::kCols / step;
+    constexpr int sample_rows = WeatherLattice::kRows / step;
     auto fill = [&](std::array<std::array<float, WeatherLattice::kCols>, WeatherLattice::kRows> &f) {
+        float src[sample_rows][sample_cols];
+        for (int r = 0; r < sample_rows; ++r)
+            for (int c = 0; c < sample_cols; ++c) src[r][c] = f[r * step][c * step];
         for (int row = 0; row < WeatherLattice::kRows; ++row) {
+            const double v = (row + 0.5) / step - 0.5;
+            int r0 = static_cast<int>(std::floor(v));
+            const double tv = v - r0;
+            r0 = std::clamp(r0, 0, sample_rows - 1);
+            const int r1 = std::min(sample_rows - 1, r0 + 1);
             for (int col = 0; col < WeatherLattice::kCols; ++col) {
-                if ((row % step) == 0 && (col % step) == 0) continue;
-                float sum = 0.0f;
-                int count = 0;
-                for (int dr = -step; dr <= step; dr += step) {
-                    for (int dc = -step; dc <= step; dc += step) {
-                        const int r = row + dr;
-                        const int c = col + dc;
-                        if (r < 0 || r >= WeatherLattice::kRows || c < 0 || c >= WeatherLattice::kCols)
-                            continue;
-                        if ((r % step) != 0 || (c % step) != 0) continue;
-                        sum += f[r][c];
-                        ++count;
-                    }
-                }
-                if (count > 0) f[row][col] = sum / static_cast<float>(count);
+                const double u = (col + 0.5) / step - 0.5;
+                int c0 = static_cast<int>(std::floor(u));
+                const double tu = u - c0;
+                c0 = std::clamp(c0, 0, sample_cols - 1);
+                const int c1 = std::min(sample_cols - 1, c0 + 1);
+                const float a = src[r0][c0];
+                const float b = src[r0][c1];
+                const float c = src[r1][c0];
+                const float d = src[r1][c1];
+                f[row][col] = static_cast<float>((a * (1.0 - tu) + b * tu) * (1.0 - tv) +
+                                                 (c * (1.0 - tu) + d * tu) * tv);
             }
         }
     };

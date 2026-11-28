@@ -163,6 +163,8 @@ private:
     };
     std::vector<Particle> particles_;
     LineBatch wind_lines_;
+    Mesh wind_mesh_;
+    std::vector<float> wind_tri_data_;
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_u_{};
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_v_{};
     bool wind_valid_ = false;
