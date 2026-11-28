@@ -420,7 +420,7 @@ void App::draw_layer_rail() {
             ui_.rounded_rect(pill, 14, hex(0x02050A, focused ? 0.66f : 0.44f));
             ui_.text(style(ui_.font_semibold(), 12.0f,
                            focused ? hex(0xEAFFFB) : hex(0x9FB6C6), 0),
-                     "Wind", Rect{pill.x + 14, pill.y, text_w, pill.h});
+                     "Wind", Rect{pill.x + 14, pill.y, text_w + 20, pill.h});
         }
         add_hit(rect, [this] {
             settings_.wind_layer = !settings_.wind_layer;
@@ -676,10 +676,10 @@ void App::draw_city_labels() {
         const Rect bubble(sx + 11, sy - 3, bw, bh);
         const gfx::Color fill = temperature_colour(c);
         const float luma = 0.299f * fill.r + 0.587f * fill.g + 0.114f * fill.b;
-        ui_.rounded_rect({bubble.x + 1.5f, bubble.y + 2.5f, bubble.w, bubble.h}, 10.5f,
-                         hex(0x000000, 0.42f));
-        ui_.rounded_rect({bubble.x - 1.5f, bubble.y - 1.5f, bubble.w + 3.0f, bubble.h + 3.0f},
-                         12.0f, hex(0x2C3A44, 0.72f));
+        ui_.rounded_rect({bubble.x + 1.5f, bubble.y + 2.0f, bubble.w, bubble.h}, 10.5f,
+                         hex(0x000000, 0.30f));
+        ui_.rounded_rect({bubble.x - 1.0f, bubble.y - 1.0f, bubble.w + 2.0f, bubble.h + 2.0f},
+                         11.5f, hex(0x8A949B, 0.90f));
         ui_.rounded_rect(bubble, 10.5f, with_alpha(fill, 1.0f));
         // A deep blue pill needs light text; a yellow one needs dark text.
         const gfx::Color label = luma < 0.56f ? hex(0xF4FBFF, 0.98f) : hex(0x08101A, 0.98f);
