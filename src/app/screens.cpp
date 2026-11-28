@@ -113,6 +113,23 @@ gfx::Color temperature_colour(float celsius) {
     return stops_c[40];
 }
 
+gfx::Color wind_colour(float kmh) {
+    // 0-120 km/h, matching the wind legend and the shader's wind ramp.
+    const float stops_t[7] = {0.0f, 20.0f, 40.0f, 60.0f, 80.0f, 100.0f, 120.0f};
+    const gfx::Color stops_c[7] = {gfx::hex(0x4A3B8F), gfx::hex(0x406BC7),
+                                   gfx::hex(0x45B8A0), gfx::hex(0xD9D94A),
+                                   gfx::hex(0xF2A03C), gfx::hex(0xE04A4A),
+                                   gfx::hex(0xB8388C)};
+    if (kmh <= stops_t[0]) return stops_c[0];
+    for (int i = 1; i < 7; ++i) {
+        if (kmh <= stops_t[i]) {
+            const float t = (kmh - stops_t[i - 1]) / (stops_t[i] - stops_t[i - 1]);
+            return mix(stops_c[i - 1], stops_c[i], t);
+        }
+    }
+    return stops_c[6];
+}
+
 std::string temperature_text(float celsius, bool use_celsius) {
     char buffer[16];
     if (use_celsius) std::snprintf(buffer, sizeof(buffer), "%.0f°", celsius);
@@ -481,26 +498,32 @@ void App::draw_scale_bar() {
 }
 
 void App::draw_temperature_legend() {
-    if (settings_.weather_layer != 0 || !hub_.grid().valid) return;
+    // The wind layer borrows the same bar: 0-120 km/h on the wind ramp.
+    const bool wind = settings_.weather_layer < 0 && settings_.wind_layer;
+    if (!wind && (settings_.weather_layer != 0 || !hub_.grid().valid)) return;
+    const float lo = wind ? 0.0f : -30.0f;
+    const float hi = wind ? 120.0f : 50.0f;
+    const auto colour = wind ? &wind_colour : &temperature_colour;
     const float h = ui_.virtual_height();
     const float bar_w = 300.0f;
     const float x = 44.0f;
     const float y = h - 100.0f;
     ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
     ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0),
-             settings_.celsius ? "°C" : "°F", x, y - 22);
+             wind ? "km/h" : (settings_.celsius ? "°C" : "°F"), x, y - 22);
     const int segments = 40;
     const float seg_w = bar_w / segments;
     for (int i = 0; i < segments; ++i) {
-        const float t0 = -30.0f + (80.0f * i) / segments;
-        const float t1 = -30.0f + (80.0f * (i + 1)) / segments;
-        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7}, temperature_colour(t0),
-                          temperature_colour(t1));
+        const float t0 = lo + ((hi - lo) * i) / segments;
+        const float t1 = lo + ((hi - lo) * (i + 1)) / segments;
+        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7}, colour(t0), colour(t1));
     }
-    for (int v = -30; v <= 50; v += 10) {
-        const float px = x + (v + 30.0f) / 80.0f * bar_w;
-        const float label = settings_.celsius ? static_cast<float>(v)
-                                              : v * 9.0f / 5.0f + 32.0f;
+    const int step = wind ? 20 : 10;
+    for (int v = static_cast<int>(lo); v <= static_cast<int>(hi); v += step) {
+        const float px = x + (v - lo) / (hi - lo) * bar_w;
+        const float label = wind ? static_cast<float>(v)
+                                 : (settings_.celsius ? static_cast<float>(v)
+                                                      : v * 9.0f / 5.0f + 32.0f);
         char buf[8];
         std::snprintf(buf, sizeof(buf), "%.0f", label);
         const float tw = ui_.text_width(ui_.font_ui(), 8.5f, buf);
@@ -669,26 +692,55 @@ void App::draw_city_labels() {
     // The temperature pill under a label.  Capitals, state capitals and cities
     // all use it, so every named place shows its reading.
     const auto draw_temp_bubble = [&](float sx, float sy, double lat, double lon) {
-        if (settings_.weather_layer != 0 || !hub_.grid().valid) return;
-        if (!hub_.grid().covers(lat, lon)) return;
-        const float c = hub_.grid().sample(lat, lon, hub_.grid().temperature);
-        if (!std::isfinite(c)) return;
-        const std::string text = temperature_text(c, settings_.celsius);
+        const bool wind_mode = settings_.weather_layer < 0 && settings_.wind_layer;
+        if (!wind_mode && settings_.weather_layer != 0) return;
+        if (!hub_.grid().valid) return;
+        const bool is_wind = wind_mode;
+        float value = 0;
+        float angle = 0;  // direction the wind blows towards, 0 = north
+        if (is_wind) {
+            float east = 0, north = 0;
+            if (!hub_.grid().wind_at(lat, lon, east, north)) return;
+            value = std::sqrt(east * east + north * north) * 3.6f;  // km/h
+            angle = std::atan2(east, north);
+        } else {
+            if (!hub_.grid().covers(lat, lon)) return;
+            value = hub_.grid().sample(lat, lon, hub_.grid().temperature);
+            if (!std::isfinite(value)) return;
+        }
+        char buffer[16];
+        if (is_wind) std::snprintf(buffer, sizeof(buffer), "%.0f", value);
+        else {
+            std::string text = temperature_text(value, settings_.celsius);
+            std::snprintf(buffer, sizeof(buffer), "%s", text.c_str());
+        }
+        const std::string text = buffer;
         const float tw = ui_.text_width(ui_.font_semibold(), 12.0f, text);
         const float bh = 21.0f;
-        const float bw = tw + 20;
+        const float bw = tw + (is_wind ? 38.0f : 20.0f);
         const Rect bubble(sx + 11, sy - 3, bw, bh);
-        const gfx::Color fill = temperature_colour(c);
+        const gfx::Color fill = is_wind ? wind_colour(value) : temperature_colour(value);
         const float luma = 0.299f * fill.r + 0.587f * fill.g + 0.114f * fill.b;
         ui_.rounded_rect({bubble.x + 1.5f, bubble.y + 2.0f, bubble.w, bubble.h}, 10.5f,
                          hex(0x000000, 0.30f));
         ui_.rounded_rect({bubble.x - 1.0f, bubble.y - 1.0f, bubble.w + 2.0f, bubble.h + 2.0f},
                          11.5f, hex(0x8A949B, 0.90f));
         ui_.rounded_rect(bubble, 10.5f, with_alpha(fill, 1.0f));
-        // A deep blue pill needs light text; a yellow one needs dark text.
         const gfx::Color label = luma < 0.56f ? hex(0xF4FBFF, 0.98f) : hex(0x08101A, 0.98f);
         ui_.text(style(ui_.font_semibold(), 12.0f, label, 0), text,
-                 Rect{bubble.x + (bubble.w - tw) * 0.5f, bubble.y, tw + 12.0f, bubble.h});
+                 Rect{bubble.x + 8.0f, bubble.y, tw + 12.0f, bubble.h});
+        if (is_wind) {
+            // A small arrow in the direction the wind is blowing towards.
+            const float cx = bubble.x + bubble.w - 15.0f;
+            const float cy = bubble.y + bubble.h * 0.5f;
+            const float dx = std::sin(angle);
+            const float dy = -std::cos(angle);
+            ui_.line(cx - dx * 5.0f, cy - dy * 5.0f, cx + dx * 5.0f, cy + dy * 5.0f, 1.5f, label);
+            ui_.line(cx + dx * 5.0f, cy + dy * 5.0f, cx + dx * 0.5f - dy * 3.6f,
+                     cy + dy * 0.5f + dx * 3.6f, 1.5f, label);
+            ui_.line(cx + dx * 5.0f, cy + dy * 5.0f, cx + dx * 0.5f + dy * 3.6f,
+                     cy + dy * 0.5f - dx * 3.6f, 1.5f, label);
+        }
     };
 
     // Capitals: every one gets its dot, whether or not there is room for the

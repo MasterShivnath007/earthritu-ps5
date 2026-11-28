@@ -5,7 +5,7 @@ in vec2 vUV;
 
 uniform sampler2D uData;
 uniform sampler2D uOceanMask;
-uniform int uLayer;             // 0 temperature, 1 humidity, 2 pressure
+uniform int uLayer;             // 0 temperature, 1 rain, 2 pressure, 3 wind speed
 uniform float uTempMin;
 uniform float uTempMax;
 uniform float uHumidityMin;
@@ -73,6 +73,24 @@ vec3 temp_color(float t) {
     return mix(kTempStops[i], kTempStops[j], t - float(i));
 }
 
+vec3 wind_color(float t) {
+    // 0-120 km/h, the scale on the wind legend.
+    vec3 c0 = vec3(0.29, 0.23, 0.56);
+    vec3 c1 = vec3(0.25, 0.42, 0.78);
+    vec3 c2 = vec3(0.27, 0.72, 0.63);
+    vec3 c3 = vec3(0.85, 0.85, 0.29);
+    vec3 c4 = vec3(0.95, 0.63, 0.24);
+    vec3 c5 = vec3(0.88, 0.29, 0.29);
+    vec3 c6 = vec3(0.72, 0.22, 0.55);
+    t = clamp(t, 0.0, 1.0);
+    if (t < 1.0 / 6.0) return mix(c0, c1, t * 6.0);
+    if (t < 2.0 / 6.0) return mix(c1, c2, (t - 1.0 / 6.0) * 6.0);
+    if (t < 3.0 / 6.0) return mix(c2, c3, (t - 2.0 / 6.0) * 6.0);
+    if (t < 4.0 / 6.0) return mix(c3, c4, (t - 3.0 / 6.0) * 6.0);
+    if (t < 5.0 / 6.0) return mix(c4, c5, (t - 4.0 / 6.0) * 6.0);
+    return mix(c5, c6, (t - 5.0 / 6.0) * 6.0);
+}
+
 vec3 rain_color(float t) {
     t = clamp(t, 0.0, 1.0);
     return mix(mix(vec3(0.32, 0.12, 0.42), vec3(0.05, 0.48, 0.86), smoothstep(0.0, 0.55, t)),
@@ -87,10 +105,11 @@ vec3 pressure_color(float t) {
 
 void main() {
     vec4 data = texture(uData, vUV);
-    float raw = uLayer == 0 ? data.r : (uLayer == 1 ? data.g : data.b);
+    float raw = uLayer == 0 ? data.r : (uLayer == 1 ? data.g : (uLayer == 2 ? data.b : data.a));
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
-    if (raw <= 0.001) discard;
+    // A calm wind cell is a real zero, not missing data: keep it opaque.
+    if (raw <= 0.001 && uLayer != 3) discard;
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
@@ -102,11 +121,15 @@ void main() {
 
     vec3 color;
     float alpha = uOpacity;
-    if (uLayer == 0) {
+    if (uLayer == 3) {
+        // The wind ramp is authored in sRGB; the field is composited in linear
+        // space, where the same numbers read much lighter.
+        color = pow(wind_color(data.a), vec3(2.2));
+    } else if (uLayer == 0) {
         color = temp_color(norm);
     } else if (uLayer == 1) {
         color = rain_color(norm);
-    } else {
+    } else if (uLayer == 2) {
         color = pressure_color(norm);
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
@@ -116,10 +139,12 @@ void main() {
         alpha += line * uContourAlpha;
     }
 
-    // A touch more saturation and contrast so the field reads at TV distance.
+    // A touch more saturation and contrast so the temperature field reads at
+    // TV distance.  The wind ramp is already dark and saturated: stretching it
+    // toward mid grey only washed it out.
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
-    color = mix(vec3(luma), color, 1.18);
-    color = clamp((color - 0.5) * 1.06 + 0.5, 0.0, 1.0);
+    color = mix(vec3(luma), color, uLayer == 3 ? 1.0 : 1.18);
+    color = clamp((color - 0.5) * (uLayer == 3 ? 1.0 : 1.06) + 0.5, 0.0, 1.0);
 
     // The coast shadow has to sit on top of the field, otherwise a bright
     // heatmap buries it: keep the land looking raised above the sea.  Two

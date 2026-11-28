@@ -1217,7 +1217,10 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
 }
 
 void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
-    if (!weather_valid_ || weather_layer_ < 0 || weather_layer_ > 2) return;
+    // With no weather layer selected but wind switched on, the wind speed is
+    // the field: the same terrain heatmap, read from the texture's alpha.
+    const int layer = (weather_layer_ < 0 && wind_visible_) ? 3 : weather_layer_;
+    if (!weather_valid_ || layer < 0 || layer > 3) return;
     if (!weather_shader_.valid() &&
         !weather_shader_.build_from_files("weather", asset_dir_ + "/shaders/earth.vert",
                                           asset_dir_ + "/shaders/weather.frag"))
@@ -1234,7 +1237,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uRadius", static_cast<float>(kEarthRadius + offset));
     weather_shader_.set_int("uData", 0);
     weather_shader_.set_int("uOceanMask", 1);
-    weather_shader_.set_int("uLayer", weather_layer_);
+    weather_shader_.set_int("uLayer", layer);
     // Absolute scale, not the field's own min/max: the colours then mean the
     // same thing everywhere and always match the legend.
     weather_shader_.set_float("uTempMin", -30.0f);
@@ -1244,8 +1247,9 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uPressureMin", weather_.pressure_min);
     weather_shader_.set_float("uPressureMax", weather_.pressure_max);
     float layer_opacity = weather_opacity_;
-    if (weather_layer_ == 1) layer_opacity = std::min(0.28f, weather_opacity_ * 1.7f);
-    else if (weather_layer_ == 2) layer_opacity = std::min(0.22f, weather_opacity_ * 1.3f);
+    if (layer == 1) layer_opacity = std::min(0.28f, weather_opacity_ * 1.7f);
+    else if (layer == 2) layer_opacity = std::min(0.22f, weather_opacity_ * 1.3f);
+    else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
     weather_shader_.set_float("uContourAlpha", camera.height > 2000000.0 ? 0.10f : 0.36f);
@@ -1509,13 +1513,45 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         const float alpha = (0.34f + 0.62f * t) * altitude_fade * born * dying;
         const float ca[4] = {0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f, alpha * 0.10f};
         const float cb[4] = {0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
-        const Vec3 a0 = a - side, a1 = a + side, b0 = b - side, b1 = b + side;
-        push(a0, ca);
-        push(a1, ca);
-        push(b1, cb);
-        push(a0, ca);
-        push(b1, cb);
-        push(b0, cb);
+        // A droplet, not a rectangle: the body tapers to a point at the tail
+        // and the head is a half disc.
+        const Vec3 axis = b - a;
+        const Vec3 side_unit = side * (1.0f / half_width);
+        constexpr int kSegments = 3;
+        for (int i = 0; i < kSegments; ++i) {
+            const float t0 = static_cast<float>(i) / kSegments;
+            const float t1 = static_cast<float>(i + 1) / kSegments;
+            const float w0 = half_width * std::pow(t0, 0.65f);
+            const float w1 = half_width * std::pow(t1, 0.65f);
+            const Vec3 p0 = a + axis * t0;
+            const Vec3 p1 = a + axis * t1;
+            float c0[4] = {ca[0], ca[1], ca[2], ca[3]};
+            float c1[4] = {cb[0], cb[1], cb[2], cb[3]};
+            c0[3] = static_cast<float>(ca[3] + (cb[3] - ca[3]) * t0);
+            c1[3] = static_cast<float>(ca[3] + (cb[3] - ca[3]) * t1);
+            const Vec3 q0 = p0 - side_unit * w0;
+            const Vec3 q1 = p0 + side_unit * w0;
+            const Vec3 q2 = p1 + side_unit * w1;
+            const Vec3 q3 = p1 - side_unit * w1;
+            push(q0, c0);
+            push(q1, c0);
+            push(q2, c1);
+            push(q0, c0);
+            push(q2, c1);
+            push(q3, c1);
+        }
+        constexpr int kCap = 4;
+        for (int i = 0; i < kCap; ++i) {
+            const float a0 = -1.5707963f + 3.14159265f * static_cast<float>(i) / kCap;
+            const float a1 = -1.5707963f + 3.14159265f * static_cast<float>(i + 1) / kCap;
+            const Vec3 q0 = b + dir * (std::sin(a0) * half_width) +
+                            side_unit * (std::cos(a0) * half_width);
+            const Vec3 q1 = b + dir * (std::sin(a1) * half_width) +
+                            side_unit * (std::cos(a1) * half_width);
+            push(b, cb);
+            push(q0, cb);
+            push(q1, cb);
+        }
     }
     if (!wind_tri_data_.empty()) {
         wind_mesh_.upload(wind_tri_data_.data(), wind_tri_data_.size() * sizeof(float),

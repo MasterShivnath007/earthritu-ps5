@@ -153,11 +153,15 @@ void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int heigh
             const float t = sample(lat, lon, temperature);
             const float rain = sample(lat, lon, precipitation);
             const float p = sample(lat, lon, pressure);
-            const float c = sample(lat, lon, cloud);
+            const float wu = sample(lat, lon, wind_u);
+            const float wv = sample(lat, lon, wind_v);
+            const float speed = std::sqrt(wu * wu + wv * wv);
             rgba[index + 0] = static_cast<uint8_t>(clamp((t - kTempLo) / (kTempHi - kTempLo), 0.0, 1.0) * 255);
             rgba[index + 1] = static_cast<uint8_t>(clamp(rain / 20.0, 0.0, 1.0) * 255);
             rgba[index + 2] = static_cast<uint8_t>(clamp((p - kPressureLo) / (kPressureHi - kPressureLo), 0.0, 1.0) * 255);
-            rgba[index + 3] = static_cast<uint8_t>(clamp(c / 100.0, 0.0, 1.0) * 255);
+            // Alpha carries the wind speed: the temperature, rain and pressure
+            // layers leave it alone, the wind layer reads it.
+            rgba[index + 3] = static_cast<uint8_t>(clamp(speed / 33.0, 0.0, 1.0) * 255);
         }
     }
 }
