@@ -98,7 +98,7 @@ private:
     void draw_atmosphere(const Camera &camera, const SkyState &sky);
     void draw_lines(const Camera &camera, double now);
     void draw_wind(const Camera &camera, float dt);
-    void update_particles(float dt);
+    void update_particles(float dt, const Camera &camera);
     void build_line_layer(const std::string &path, float radius_ratio, float r, float g, float b,
                           float a, std::vector<float> &out, int &count);
     void build_admin1_layer(const std::string &path, float radius_ratio, float r, float g, float b,

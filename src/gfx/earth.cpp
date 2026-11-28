@@ -1365,12 +1365,36 @@ bool EarthRenderer::line_mesh_ready() const {
     return border_mesh_.vertex_count > 0 || coastline_mesh_.vertex_count > 0;
 }
 
-void EarthRenderer::update_particles(float dt) {
+void EarthRenderer::update_particles(float dt, const Camera &camera) {
     if (!wind_valid_ || !wind_visible_ || dt <= 0) return;
     dt = std::min(dt, 0.1f);
+
+    // Streaks are born inside the visible ground box.  A fixed population spread
+    // over the whole planet is dense from orbit and almost empty at a city
+    // zoom, which is why the layer used to thin out as you zoomed in.
+    const GroundBox box = screen_ground_box(camera);
+    const double lat_span = std::max(2.0, box.lat_n - box.lat_s);
+    const double lon_span = std::max(2.0, box.lon_e - box.lon_w);
+    const double half_lon = lon_span * 0.5;
+
+    static uint32_t seed = 0x9e3779b9u;
+    auto next_random = [&]() {
+        seed = seed * 1664525u + 1013904223u;
+        return ((seed >> 8) & 0xFFFF) / 65536.0;
+    };
+    auto respawn = [&](Particle &p) {
+        p.lat = static_cast<float>(box.lat_s + next_random() * lat_span);
+        p.lat = std::clamp(p.lat, -89.0f, 89.0f);
+        const double lon = box.lon_w + next_random() * lon_span;
+        p.lon = static_cast<float>(wrap_longitude(lon));
+        p.prev_lat = p.lat;
+        p.prev_lon = p.lon;
+        p.age = 0;
+        p.life = 1.8f + static_cast<float>(next_random()) * 3.4f;
+    };
+
     for (auto &p : particles_) {
         float east = 0, north = 0;
-        float east_n = 0, north_n = 0;
         const bool ok = weather_.wind_at(p.lat, p.lon, east, north);
         p.prev_lat = p.lat;
         p.prev_lon = p.lon;
@@ -1381,7 +1405,8 @@ void EarthRenderer::update_particles(float dt) {
             // scale; the direction and relative speed are from the real field.
             const float time_scale = 700.0f;
             const double cos_lat = std::max(0.08, std::cos(p.lat * kDeg));
-            p.lat += north * time_scale * dt / static_cast<float>(kEarthRadius) / static_cast<float>(kDeg);
+            p.lat += north * time_scale * dt / static_cast<float>(kEarthRadius) /
+                     static_cast<float>(kDeg);
             p.lon += east * time_scale * dt /
                      static_cast<float>(kEarthRadius * cos_lat) / static_cast<float>(kDeg);
             p.age += dt;
@@ -1390,49 +1415,49 @@ void EarthRenderer::update_particles(float dt) {
             if (p.lat > 89) p.lat = 89;
             if (p.lat < -89) p.lat = -89;
         }
-        if (p.age > p.life || std::fabs(p.lat) > 88.5f || !std::isfinite(p.lat)) {
-            static uint32_t seed = 0x9e3779b9u;
-            seed = seed * 1664525u + 1013904223u;
-            p.lat = static_cast<float>(std::asin(2.0 * ((seed & 0xFFFFFF) / 16777216.0) - 1.0) / kDeg);
-            seed = seed * 1664525u + 1013904223u;
-            p.lon = static_cast<float>(((seed & 0xFFFFFF) / 16777216.0) * 360.0 - 180.0);
-            p.prev_lat = p.lat;
-            p.prev_lon = p.lon;
-            p.age = 0;
-            p.life = 1.4f + ((seed >> 8) & 255) / 255.0f * 3.8f;
-            east_n = north_n = 0;
-        }
-        (void)east_n;
-        (void)north_n;
+        // Outside the view (or spent): reborn in view, so the density stays
+        // constant while the camera moves instead of draining away.
+        const double rel = wrap_longitude(static_cast<double>(p.lon) - camera.lon);
+        const bool outside = std::fabs(rel) > half_lon * 1.02 ||
+                             p.lat < box.lat_s || p.lat > box.lat_n;
+        if (p.age > p.life || outside || !std::isfinite(p.lat)) respawn(p);
     }
 }
 
 void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     if (!wind_visible_ || !wind_valid_) return;
-    update_particles(dt);
+    update_particles(dt, camera);
     const float offset = static_cast<float>(clamp(camera.height * 0.0011, 4.0, 9000.0));
     const float radius = static_cast<float>(kEarthRadius) + offset;
-    const float tail_seconds = static_cast<float>(clamp(camera.height / 380000.0, 2.0, 22.0));
+    // Longer streaks: the gust has to be readable as a stroke, not a tick.
+    const float tail_seconds = static_cast<float>(clamp(camera.height / 180000.0, 3.0, 30.0));
     const float altitude_fade =
-        0.42f + 0.58f * (1.0f - static_cast<float>(smoothstep(2.0e6, 10.0e6, camera.height)));
+        0.62f + 0.38f * (1.0f - static_cast<float>(smoothstep(2.0e6, 1.2e7, camera.height)));
     wind_lines_.begin();
     for (const auto &p : particles_) {
         float u = 0, v = 0;
         weather_.wind_at(p.lat, p.lon, u, v);
         const float speed = std::sqrt(u * u + v * v);
         const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
-        double tail_lat = p.lat - v * 1800.0f * tail_seconds / static_cast<float>(kEarthRadius) /
-                                       static_cast<float>(kDeg);
-        double tail_lon = p.lon - u * 1800.0f * tail_seconds /
-                                       static_cast<float>(kEarthRadius * std::cos(p.lat * kDeg)) /
-                                       static_cast<float>(kDeg);
+        // A gust is longer the stronger it blows: a uniform length read as rain.
+        const float length = tail_seconds * (0.55f + 0.95f * t);
+        double tail_lat = p.lat - v * 1800.0f * length / static_cast<float>(kEarthRadius) /
+                                   static_cast<float>(kDeg);
+        double tail_lon = p.lon - u * 1800.0f * length /
+                                   static_cast<float>(kEarthRadius * std::cos(p.lat * kDeg)) /
+                                   static_cast<float>(kDeg);
         if (tail_lat > 89) tail_lat = 89;
         if (tail_lat < -89) tail_lat = -89;
         if (tail_lon > 180) tail_lon -= 360;
         if (tail_lon < -180) tail_lon += 360;
         const Vec3 a = latlon_to_unit(tail_lat, tail_lon) * radius;
         const Vec3 b = latlon_to_unit(p.lat, p.lon) * radius;
-        const float alpha = (0.30f + 0.65f * t) * altitude_fade;
+        // Fade in and out over the life of the streak: popping births read as
+        // blinking at TV distance.
+        const float life_t = clamp(p.age / std::max(0.001f, p.life), 0.0f, 1.0f);
+        const float born = static_cast<float>(smoothstep(0.0f, 0.18f, life_t));
+        const float dying = 1.0f - static_cast<float>(smoothstep(0.78f, 1.0f, life_t));
+        const float alpha = (0.34f + 0.62f * t) * altitude_fade * born * dying;
         const float ca[] = {a.x, a.y, a.z, 0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f,
                             alpha * 0.12f};
         const float cb[] = {b.x, b.y, b.z, 0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
@@ -1453,10 +1478,11 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     // distance; a single one-pixel core all but disappeared over bright tiles.
     const float px_x = 2.0f / std::max(1, camera.viewport_w);
     const float px_y = 2.0f / std::max(1, camera.viewport_h);
-    const float offsets[3][2] = {{0.0f, 0.0f}, {1.1f, 0.0f}, {0.0f, 1.1f}};
-    for (int pass = 0; pass < 3; ++pass) {
+    const float offsets[5][2] = {{0.0f, 0.0f},  {1.3f, 0.0f}, {-1.3f, 0.0f},
+                                 {0.0f, 1.3f}, {0.0f, -1.3f}};
+    for (int pass = 0; pass < 5; ++pass) {
         line_shader_.set_vec2("uNdcOffset", offsets[pass][0] * px_x, offsets[pass][1] * px_y);
-        line_shader_.set_float("uAlpha", pass == 0 ? 1.0f : 0.55f);
+        line_shader_.set_float("uAlpha", pass == 0 ? 1.0f : 0.62f);
         wind_lines_.flush();
     }
     line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
