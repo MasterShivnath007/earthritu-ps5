@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <ctime>
 #include <unordered_map>
 
@@ -1303,8 +1304,10 @@ void DataHub::load_weather_cache(gfx::EarthRenderer &earth, const Camera &camera
               std::fread(&dlat, sizeof(double), 1, file) == 1 &&
               std::fread(&dlon, sizeof(double), 1, file) == 1 &&
               std::fread(&saved, sizeof(double), 1, file) == 1;
-    // The grid is large: keep it out of the stack.
-    static WeatherGrid cached;
+    // The grid is large: build it on the heap, never on the stack.
+    static std::unique_ptr<WeatherGrid> scratch;
+    if (!scratch) scratch = std::make_unique<WeatherGrid>();
+    WeatherGrid &cached = *scratch;
     cached.reset();
     cached.begin_region(lat0, lon0, dlat, dlon);
     if (ok) {

@@ -8,7 +8,29 @@
 namespace nimbus {
 
 void WeatherGrid::reset() {
-    *this = WeatherGrid{};
+    // Clear in place: the grid is ~1.8 MB, and building a temporary on the
+    // stack overflows the console's main thread stack.
+    for (auto &row : temperature) row.fill(0.0f);
+    for (auto &row : humidity) row.fill(0.0f);
+    for (auto &row : pressure) row.fill(0.0f);
+    for (auto &row : cloud) row.fill(0.0f);
+    for (auto &row : wind_u) row.fill(0.0f);
+    for (auto &row : wind_v) row.fill(0.0f);
+    for (auto &row : precipitation) row.fill(0.0f);
+    chunk_ready = {};
+    chunks_ready = 0;
+    valid = false;
+    updated_unix = 0;
+    temp_min = 40;
+    temp_max = -40;
+    humidity_min = 100;
+    humidity_max = 0;
+    pressure_min = 1100;
+    pressure_max = 800;
+    lat0 = -86.25;
+    lon0 = -176.25;
+    dlat = 7.5;
+    dlon = 7.5;
 }
 
 void WeatherGrid::mark_chunk(int chunk) {

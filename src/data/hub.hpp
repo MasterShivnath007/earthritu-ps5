@@ -179,7 +179,6 @@ private:
     std::string asset_dir_;
     std::string data_dir_;
     WeatherGrid grid_;
-    WeatherGrid incoming_;
     WeatherPoint point_;
     std::vector<Aircraft> flights_;
     std::vector<Satellite> satellites_;
