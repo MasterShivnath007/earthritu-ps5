@@ -114,6 +114,9 @@ public:
     void request_point(double lat, double lon, const std::string &name);
     void request_flights(double lat, double lon, bool world);
     void request_weather_now();
+    // Weather is only polled while a layer that needs it is visible: every
+    // grid call costs one unit of the free API budget per sampled location.
+    void set_weather_wanted(bool wanted) { weather_wanted_ = wanted; }
     void request_cyclones_now();
     void search_places(const std::string &query);
     const std::vector<SearchPlace> &search_results() const { return search_results_; }
@@ -143,6 +146,11 @@ public:
 private:
     void drain_network(double now, gfx::EarthRenderer &earth);
     void handle_weather_grid(FetchResult &result);
+    void handle_weather_met(FetchResult &result);
+    void start_met_fallback(double now);
+    void assemble_met_grid(double now, bool force);
+    void load_weather_cache(gfx::EarthRenderer &earth, const Camera &camera);
+    void save_weather_cache() const;
     void handle_weather_point(FetchResult &result);
     void handle_flights(FetchResult &result, bool world);
     void handle_cyclones(FetchResult &result);
@@ -202,6 +210,19 @@ private:
     double tle_epoch_ = 0;
     double weather_uploaded_unix_ = -1;
     bool weather_scheduled_ = false;
+    bool weather_wanted_ = true;
+    bool weather_cache_loaded_ = false;
+    int weather_fail_streak_ = 0;
+    double weather_fetched_at_ = -1.0e9;
+    // Last requested region, shared by both weather sources.
+    double region_lat0_ = 0, region_lon0_ = 0, region_dlat_ = 0, region_dlon_ = 0;
+    std::array<bool, 72> met_ready_{};
+    int met_inflight_ = 0;
+    int met_received_ = 0;
+    bool met_assembled_ = true;
+    double met_next_ = 0;
+    double met_started_ = 0;
+    WeatherGrid met_grid_;
     bool satcat_loaded_ = false;
 };
 

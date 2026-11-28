@@ -432,6 +432,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
             weather_shader_.set_float("uPressureMin", 0.0f);
             weather_shader_.set_float("uPressureMax", 1.0f);
             weather_shader_.set_float("uOpacity", 0.0f);
+            weather_shader_.set_float("uScrim", 0.0f);
             weather_shader_.set_float("uContourStep", 4.0f);
             weather_shader_.set_float("uContourAlpha", 0.0f);
             weather_shader_.set_vec3("uSunDir", 1.0f, 0.0f, 0.0f);
@@ -1235,6 +1236,17 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     float layer_opacity = weather_opacity_;
     if (weather_layer_ == 1) layer_opacity = std::min(0.28f, weather_opacity_ * 1.7f);
     else if (weather_layer_ == 2) layer_opacity = std::min(0.22f, weather_opacity_ * 1.3f);
+    // The terrain and atlas basemaps are far brighter than the imagery, so the
+    // same field looked like a pastel wash on them.  Darken the ground under
+    // the layer first, then lift the layer's own opacity a little.
+    const bool bright_ground = basemap_ == 1 || style_ == MapStyle::Atlas;
+    if (bright_ground) {
+        weather_shader_.set_float("uOpacity", layer_opacity);
+        weather_shader_.set_float("uScrim", 1.0f);
+        sphere_.draw();
+        layer_opacity = std::min(0.92f, layer_opacity * 1.5f);
+    }
+    weather_shader_.set_float("uScrim", 0.0f);
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
     weather_shader_.set_float("uContourAlpha", camera.height > 2000000.0 ? 0.10f : 0.36f);

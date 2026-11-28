@@ -603,11 +603,22 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         return;
     }
 
+    region_lat0_ = lat0;
+    region_lon0_ = lon0;
+    region_dlat_ = dlat;
+    region_dlon_ = dlon;
+
+    // A fallback that is already running must be able to finish even when the
+    // camera keeps moving: reassemble on its own deadline.
+    if (met_inflight_ > 0 && !met_assembled_ && now - met_started_ > 30.0) {
+        assemble_met_grid(now, true);
+    }
     const bool region_changed = !grid_.valid || !grid_.covers(camera.lat, camera.lon) ||
                                 std::fabs(grid_.dlat - dlat) > dlat * 0.75 ||
                                 std::fabs(grid_.dlon - dlon) > dlon * 0.75;
     const bool region_stale = now - last_grid_request_ > 1800.0;
-    if (weather_inflight_ == 0 && now >= weather_next_ && (region_changed || region_stale)) {
+    if (weather_wanted_ && weather_inflight_ == 0 && met_inflight_ == 0 &&
+        now >= weather_next_ && (region_changed || region_stale)) {
         weather_next_ = now + 20.0;
         last_grid_request_ = now;
         // The live grid keeps drawing while the new one is collected.
@@ -645,8 +656,8 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
             request.token = static_cast<uint64_t>(chunk);
             request.kind = FetchKind::WeatherGrid;
             request.url = url;
-            request.cache_key = std::string("weather/") + region + "_" + std::to_string(chunk) + ".json";
-            request.max_cache_age = 900.0;
+            request.cache_key = std::string("weather2/") + region + "_" + std::to_string(chunk) + ".json";
+            request.max_cache_age = 1800.0;
             request.priority = 80 + chunk;
             request.max_bytes = 4 * 1024 * 1024;
             if (net_.enqueue(std::move(request))) ++weather_inflight_;
@@ -736,6 +747,9 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
                 break;
             case FetchKind::WeatherPoint:
                 handle_weather_point(result);
+                break;
+            case FetchKind::WeatherMet:
+                handle_weather_met(result);
                 break;
             case FetchKind::Flights:
                 handle_flights(result, false);
@@ -847,8 +861,16 @@ void DataHub::handle_weather_grid(FetchResult &result) {
     if (!result.ok) {
         status_.weather_error = result.error;
         status_.weather_loading = false;
-        weather_next_ = platform::monotonic_seconds() + 45.0;
-        std::fprintf(stderr, "[weather] grid error: %s\n", result.error.c_str());
+        const double now = platform::monotonic_seconds();
+        ++weather_fail_streak_;
+        // Back off instead of retrying every 20 seconds: a rate-limited host
+        // stays limited, and each retry spends the same budget again.
+        const double wait = std::min(900.0, 60.0 * std::pow(2.0, std::min(4, weather_fail_streak_ - 1)));
+        weather_next_ = now + wait;
+        const bool stale = !grid_.valid || now - weather_fetched_at_ > 3600.0;
+        if (stale && now >= met_next_ && weather_wanted_) start_met_fallback(now);
+        std::fprintf(stderr, "[weather] grid error: %s (retry in %.0fs)\n", result.error.c_str(),
+                     wait);
         return;
     }
     Json root;
@@ -898,8 +920,259 @@ void DataHub::handle_weather_grid(FetchResult &result) {
         status_.weather_live = true;
         status_.weather_updated = incoming_.updated_unix = platform::monotonic_seconds();
         status_.weather_error.clear();
+        weather_fail_streak_ = 0;
+        weather_fetched_at_ = status_.weather_updated;
         weather_next_ = platform::monotonic_seconds() + weather_interval(1800.0);
+        save_weather_cache();
     }
+}
+
+// ---------------------------------------------------------------------------
+// Fallback weather source: MET Norway (api.met.no).  Open-Meteo batches a whole
+// grid into two calls but the free budget is per sampled location, and once the
+// hourly limit is gone nothing arrives for an hour.  MET Norway is a separate
+// service with its own quota, so a coarse lattice of its point forecasts keeps
+// the layer alive while Open-Meteo is unavailable.
+namespace {
+constexpr int kMetStep = 2;  // lattice spacing in grid cells
+constexpr int kMetCols = WeatherGrid::kCols / kMetStep;
+constexpr int kMetRows = WeatherGrid::kRows / kMetStep;
+constexpr int kMetPoints = kMetCols * kMetRows;
+}  // namespace
+
+void DataHub::start_met_fallback(double now) {
+    if (met_inflight_ > 0 || met_assembled_ == false) return;
+    met_grid_.reset();
+    met_grid_.begin_region(region_lat0_, region_lon0_, region_dlat_, region_dlon_);
+    met_ready_.fill(false);
+    met_received_ = 0;
+    met_started_ = now;
+    met_next_ = now + 1200.0;  // one fallback per twenty minutes at most
+    met_assembled_ = false;
+    for (int r = 0; r < kMetRows; ++r) {
+        for (int c = 0; c < kMetCols; ++c) {
+            const double lat = region_lat0_ + region_dlat_ * (r * kMetStep);
+            double lon = region_lon0_ + region_dlon_ * (c * kMetStep);
+            while (lon < -180.0) lon += 360.0;
+            while (lon >= 180.0) lon -= 360.0;
+            char url[192];
+            std::snprintf(url, sizeof(url),
+                          "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+                          "?lat=%.3f&lon=%.3f",
+                          lat, lon);
+            FetchRequest request;
+            request.token = static_cast<uint64_t>(r * kMetCols + c);
+            request.kind = FetchKind::WeatherMet;
+            request.url = url;
+            request.priority = 70;
+            request.max_bytes = 512 * 1024;
+            if (net_.enqueue(std::move(request))) ++met_inflight_;
+        }
+    }
+    status_.weather_loading = met_inflight_ > 0;
+    std::fprintf(stderr, "[weather] Open-Meteo unavailable, using MET Norway fallback\n");
+}
+
+void DataHub::handle_weather_met(FetchResult &result) {
+    if (met_inflight_ > 0) --met_inflight_;
+    if (met_assembled_) return;  // deadline passed, late answers are ignored
+    const int index = static_cast<int>(result.token);
+    if (result.ok && index >= 0 && index < kMetPoints) {
+        Json root;
+        std::string error;
+        if (parse_json(std::string_view(reinterpret_cast<char *>(result.body.data()),
+                                        result.body.size()),
+                       root, error) &&
+            root.is_object()) {
+            const Json &series = root.get("properties").get("timeseries");
+            if (series.is_array() && series.size() > 0) {
+                const Json &details = series[0].get("data").get("instant").get("details");
+                const int row = (index / kMetCols) * kMetStep;
+                const int col = (index % kMetCols) * kMetStep;
+                auto assign = [&](float &target,
+                                  const std::array<std::array<float, WeatherGrid::kCols>,
+                                                   WeatherGrid::kRows> &,
+                                  const char *key) {
+                    const Json *value = details.find(key);
+                    if (value && value->is_number()) target = static_cast<float>(value->as_number());
+                };
+                assign(met_grid_.temperature[row][col], met_grid_.temperature, "air_temperature");
+                assign(met_grid_.humidity[row][col], met_grid_.humidity, "relative_humidity");
+                assign(met_grid_.pressure[row][col], met_grid_.pressure,
+                       "air_pressure_at_sea_level");
+                assign(met_grid_.cloud[row][col], met_grid_.cloud, "cloud_area_fraction");
+                float speed = 0, direction = 0;
+                assign(speed, met_grid_.cloud, "wind_speed");
+                assign(direction, met_grid_.cloud, "wind_from_direction");
+                const double radians = direction * 0.017453292519943295;
+                met_grid_.wind_u[row][col] = static_cast<float>(-speed * std::sin(radians));
+                met_grid_.wind_v[row][col] = static_cast<float>(-speed * std::cos(radians));
+                const Json &next = series[0].get("data").get("next_1_hours").get("details");
+                const Json *rain = next.find("precipitation_amount");
+                if (rain && rain->is_number())
+                    met_grid_.precipitation[row][col] = static_cast<float>(rain->as_number());
+                met_ready_[static_cast<size_t>(index)] = true;
+                ++met_received_;
+            }
+        }
+    }
+    if (met_inflight_ == 0) assemble_met_grid(platform::monotonic_seconds(), false);
+}
+
+void DataHub::assemble_met_grid(double now, bool force) {
+    if (met_assembled_) return;
+    met_assembled_ = true;
+    met_inflight_ = 0;
+    const int required = kMetPoints * 3 / 4;
+    status_.weather_loading = false;
+    if (!force && met_received_ < required) {
+        status_.weather_error = "Weather sources unavailable";
+        return;
+    }
+    if (met_received_ < 4) {
+        status_.weather_error = "Weather sources unavailable";
+        return;
+    }
+    // Bilinear fill from the lattice.  Cells without a sample borrow the
+    // nearest lattice value so no hole is ever left in the field.
+    auto fill = [&](std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> &field) {
+        for (int row = 0; row < WeatherGrid::kRows; ++row) {
+            for (int col = 0; col < WeatherGrid::kCols; ++col) {
+                const double u = static_cast<double>(col) / kMetStep;
+                const double v = static_cast<double>(row) / kMetStep;
+                int c0 = std::min(kMetCols - 1, static_cast<int>(u));
+                int r0 = std::min(kMetRows - 1, static_cast<int>(v));
+                int c1 = std::min(kMetCols - 1, c0 + 1);
+                int r1 = std::min(kMetRows - 1, r0 + 1);
+                auto at = [&](int r, int c) {
+                    return field[r * kMetStep][c * kMetStep];
+                };
+                if (!met_ready_[static_cast<size_t>(r0 * kMetCols + c0)]) {
+                    // nearest ready lattice point in the same row, then column
+                    for (int d = 1; d <= kMetCols && !met_ready_[static_cast<size_t>(r0 * kMetCols + c0)];
+                         ++d) {
+                        const int cl = std::max(0, c0 - d);
+                        const int cr = std::min(kMetCols - 1, c0 + d);
+                        if (met_ready_[static_cast<size_t>(r0 * kMetCols + cl)]) c0 = c1 = cl;
+                        else if (met_ready_[static_cast<size_t>(r0 * kMetCols + cr)]) c0 = c1 = cr;
+                    }
+                }
+                const double tu = std::clamp(u - c0, 0.0, 1.0);
+                const double tv = std::clamp(v - r0, 0.0, 1.0);
+                const float a = at(r0, c0);
+                const float b = at(r0, c1);
+                const float c = at(r1, c0);
+                const float d = at(r1, c1);
+                field[row][col] = static_cast<float>((a * (1.0 - tu) + b * tu) * (1.0 - tv) +
+                                                     (c * (1.0 - tu) + d * tu) * tv);
+            }
+        }
+    };
+    fill(met_grid_.temperature);
+    fill(met_grid_.humidity);
+    fill(met_grid_.pressure);
+    fill(met_grid_.cloud);
+    fill(met_grid_.precipitation);
+    fill(met_grid_.wind_u);
+    fill(met_grid_.wind_v);
+    for (int chunk = 0; chunk < WeatherGrid::kChunks; ++chunk) met_grid_.mark_chunk(chunk);
+    met_grid_.finalize();
+    if (!met_grid_.valid) return;
+    grid_ = met_grid_;
+    grid_.updated_unix = now;
+    status_.weather_live = true;
+    status_.weather_updated = now;
+    status_.weather_error.clear();
+    weather_fetched_at_ = now;
+    save_weather_cache();
+    std::fprintf(stderr, "[weather] MET Norway fallback filled %d/%d points\n", met_received_,
+                 kMetPoints);
+}
+
+// ---------------------------------------------------------------------------
+// The last good field is kept on disk: the layer paints from it the moment the
+// user switches it on, even before (or without) a successful network refresh.
+void DataHub::save_weather_cache() const {
+    if (!grid_.valid || data_dir_.empty()) return;
+    const std::string path = data_dir_ + "/weather_grid.bin";
+    FILE *file = std::fopen(path.c_str(), "wb");
+    if (!file) return;
+    char magic[8] = {'E', 'R', 'W', 'X', '3', 0, 0, 0};
+    const int32_t cols = WeatherGrid::kCols;
+    const int32_t rows = WeatherGrid::kRows;
+    const double saved = platform::wall_seconds();
+    bool ok = std::fwrite(magic, 1, sizeof(magic), file) == sizeof(magic);
+    ok = ok && std::fwrite(&cols, sizeof(cols), 1, file) == 1;
+    ok = ok && std::fwrite(&rows, sizeof(rows), 1, file) == 1;
+    ok = ok && std::fwrite(&grid_.lat0, sizeof(double), 1, file) == 1;
+    ok = ok && std::fwrite(&grid_.lon0, sizeof(double), 1, file) == 1;
+    ok = ok && std::fwrite(&grid_.dlat, sizeof(double), 1, file) == 1;
+    ok = ok && std::fwrite(&grid_.dlon, sizeof(double), 1, file) == 1;
+    ok = ok && std::fwrite(&saved, sizeof(double), 1, file) == 1;
+    auto write_field = [&](const std::array<std::array<float, WeatherGrid::kCols>,
+                                             WeatherGrid::kRows> &field) {
+        return std::fwrite(&field[0][0], sizeof(float), WeatherGrid::kCols * WeatherGrid::kRows,
+                           file) == static_cast<size_t>(WeatherGrid::kCols * WeatherGrid::kRows);
+    };
+    ok = ok && write_field(grid_.temperature);
+    ok = ok && write_field(grid_.humidity);
+    ok = ok && write_field(grid_.pressure);
+    ok = ok && write_field(grid_.cloud);
+    ok = ok && write_field(grid_.precipitation);
+    ok = ok && write_field(grid_.wind_u);
+    ok = ok && write_field(grid_.wind_v);
+    std::fclose(file);
+    if (!ok) std::remove(path.c_str());
+}
+
+void DataHub::load_weather_cache(gfx::EarthRenderer &earth, const Camera &camera) {
+    if (data_dir_.empty()) return;
+    FILE *file = std::fopen((data_dir_ + "/weather_grid.bin").c_str(), "rb");
+    if (!file) return;
+    char magic[8] = {0};
+    int32_t cols = 0, rows = 0;
+    double lat0 = 0, lon0 = 0, dlat = 0, dlon = 0, saved = 0;
+    bool ok = std::fread(magic, 1, sizeof(magic), file) == sizeof(magic) &&
+              std::memcmp(magic, "ERWX3", 5) == 0 && std::fread(&cols, sizeof(cols), 1, file) == 1 &&
+              std::fread(&rows, sizeof(rows), 1, file) == 1 && cols == WeatherGrid::kCols &&
+              rows == WeatherGrid::kRows && std::fread(&lat0, sizeof(double), 1, file) == 1 &&
+              std::fread(&lon0, sizeof(double), 1, file) == 1 &&
+              std::fread(&dlat, sizeof(double), 1, file) == 1 &&
+              std::fread(&dlon, sizeof(double), 1, file) == 1 &&
+              std::fread(&saved, sizeof(double), 1, file) == 1;
+    WeatherGrid cached;
+    if (ok) {
+        cached.begin_region(lat0, lon0, dlat, dlon);
+        auto read_field = [&](std::array<std::array<float, WeatherGrid::kCols>,
+                                         WeatherGrid::kRows> &field) {
+            return std::fread(&field[0][0], sizeof(float), WeatherGrid::kCols * WeatherGrid::kRows,
+                              file) == static_cast<size_t>(WeatherGrid::kCols * WeatherGrid::kRows);
+        };
+        ok = read_field(cached.temperature) && read_field(cached.humidity) &&
+             read_field(cached.pressure) && read_field(cached.cloud) &&
+             read_field(cached.precipitation) && read_field(cached.wind_u) &&
+             read_field(cached.wind_v);
+    }
+    std::fclose(file);
+    if (!ok) return;
+    const double age = std::max(0.0, platform::wall_seconds() - saved);
+    if (age > 6.0 * 3600.0) return;  // older than a watch: fetch instead
+    for (int chunk = 0; chunk < WeatherGrid::kChunks; ++chunk) cached.mark_chunk(chunk);
+    cached.finalize();
+    if (!cached.valid) return;
+    // Only adopt it when it describes the ground under the camera, otherwise
+    // the layer would show a rectangle over an unrelated part of the map.
+    if (!cached.covers(camera.lat, camera.lon)) return;
+    const double now = platform::monotonic_seconds();
+    grid_ = cached;
+    grid_.updated_unix = now - age;
+    weather_fetched_at_ = now - age;
+    earth.update_weather(grid_);
+    earth.update_wind(grid_);
+    status_.weather_live = true;
+    status_.weather_updated = grid_.updated_unix;
+    weather_uploaded_unix_ = grid_.updated_unix;
+    std::fprintf(stderr, "[weather] cached field adopted (%.0f min old)\n", age / 60.0);
 }
 
 void DataHub::handle_weather_point(FetchResult &result) {
@@ -1169,6 +1442,10 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     const double stage_start = platform::monotonic_seconds();
     net_.set_online(online);
     drain_network(now, earth);
+    if (!weather_cache_loaded_) {
+        weather_cache_loaded_ = true;
+        load_weather_cache(earth, camera);
+    }
     const double t_drain = platform::monotonic_seconds();
     schedule(now, screen, online, earth, camera);
     const double t_schedule = platform::monotonic_seconds();

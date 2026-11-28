@@ -384,6 +384,7 @@ void App::update(const platform::Input &input, double dt) {
         }
         // Modals pause camera input, not the network: the search pane needs
         // its geocoding results while it is open.
+        hub_.set_weather_wanted(settings_.weather_layer >= 0 || settings_.wind_layer);
         hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_), online_,
                     earth_);
         return;
@@ -404,6 +405,7 @@ void App::update(const platform::Input &input, double dt) {
 
     // Camera must be valid before data projection and rendering.
     camera_.update(virtual_w, 1080);
+    hub_.set_weather_wanted(settings_.weather_layer >= 0 || settings_.wind_layer);
     hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_), online_, earth_);
 
     if (hub_.point().valid) {
@@ -682,6 +684,7 @@ void App::handle_globe(const platform::Input &input, double dt) {
             if (filter_focus_ < 3) {
                 settings_.weather_layer =
                     settings_.weather_layer == filter_focus_ ? -1 : filter_focus_;
+                if (settings_.weather_layer >= 0) hub_.request_weather_now();
                 toast(settings_.weather_layer >= 0 && !hub_.grid().valid
                           ? "Weather data syncing — layer will appear shortly"
                           : layer_name(settings_.weather_layer));
@@ -1191,6 +1194,7 @@ void App::cycle_setting(SettingId id, int direction) {
         case SetClock: settings_.clock_24h = !settings_.clock_24h; break;
         case SetLayerDefault:
             settings_.weather_layer = std::max(-1, std::min(2, settings_.weather_layer + direction));
+            if (settings_.weather_layer >= 0) hub_.request_weather_now();
             break;
         case SetWindOverlay: settings_.wind_layer = !settings_.wind_layer; break;
         case SetBorders: settings_.borders = !settings_.borders; break;

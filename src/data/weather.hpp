@@ -10,9 +10,12 @@
 namespace nimbus {
 
 struct WeatherGrid {
-    static constexpr int kCols = 48;
-    static constexpr int kRows = 24;
-    static constexpr int kChunks = 4;
+    // 24x12 in two chunks: Open-Meteo counts every requested location
+    // against the free hourly limit, so the field is fetched at 288
+    // points and bilinearly interpolated by the shader.
+    static constexpr int kCols = 24;
+    static constexpr int kRows = 12;
+    static constexpr int kChunks = 2;
 
     std::array<std::array<float, kCols>, kRows> temperature{};
     std::array<std::array<float, kCols>, kRows> humidity{};

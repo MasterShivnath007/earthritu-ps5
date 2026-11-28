@@ -12,6 +12,7 @@ uniform float uHumidityMax;
 uniform float uPressureMin;
 uniform float uPressureMax;
 uniform float uOpacity;
+uniform float uScrim;   // 1 = darken the map under the field (bright basemaps)
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform vec3 uSunDir;
@@ -52,6 +53,12 @@ void main() {
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     if (raw <= 0.001) discard;
+    // A bright basemap (terrain, atlas) washes a translucent field out; it is
+    // darkened first so the colours read the same on every map style.
+    if (uScrim > 0.5) {
+        fragColor = vec4(0.02, 0.05, 0.09, 0.45);
+        return;
+    }
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
