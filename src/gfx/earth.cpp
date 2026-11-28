@@ -357,6 +357,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         tile_shader_.set_float("uNightStrength", 0.0f);
         tile_shader_.set_float("uNightLights", 0.0f);
         tile_shader_.set_float("uOverlayMix", 0.0f);
+        tile_shader_.set_float("uLandShadow", 0.0f);
         tile_shader_.set_float("uOverlayMode", 0.0f);
         tile_shader_.set_float("uSaturation", 1.0f);
         tile_shader_.set_float("uBrightness", 1.0f);
@@ -368,6 +369,8 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         tile_shader_.set_int("uTile", 0);
         tile_shader_.set_int("uOverlay", 1);
         tile_shader_.set_int("uNightTex", 2);
+    tile_shader_.set_int("uOceanMask", 3);
+    tile_shader_.set_float("uLandShadow", 1.0f);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, empty_overlay_.id);
         glActiveTexture(GL_TEXTURE1);
@@ -424,6 +427,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
             weather_shader_.set_mat4("uViewProj", identity.m);
             weather_shader_.set_float("uRadius", static_cast<float>(kEarthRadius + 3000.0));
             weather_shader_.set_int("uData", 0);
+    weather_shader_.set_int("uOceanMask", 1);
             weather_shader_.set_int("uLayer", 0);
             weather_shader_.set_float("uTempMin", 0.0f);
             weather_shader_.set_float("uTempMax", 1.0f);
@@ -1072,6 +1076,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     tile_shader_.set_int("uTile", 0);
     tile_shader_.set_int("uOverlay", 1);
     tile_shader_.set_int("uNightTex", 2);
+    tile_shader_.set_int("uOceanMask", 3);
+    tile_shader_.set_float("uLandShadow", 1.0f);
     tile_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
     tile_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     tile_shader_.set_float("uOverlayMix", 0.92f);
@@ -1088,6 +1094,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
                                                            : 0.40f);
     glActiveTexture(GL_TEXTURE0 + 2);
     glBindTexture(GL_TEXTURE_2D, night_.id);
+    glActiveTexture(GL_TEXTURE0 + 3);
+    glBindTexture(GL_TEXTURE_2D, ocean_.id);
 
     tile_shader_.set_vec2("uUVOrigin", 0.0f, 0.0f);
     tile_shader_.set_vec2("uUVScale", 1.0f, 1.0f);
@@ -1225,6 +1233,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_mat4("uViewProj", camera.view_proj.m);
     weather_shader_.set_float("uRadius", static_cast<float>(kEarthRadius + offset));
     weather_shader_.set_int("uData", 0);
+    weather_shader_.set_int("uOceanMask", 1);
     weather_shader_.set_int("uLayer", weather_layer_);
     // Absolute scale, not the field's own min/max: the colours then mean the
     // same thing everywhere and always match the legend.
@@ -1244,6 +1253,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uTime", static_cast<float>(sky.unix_time));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
+    glActiveTexture(GL_TEXTURE0 + 1);
+    glBindTexture(GL_TEXTURE_2D, ocean_.id);
     sphere_.draw();
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

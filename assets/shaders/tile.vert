@@ -17,6 +17,7 @@ uniform vec2 uUVScale;
 uniform float uPoleMode;
 
 out vec2 vUV;
+out vec2 vGlobalUV;
 out vec3 vWorld;
 out vec3 vNormal;
 
@@ -34,6 +35,7 @@ void main() {
     vec3 unit = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
     vWorld = unit * uRadius;
     vNormal = unit;
+    vGlobalUV = vec2(lon / 6.283185307 + 0.5, 0.5 - lat / 3.141592653);
     vUV = uUVOrigin + aUV * uUVScale;
     if (uPoleMode > 0.5) vUV.y = 0.002;
     else if (uPoleMode < -0.5) vUV.y = 0.998;

@@ -60,20 +60,20 @@ Color pressure_gradient(float t) {
 gfx::Color temperature_colour(float celsius) {
     // Matches the shader ramp: absolute -30..50 C, so the legend, the city
     // bubbles and the map all describe the same colours.
-    const float stops_t[11] = {-30.0f, -15.0f, 0.0f, 8.0f, 16.0f, 22.0f, 28.0f, 33.0f, 38.0f,
-                               44.0f, 50.0f};
-    const gfx::Color stops_c[11] = {
-        gfx::hex(0x10123A), gfx::hex(0x1B2E77), gfx::hex(0x1E5FA8), gfx::hex(0x2E9BC4),
-        gfx::hex(0x3FBF8F), gfx::hex(0x8FD24B), gfx::hex(0xE8D63F), gfx::hex(0xF2A227),
-        gfx::hex(0xE4591C), gfx::hex(0xC01D18), gfx::hex(0x7E0A10)};
+    const float stops_t[12] = {-30.0f, -15.0f, 0.0f, 8.0f, 14.0f, 18.0f, 22.0f, 26.0f,
+                               30.0f, 34.0f, 38.0f, 44.0f};
+    const gfx::Color stops_c[12] = {
+        gfx::hex(0x141A4A), gfx::hex(0x1E3A8C), gfx::hex(0x1F6FB8), gfx::hex(0x29A8C9),
+        gfx::hex(0x3FC98F), gfx::hex(0xA5D94A), gfx::hex(0xF0E23F), gfx::hex(0xF5C22A),
+        gfx::hex(0xF08A1E), gfx::hex(0xE04A16), gfx::hex(0xC41618), gfx::hex(0x7C0A10)};
     if (celsius <= stops_t[0]) return stops_c[0];
-    for (int i = 1; i < 11; ++i) {
+    for (int i = 1; i < 12; ++i) {
         if (celsius <= stops_t[i]) {
             const float t = (celsius - stops_t[i - 1]) / (stops_t[i] - stops_t[i - 1]);
             return mix(stops_c[i - 1], stops_c[i], t);
         }
     }
-    return stops_c[10];
+    return stops_c[11];
 }
 
 std::string temperature_text(float celsius, bool use_celsius) {
@@ -141,12 +141,12 @@ void App::draw_map_style_pill() {
     const float h = ui_.virtual_height();
     // Search lens, directly under the wordmark and aligned with the rail.
     {
+        const int search_focus = settings_.weather_layer == 0 ? 4 : 5;
+        const bool lens_focus = filter_nav_ && filter_focus_ == search_focus;
         const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
         ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.50f));
-        ui_.ring(lens.x + 29, lens.y + 29, 28,
-                 filter_nav_ && filter_focus_ == 4 ? 2.0f : 1.0f,
-                 filter_nav_ && filter_focus_ == 4 ? with_alpha(kAccent, 0.95f)
-                                                   : hex(0xFFFFFF, 0.12f));
+        ui_.ring(lens.x + 29, lens.y + 29, 28, lens_focus ? 2.0f : 1.0f,
+                 lens_focus ? with_alpha(kAccent, 0.95f) : hex(0xFFFFFF, 0.12f));
         ui_.icon("search", lens.x + 29, lens.y + 29, 22, hex(0xEAFBFF));
         add_hit(lens, [this] {
             ambient_ = false;
@@ -158,6 +158,21 @@ void App::draw_map_style_pill() {
         });
     }
 
+    // Map switch: hidden while the temperature layer owns the terrain map.
+    if (settings_.weather_layer != 0) {
+        const Rect layer(44.0f, h - 280.0f, 120.0f, 120.0f);
+        const bool focused_map = filter_nav_ && filter_focus_ == 4;
+        const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";
+        ui_.text_shadowed(style(ui_.font_semibold(), 11.0f,
+                                focused_map ? hex(0xEAFFFB) : hex(0xDCE9F2, 0.92f), 0),
+                          other, layer.x + 1, layer.y + layer.h + 10, hex(0x000000, 0.55f));
+        add_hit(layer, [this] {
+            settings_.basemap = (settings_.basemap + 1) % 2;
+            settings_dirty_ = true;
+            apply_settings();
+            toast(basemap_name(settings_.basemap));
+        });
+    }
 }
 
 void App::draw_weather_card(const Rect &rect) {
@@ -610,6 +625,27 @@ void App::draw_city_labels() {
                           gfx::hex(0x02101C, 0.55f * alpha));
     }
 
+    // The temperature pill under a label.  Capitals, state capitals and cities
+    // all use it, so every named place shows its reading.
+    const auto draw_temp_bubble = [&](float sx, float sy, double lat, double lon) {
+        if (settings_.weather_layer != 0 || !hub_.grid().valid) return;
+        if (!hub_.grid().covers(lat, lon)) return;
+        const float c = hub_.grid().sample(lat, lon, hub_.grid().temperature);
+        if (!std::isfinite(c)) return;
+        const std::string text = temperature_text(c, settings_.celsius);
+        const float tw = ui_.text_width(ui_.font_semibold(), 12.0f, text);
+        const float bh = 21.0f;
+        const float bw = tw + 20;
+        const Rect bubble(sx + 11, sy - 3, bw, bh);
+        ui_.rounded_rect({bubble.x + 1.5f, bubble.y + 2.5f, bubble.w, bubble.h}, 10.5f,
+                         hex(0x000000, 0.55f));
+        ui_.rounded_rect({bubble.x - 1.5f, bubble.y - 1.5f, bubble.w + 3.0f, bubble.h + 3.0f},
+                         12.0f, hex(0x03121C, 0.85f));
+        ui_.rounded_rect(bubble, 10.5f, with_alpha(temperature_colour(c), 1.0f));
+        ui_.text(style(ui_.font_semibold(), 12.0f, hex(0x08101A, 0.98f), 0), text,
+                 Rect{bubble.x + (bubble.w - tw) * 0.5f, bubble.y, tw, bubble.h});
+    };
+
     // Capitals: every one gets its dot, whether or not there is room for the
     // name, so no country is ever without its capital on the map.
     const float capital_dots = static_cast<float>(smoothstep(1.2e7, 9.0e6, camera_.height));
@@ -644,6 +680,7 @@ void App::draw_city_labels() {
             ui_.rect({box.x, box.y + 4, 2.8f, box.h - 8}, hex(0xFFC65C, 0.98f * names_alpha));
             ui_.text(style(ui_.font_bold(), size, ink(0.99f * names_alpha)), capital.name,
                      Rect{box.x + 13, box.y, box.w - 16, box.h});
+            draw_temp_bubble(box.x, sy, capital.lat, capital.lon);
         }
     }
 
@@ -674,6 +711,7 @@ void App::draw_city_labels() {
                       hex(0xFFC65C, 0.42f * names_alpha));
             ui_.text(style(ui_.font_bold(), size, ink(0.94f * names_alpha)), capital.name,
                      Rect{box.x + 8, box.y, box.w - 12, box.h});
+            draw_temp_bubble(box.x, sy, capital.lat, capital.lon);
         }
     }
 
@@ -702,16 +740,7 @@ void App::draw_city_labels() {
         ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, paper(0.55f));
         ui_.text(style(ui_.font_semibold(), size, ink(0.97f)), city->name,
                  Rect{sx + 11, sy - 30, width + 2, 25});
-        if (settings_.weather_layer == 0 && hub_.grid().valid &&
-            hub_.grid().covers(city->lat, city->lon)) {
-            const float c = hub_.grid().sample(city->lat, city->lon, hub_.grid().temperature);
-            const std::string text = temperature_text(c, settings_.celsius);
-            const float bw = ui_.text_width(ui_.font_semibold(), 10.5f, text) + 16;
-            const Rect bubble(sx + 11, sy - 3, bw, 18);
-            ui_.rounded_rect(bubble, 9, with_alpha(temperature_colour(c), 0.94f));
-            ui_.text(style(ui_.font_semibold(), 10.5f, hex(0x0A1016, 0.95f), 0), text,
-                     Rect{bubble.x, bubble.y, bubble.w, bubble.h});
-        }
+        draw_temp_bubble(sx, sy, city->lat, city->lon);
     }
 }
 

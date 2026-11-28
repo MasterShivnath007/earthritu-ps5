@@ -651,14 +651,24 @@ void App::handle_globe(const platform::Input &input, double dt) {
     if (input.key_up) camera_.pan_pixels(0, -620.0f * dt);
     if (input.key_down) camera_.pan_pixels(0, 620.0f * dt);
 
+    // The temperature layer owns the terrain basemap: while it is on, the map
+    // switch (rail entry, D-pad left/right and the HUD button) is closed.
+    const bool map_locked = settings_.weather_layer == 0;
+    const int rail_count = map_locked ? 5 : 6;  // 3 filters, wind, [map], search
     if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
-        const int step = (input.pressed & platform::BtnDown) ? 1 : 5;
+        const int step = (input.pressed & platform::BtnDown) ? 1 : rail_count - 1;
         if (!filter_nav_) {
             filter_nav_ = true;
             filter_focus_ = settings_.weather_layer >= 0 ? settings_.weather_layer : 0;
         } else {
-            filter_focus_ = (filter_focus_ + step) % 5;  // 3 filters, wind, search
+            filter_focus_ = (filter_focus_ + step) % rail_count;
         }
+    }
+    if (!map_locked && (input.pressed & (platform::BtnLeft | platform::BtnRight))) {
+        settings_.basemap = (settings_.basemap + 1) % 2;
+        settings_dirty_ = true;
+        apply_settings();
+        toast(basemap_name(settings_.basemap));
     }
     if (input.pressed & platform::BtnSquare) {
         settings_.wind_layer = !settings_.wind_layer;
@@ -1475,6 +1485,15 @@ void App::render() {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
         draw_image(logo_tex_, 84.0f, 26.0f, logo_w, logo_h, 1.0f);
+        if (screen_ != ScreenSettings && settings_.weather_layer != 0) {
+            const float vh = static_cast<float>(ui_.virtual_height());
+            const gfx::Texture2D &button =
+                settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;
+            const bool map_focus = filter_nav_ && filter_focus_ == 4;
+            draw_image(button, 44.0f, vh - 280.0f, 120.0f, 120.0f, 1.0f, 0.14f,
+                       map_focus ? gfx::hex(0x6EE7D8, 0.98f) : gfx::hex(0xFFFFFF, 0.22f),
+                       map_focus ? 0.045f : 0.02f);
+        }
         if (screen_ == ScreenSettings && settings_page_ == 2) {
             const float vw = static_cast<float>(ui_.virtual_width());
             const float panel_w = std::min(vw - 96.0f, 1240.0f);

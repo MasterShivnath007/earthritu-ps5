@@ -51,10 +51,21 @@ void main() {
     // Subtle warm scattering at the terminator.
     lit += vec3(0.42, 0.16, 0.045) * twilight * 0.34 * (0.25 + 0.75 * day_mix);
 
+    // A soft shadow on the water at every coast keeps the land looking raised.
+    vec2 land_texel = vec2(1.0 / 2048.0, 1.0 / 1024.0);
+    float land_near = 0.0;
+    land_near += 1.0 - texture(uOceanTex, vUV + vec2(1.8, 0.0) * land_texel).r;
+    land_near += 1.0 - texture(uOceanTex, vUV - vec2(1.8, 0.0) * land_texel).r;
+    land_near += 1.0 - texture(uOceanTex, vUV + vec2(0.0, 1.8) * land_texel).r;
+    land_near += 1.0 - texture(uOceanTex, vUV - vec2(0.0, 1.8) * land_texel).r;
+    land_near /= 4.0;
+    float shore = clamp(ocean, 0.0, 1.0) * smoothstep(0.06, 0.55, land_near);
+
     // Ocean sun glint.
     vec3 H = normalize(L + V);
     float spec = pow(max(dot(N, H), 0.0), mix(65.0, 135.0, ocean)) * ocean;
     lit += vec3(1.0, 0.91, 0.74) * spec * uOceanGloss * smoothstep(0.0, 0.22, ndl);
+    lit *= 1.0 - 0.42 * shore;
 
     // City lights, strongest on the dark side.
     float night_side = 1.0 - smoothstep(-0.18, 0.09, ndl);

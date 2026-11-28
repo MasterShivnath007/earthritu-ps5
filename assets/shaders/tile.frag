@@ -1,11 +1,14 @@
 #version 330 core
 in vec2 vUV;
+in vec2 vGlobalUV;
 in vec3 vWorld;
 in vec3 vNormal;
 
 uniform sampler2D uTile;
 uniform sampler2D uOverlay;
 uniform sampler2D uNightTex;
+uniform sampler2D uOceanMask;
+uniform float uLandShadow;
 uniform vec3 uSunDir;
 uniform vec3 uCamPos;
 uniform float uNightMix;
@@ -83,6 +86,33 @@ void main() {
     // The bundled night map is far too coarse to sit on top of z8 imagery:
     // magnified, its city lights are white blocks.  The night side keeps the
     // cool dimming above and nothing else.
+
+    // Continents sit above the sea: a soft shadow falls on the water that
+    // borders land.  The mask is the same ocean map the globe uses, sampled a
+    // couple of texels out in six directions so the edge is soft, not a line.
+    if (uLandShadow > 0.5) {
+        vec2 texel = vec2(1.0 / 2048.0, 1.0 / 1024.0);
+        float land_here = 1.0 - texture(uOceanMask, vGlobalUV).r;
+        float near_land = 0.0;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(2.4, 0.0) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(2.4, 0.0) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.0, 2.4) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.0, 2.4) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(1.3, 1.3) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(1.3, 1.3) * texel).r;
+        near_land /= 6.0;
+        // A second, wider ring gives the falloff a soft tail instead of a band.
+        float far_land = 0.0;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(4.8, 0.0) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(4.8, 0.0) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.0, 4.8) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.0, 4.8) * texel).r;
+        far_land /= 4.0;
+        float sea = 1.0 - land_here;
+        float shore = sea * (0.55 * smoothstep(0.06, 0.55, near_land) +
+                             0.22 * smoothstep(0.06, 0.55, far_land));
+        color *= 1.0 - 0.62 * shore;
+    }
 
     fragColor = vec4(color, uAlpha);
 }
