@@ -1472,7 +1472,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     // width has to be a constant number of pixels, not a constant angle.
     const float world_per_px =
         static_cast<float>(span_deg * 111000.0 / std::max(1, static_cast<int>(camera.viewport_w)));
-    const float half_width = world_per_px * 2.5f;
+    const float half_width = world_per_px * 2.4f;
     // From orbit the whole globe is on screen, so the same population looks
     // like a downpour; thin it out as the view widens.
     const float density =
@@ -1487,92 +1487,116 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         if ((index % 100) * 0.01f >= density) continue;
         const auto &p = particles_[index];
         float u = 0, v = 0;
-        weather_.wind_at(p.lat, p.lon, u, v);
+        if (!weather_.wind_at(p.lat, p.lon, u, v)) continue;
         const float speed = std::sqrt(u * u + v * v);
         const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
         const float life_t0 = clamp(p.age / std::max(0.001f, p.life), 0.0f, 1.0f);
         const float grow = static_cast<float>(smoothstep(0.0f, 0.35f, life_t0));
-        // Screen-constant size: a streak is the same length at every zoom, and
-        // only its speed (the advection) tells you how strong the wind is.
-        const float length_px = 46.0f * (0.45f + 0.55f * grow);
-        const float speed_now = std::max(1.0e-3f, std::sqrt(u * u + v * v));
+
+        // Short, and shorter still in light air: the length is read from the
+        // speed, the direction from the field.
+        const float length_px = (14.0f + 24.0f * t) * (0.55f + 0.45f * grow);
         const double length_deg = length_px * deg_per_px;
-        double tail_lat = p.lat - (v / speed_now) * length_deg;
-        double tail_lon = p.lon - (u / speed_now) * length_deg /
-                                   std::max(0.08, std::cos(p.lat * kDeg));
-        if (tail_lat > 89) tail_lat = 89;
-        if (tail_lat < -89) tail_lat = -89;
-        if (tail_lon > 180) tail_lon -= 360;
-        if (tail_lon < -180) tail_lon += 360;
-        const Vec3 a = latlon_to_unit(tail_lat, tail_lon) * radius;
-        const Vec3 b = latlon_to_unit(p.lat, p.lon) * radius;
-        Vec3 dir = b - a;
-        const float dir_len = dir.length();
-        if (dir_len < 1e-3f) continue;
-        dir = dir * (1.0f / dir_len);
-        const Vec3 mid = (a + b) * 0.5f;
-        Vec3 view = mid - camera.eye;
-        const float view_len = view.length();
-        if (view_len < 1.0f) continue;
-        view = view * (1.0f / view_len);
-        Vec3 side = dir.cross(view);
-        const float side_len = side.length();
-        if (side_len < 1e-4f) continue;
-        side = side * (half_width / side_len);
+
+        // Walk backwards along the field, not in a straight line: the trail
+        // bends with the flow, so streaks run along the same field lines and
+        // never cut across each other.
+        constexpr int kPoints = 3;
+        Vec3 pts[kPoints];
+        double lat = p.lat, lon = p.lon;
+        pts[0] = latlon_to_unit(lat, lon) * radius;
+        for (int i = 1; i < kPoints; ++i) {
+            float eu = u, no = v;
+            weather_.wind_at(lat, lon, eu, no);
+            const float sp = std::max(0.6f, std::sqrt(eu * eu + no * no));
+            const double step = length_deg / (kPoints - 1);
+            lat -= (no / sp) * step;
+            lon -= (eu / sp) * step / std::max(0.08, std::cos(lat * kDeg));
+            lat = std::clamp(lat, -89.0, 89.0);
+            if (lon > 180.0) lon -= 360.0;
+            if (lon < -180.0) lon += 360.0;
+            pts[i] = latlon_to_unit(lat, lon) * radius;
+        }
 
         const float life_t = life_t0;
         const float born = static_cast<float>(smoothstep(0.0f, 0.18f, life_t));
         const float dying = 1.0f - static_cast<float>(smoothstep(0.78f, 1.0f, life_t));
         const float alpha = (0.34f + 0.62f * t) * altitude_fade * born * dying;
-        const float ca[4] = {0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f, alpha * 0.10f};
-        const float cb[4] = {0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
-        // A soft capsule: an almost constant body with a round head and a
-        // round tail, and every rim vertex faded so no edge shows.
-        const Vec3 axis = b - a;
-        const Vec3 side_unit = side * (1.0f / half_width);
-        constexpr int kSegments = 2;
-        for (int i = 0; i < kSegments; ++i) {
-            const float t0 = static_cast<float>(i) / kSegments;
-            const float t1 = static_cast<float>(i + 1) / kSegments;
-            const float w0 = half_width * (0.72f + 0.28f * t0);
-            const float w1 = half_width * (0.72f + 0.28f * t1);
-            const Vec3 p0 = a + axis * t0;
-            const Vec3 p1 = a + axis * t1;
-            float c0[4] = {ca[0], ca[1], ca[2], static_cast<float>(ca[3] + (cb[3] - ca[3]) * t0)};
-            float c1[4] = {cb[0], cb[1], cb[2], static_cast<float>(ca[3] + (cb[3] - ca[3]) * t1)};
-            float e0[4] = {c0[0], c0[1], c0[2], c0[3] * 0.55f};
-            float e1[4] = {c1[0], c1[1], c1[2], c1[3] * 0.55f};
-            const Vec3 q0 = p0 - side_unit * w0;
-            const Vec3 q1 = p0 + side_unit * w0;
-            const Vec3 q2 = p1 + side_unit * w1;
-            const Vec3 q3 = p1 - side_unit * w1;
-            push(q0, e0);
-            push(q1, e0);
-            push(q2, e1);
-            push(q0, e0);
-            push(q2, e1);
-            push(q3, e1);
+        const float head_c[4] = {0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
+        const float tail_c[4] = {0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f, alpha * 0.10f};
+
+        // Side vectors per point, from the local segment direction and the
+        // view, so the stroke keeps a constant screen width around the bend.
+        Vec3 sides[kPoints];
+        for (int i = 0; i < kPoints; ++i) {
+            const Vec3 &a = pts[i];
+            const Vec3 &b = pts[i + 1 < kPoints ? i + 1 : i - 1];
+            Vec3 seg = b - a;
+            if (i + 1 == kPoints) seg = a - pts[i - 1];
+            const float seg_len = seg.length();
+            if (seg_len < 1e-3f) {
+                sides[i] = Vec3(0.0f, 0.0f, 0.0f);
+                continue;
+            }
+            seg = seg * (1.0f / seg_len);
+            Vec3 view = a - camera.eye;
+            const float view_len = std::max(1.0f, view.length());
+            view = view * (1.0f / view_len);
+            Vec3 side = seg.cross(view);
+            const float side_len = side.length();
+            sides[i] = side_len > 1e-4f ? side * (half_width / side_len) : Vec3(0, 0, 0);
         }
-        // Round head and round tail.
+
+        auto push_vertex = [&](const Vec3 &pos, const float color[4], float fade) {
+            const float c[4] = {color[0], color[1], color[2], color[3] * fade};
+            wind_tri_data_.insert(wind_tri_data_.end(),
+                                  {pos.x, pos.y, pos.z, c[0], c[1], c[2], c[3]});
+        };
+        for (int i = 0; i + 1 < kPoints; ++i) {
+            const float f0 = 1.0f - static_cast<float>(i) / (kPoints - 1);
+            const float f1 = 1.0f - static_cast<float>(i + 1) / (kPoints - 1);
+            const float c0[4] = {head_c[0] * f0 + tail_c[0] * (1.0f - f0),
+                                 head_c[1] * f0 + tail_c[1] * (1.0f - f0),
+                                 head_c[2], head_c[3] * f0 + tail_c[3] * (1.0f - f0)};
+            const float c1[4] = {head_c[0] * f1 + tail_c[0] * (1.0f - f1),
+                                 head_c[1] * f1 + tail_c[1] * (1.0f - f1),
+                                 head_c[2], head_c[3] * f1 + tail_c[3] * (1.0f - f1)};
+            const Vec3 a0 = pts[i] - sides[i];
+            const Vec3 a1 = pts[i] + sides[i];
+            const Vec3 b0 = pts[i + 1] - sides[i + 1];
+            const Vec3 b1 = pts[i + 1] + sides[i + 1];
+            push_vertex(a0, c0, 0.78f);
+            push_vertex(a1, c0, 0.78f);
+            push_vertex(b1, c1, 0.78f);
+            push_vertex(a0, c0, 0.78f);
+            push_vertex(b1, c1, 0.78f);
+            push_vertex(b0, c1, 0.78f);
+        }
+
+        // Round caps at both ends, rim faded so no edge shows.
         constexpr int kCap = 6;
-        float head_edge[4] = {cb[0], cb[1], cb[2], cb[3] * 0.35f};
-        float tail_edge[4] = {ca[0], ca[1], ca[2], ca[3] * 0.35f};
-        for (int i = 0; i < kCap; ++i) {
-            const float a0 = 3.14159265f * static_cast<float>(i) / kCap;
-            const float a1 = 3.14159265f * static_cast<float>(i + 1) / kCap;
-            const Vec3 h0 = b + dir * (std::sin(a0) * half_width) +
-                            side_unit * (std::cos(a0) * half_width);
-            const Vec3 h1 = b + dir * (std::sin(a1) * half_width) +
-                            side_unit * (std::cos(a1) * half_width);
-            push(b, cb);
-            push(h0, head_edge);
-            push(h1, head_edge);
-            const float tw = half_width * 0.72f;
-            const Vec3 t0v = a - dir * (std::sin(a0) * tw) + side_unit * (std::cos(a0) * tw);
-            const Vec3 t1v = a - dir * (std::sin(a1) * tw) + side_unit * (std::cos(a1) * tw);
-            push(a, ca);
-            push(t0v, tail_edge);
-            push(t1v, tail_edge);
+        for (int end = 0; end < 2; ++end) {
+            const int idx = end == 0 ? 0 : kPoints - 1;
+            const Vec3 seg_dir = (end == 0 ? pts[0] - pts[1] : pts[kPoints - 1] - pts[kPoints - 2]);
+            const float seg_len = seg_dir.length();
+            if (seg_len < 1e-4f) continue;
+            const Vec3 dir = seg_dir * (1.0f / seg_len);
+            const Vec3 &side = sides[idx];
+            const float rim[4] = {end == 0 ? tail_c[0] : head_c[0],
+                                  end == 0 ? tail_c[1] : head_c[1], 1.0f,
+                                  (end == 0 ? tail_c[3] : head_c[3]) * 0.62f};
+            const float core[4] = {rim[0], rim[1], 1.0f, end == 0 ? tail_c[3] : head_c[3]};
+            for (int i = 0; i < kCap; ++i) {
+                const float a0 = 3.14159265f * static_cast<float>(i) / kCap;
+                const float a1 = 3.14159265f * static_cast<float>(i + 1) / kCap;
+                const Vec3 q0 = pts[idx] + dir * (std::sin(a0) * half_width) +
+                                side * std::cos(a0);
+                const Vec3 q1 = pts[idx] + dir * (std::sin(a1) * half_width) +
+                                side * std::cos(a1);
+                push_vertex(pts[idx], core, 1.0f);
+                push_vertex(q0, rim, 1.0f);
+                push_vertex(q1, rim, 1.0f);
+            }
         }
     }
     if (!wind_tri_data_.empty()) {
