@@ -216,6 +216,7 @@ private:
     double weather_fetched_at_ = -1.0e9;
     // Last requested region, shared by both weather sources.
     double region_lat0_ = 0, region_lon0_ = 0, region_dlat_ = 0, region_dlon_ = 0;
+    double last_cam_lat_ = 0, last_cam_lon_ = 0;
     std::array<bool, 72> met_ready_{};
     int met_inflight_ = 0;
     int met_received_ = 0;

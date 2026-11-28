@@ -603,6 +603,8 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         return;
     }
 
+    last_cam_lat_ = camera.lat;
+    last_cam_lon_ = camera.lon;
     region_lat0_ = lat0;
     region_lon0_ = lon0;
     region_dlat_ = dlat;
@@ -867,7 +869,10 @@ void DataHub::handle_weather_grid(FetchResult &result) {
         // stays limited, and each retry spends the same budget again.
         const double wait = std::min(900.0, 60.0 * std::pow(2.0, std::min(4, weather_fail_streak_ - 1)));
         weather_next_ = now + wait;
-        const bool stale = !grid_.valid || now - weather_fetched_at_ > 3600.0;
+        // The fallback also covers a view that has moved off the cached field:
+        // otherwise panning during an outage leaves half a screen of colour.
+        const bool covered = grid_.valid && grid_.covers(last_cam_lat_, last_cam_lon_);
+        const bool stale = !covered || now - weather_fetched_at_ > 3600.0;
         if (stale && now >= met_next_ && weather_wanted_) start_met_fallback(now);
         std::fprintf(stderr, "[weather] grid error: %s (retry in %.0fs)\n", result.error.c_str(),
                      wait);
@@ -947,7 +952,7 @@ void DataHub::start_met_fallback(double now) {
     met_ready_.fill(false);
     met_received_ = 0;
     met_started_ = now;
-    met_next_ = now + 1200.0;  // one fallback per twenty minutes at most
+    met_next_ = now + 300.0;  // one fallback per five minutes at most
     met_assembled_ = false;
     for (int r = 0; r < kMetRows; ++r) {
         for (int c = 0; c < kMetCols; ++c) {
@@ -1084,6 +1089,9 @@ void DataHub::assemble_met_grid(double now, bool force) {
     status_.weather_updated = now;
     status_.weather_error.clear();
     weather_fetched_at_ = now;
+    // Give the primary source a rest: it is rate limited, and the field is
+    // already on screen.
+    weather_next_ = now + 600.0;
     save_weather_cache();
     std::fprintf(stderr, "[weather] MET Norway fallback filled %d/%d points\n", met_received_,
                  kMetPoints);
