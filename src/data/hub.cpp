@@ -895,7 +895,10 @@ std::string DataHub::gfs_field_url() const {
     query += "Pressure_surface" + t + g + ",";
     query += "Precipitation_rate_surface" + t + g + ",";
     query += "u-component_of_wind_height_above_ground" + t + "[0:1:0]" + g + ",";
-    query += "v-component_of_wind_height_above_ground" + t + "[0:1:0]" + g;
+    query += "v-component_of_wind_height_above_ground" + t + "[0:1:0]" + g + ",";
+    const std::string tc = "[" + std::to_string(gfs_cloud_index_) + ":1:" +
+                           std::to_string(gfs_cloud_index_) + "]";
+    query += "Total_cloud_cover_entire_atmosphere_Mixed_intervals_Average" + tc + g;
     return std::string(kGfsBase) + ".ascii?" + encode(query);
 }
 
@@ -910,6 +913,25 @@ void DataHub::handle_gfs_das(FetchResult &result) {
         return;
     }
     const std::string text(result.body.begin(), result.body.end());
+    // Each time axis carries its own units string: read the epoch of both and
+    // give every field the index that belongs to its own axis.  Using time1's
+    // index for a time2 field silently returns the wrong hour.
+    auto axis_epoch = [&](const char *axis) {
+        double value = 0;
+        const size_t block = text.find(std::string(axis) + " {");
+        if (block == std::string::npos) return 0.0;
+        const size_t units = text.find("String units \"", block);
+        if (units == std::string::npos || units > block + 400) return 0.0;
+        const size_t since = text.find("since ", units);
+        if (since == std::string::npos) return 0.0;
+        int year = 0, month = 0, day = 0, hour = 0, minute = 0;
+        if (std::sscanf(text.c_str() + since + 6, "%d-%d-%dT%d:%d", &year, &month, &day, &hour,
+                        &minute) != 5) {
+            return 0.0;
+        }
+        return static_cast<double>(days_from_civil(year, month, day)) * 86400.0 + hour * 3600.0 +
+               minute * 60.0;
+    };
     double epoch = 0;
     const size_t block = text.find("time1 {");
     if (block != std::string::npos) {
@@ -936,6 +958,15 @@ void DataHub::handle_gfs_das(FetchResult &result) {
     gfs_epoch_ = epoch;
     const double hours = (platform::wall_seconds() - epoch) / 3600.0;
     gfs_index_ = std::clamp(static_cast<int>(std::floor(hours + 0.5)), 0, 186);
+    const double cloud_epoch = axis_epoch("time2");
+    if (cloud_epoch > 0.0) {
+        const double cloud_hours = (platform::wall_seconds() - cloud_epoch) / 3600.0;
+        gfs_cloud_index_ = std::clamp(static_cast<int>(std::floor(cloud_hours + 0.5)), 0, 185);
+        std::fprintf(stderr, "[weather] gfs axes: field t=%d, cloud t=%d\n", gfs_index_,
+                     gfs_cloud_index_);
+    } else {
+        gfs_cloud_index_ = gfs_index_;
+    }
     gfs_stage_ = 2;
     gfs_next_ = 0.0;  // the field request goes out on the next frame
 }
@@ -953,7 +984,7 @@ void DataHub::handle_gfs_field(FetchResult &result) {
     std::string text(result.body.begin(), result.body.end());
     constexpr int rows = 181;
     constexpr int cols = 360;
-    std::vector<float> temperature, pressure, precipitation, wind_u, wind_v;
+    std::vector<float> temperature, pressure, precipitation, wind_u, wind_v, cloud;
     const bool ok = parse_opendap_grid(text, "Temperature_height_above_ground", rows, cols,
                                        temperature) &&
                     parse_opendap_grid(text, "Pressure_surface", rows, cols, pressure) &&
@@ -962,7 +993,10 @@ void DataHub::handle_gfs_field(FetchResult &result) {
                     parse_opendap_grid(text, "u-component_of_wind_height_above_ground", rows, cols,
                                        wind_u) &&
                     parse_opendap_grid(text, "v-component_of_wind_height_above_ground", rows, cols,
-                                       wind_v);
+                                       wind_v) &&
+                    parse_opendap_grid(
+                        text, "Total_cloud_cover_entire_atmosphere_Mixed_intervals_Average", rows,
+                        cols, cloud);
     if (!ok) {
         gfs_stage_ = 0;
         gfs_next_ = now + 600.0;
@@ -994,7 +1028,7 @@ void DataHub::handle_gfs_field(FetchResult &result) {
             grid_.wind_u[row][col] = bilinear(wind_u, rows, cols, i0, i1, j0, j1, tx, ty);
             grid_.wind_v[row][col] = bilinear(wind_v, rows, cols, i0, i1, j0, j1, tx, ty);
             grid_.humidity[row][col] = 60.0f;
-            grid_.cloud[row][col] = 0.0f;
+            grid_.cloud[row][col] = bilinear(cloud, rows, cols, i0, i1, j0, j1, tx, ty);
         }
     }
     text.clear();

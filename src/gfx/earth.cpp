@@ -595,6 +595,18 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // Clouds live in their own texture: the four channels of the field texture
+    // are already taken (temperature, rain, pressure, wind speed).
+    std::vector<uint8_t> cloud_pixels;
+    grid.build_cloud_texture(cloud_pixels, 720, 360);
+    if (weather_cloud_tex_.width == 0) {
+        weather_cloud_tex_.create_rgba(720, 360, cloud_pixels.data(), true);
+    } else {
+        weather_cloud_tex_.update_rgba(720, 360, cloud_pixels.data());
+    }
+    glBindTexture(GL_TEXTURE_2D, weather_cloud_tex_.id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
@@ -1242,6 +1254,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uScrim", 0.0f);
     weather_shader_.set_float("uScrimAlpha", 0.0f);
+    weather_shader_.set_float("uCloudLayer", 0.0f);
+    weather_shader_.set_int("uCloudTex", 2);
     weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
     weather_shader_.set_float("uContourAlpha", camera.height > 2000000.0 ? 0.10f : 0.36f);
     weather_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
@@ -1250,6 +1264,17 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
+    // Clouds under the rainfall layer: grey-white, thicker is brighter, gaps
+    // show the map.
+    if (layer == 1 && weather_cloud_tex_.id != 0) {
+        weather_shader_.set_int("uCloudTex", 2);
+        weather_shader_.set_float("uCloudLayer", 1.0f);
+        glActiveTexture(GL_TEXTURE0 + 2);
+        glBindTexture(GL_TEXTURE_2D, weather_cloud_tex_.id);
+        sphere_.draw();
+        weather_shader_.set_float("uCloudLayer", 0.0f);
+    }
+
     // Rainfall sits on a shaded ground: 60 % transparency of a dark tint
     // between the map and the rate field, so the blues and reds read.
     if (layer == 1) {
@@ -1258,6 +1283,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
+    weather_shader_.set_float("uCloudLayer", 0.0f);
+    weather_shader_.set_int("uCloudTex", 2);
     }
     sphere_.draw();
 
@@ -1269,6 +1296,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
+    weather_shader_.set_float("uCloudLayer", 0.0f);
+    weather_shader_.set_int("uCloudTex", 2);
     }
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);

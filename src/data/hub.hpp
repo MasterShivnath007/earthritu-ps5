@@ -235,6 +235,7 @@ private:
     double gfs_next_ = 0;
     double gfs_epoch_ = 0;
     int gfs_index_ = 0;
+    int gfs_cloud_index_ = 0;
     bool satcat_loaded_ = false;
 };
 

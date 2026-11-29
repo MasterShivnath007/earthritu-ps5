@@ -139,6 +139,27 @@ void WeatherGrid::expand_lattice(const WeatherLattice &lattice) {
     expand(lattice.precipitation, precipitation);
 }
 
+void WeatherGrid::build_cloud_texture(std::vector<uint8_t> &rgba, int width, int height) const {
+    rgba.resize(static_cast<size_t>(width) * height * 4);
+    for (int y = 0; y < height; ++y) {
+        const double lat = 90.0 - (y + 0.5) / height * 180.0;
+        for (int x = 0; x < width; ++x) {
+            const double lon = -180.0 + (x + 0.5) / width * 360.0;
+            const size_t index = (static_cast<size_t>(y) * width + x) * 4;
+            if (!covers(lat, lon)) {
+                rgba[index + 0] = rgba[index + 1] = rgba[index + 2] = rgba[index + 3] = 0;
+                continue;
+            }
+            const double amount = clamp(sample(lat, lon, cloud) / 100.0, 0.0, 1.0);
+            const uint8_t v = static_cast<uint8_t>(amount * 255.0);
+            rgba[index + 0] = v;
+            rgba[index + 1] = v;
+            rgba[index + 2] = v;
+            rgba[index + 3] = 255;
+        }
+    }
+}
+
 void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int height) const {
     rgba.resize(static_cast<size_t>(width) * height * 4);
     for (int y = 0; y < height; ++y) {

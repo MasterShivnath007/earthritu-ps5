@@ -100,6 +100,7 @@ struct WeatherGrid {
     bool complete() const { return chunks_ready >= kChunks; }
     void finalize();
     void build_texture(std::vector<uint8_t> &rgba, int width = 720, int height = 360) const;
+    void build_cloud_texture(std::vector<uint8_t> &rgba, int width = 720, int height = 360) const;
     bool wind_at(double lat, double lon, float &east, float &north) const;
     float sample(double lat, double lon, const std::array<std::array<float, kCols>, kRows> &field) const;
 };

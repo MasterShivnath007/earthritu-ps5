@@ -122,6 +122,7 @@ private:
     Texture2D clouds_;
     Texture2D ocean_;
     Texture2D weather_tex_;
+    Texture2D weather_cloud_tex_;
     Texture2D empty_overlay_;
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
