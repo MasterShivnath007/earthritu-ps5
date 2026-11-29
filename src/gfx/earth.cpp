@@ -1524,85 +1524,39 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
          std::fabs(camera.true_up.y - wind_prev_camera_.true_up.y) > 1e-5f ||
          std::fabs(camera.true_up.z - wind_prev_camera_.true_up.z) > 1e-5f);
     if (camera_moved) {
-        for (Particle &p : particles_) {
-            double lat = 0, lon = 0;
-            const bool has_point =
-                ground_latlon(wind_prev_camera_, p.x, p.y, css_w, css_h, lat, lon);
-            const Vec3 world = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
-            float sx = 0, sy = 0;
-            if (!has_point || !camera.visible(world) || !camera.project(world, sx, sy)) {
-                // No ground to attach to (limb, sky): the streak would otherwise
-                // freeze where it was and visibly drift while the rest move, so
-                // it is replaced here and fades in somewhere valid.
-                respawn(p);
-                continue;
+        // Both populations are attached: the streaks that are fading out after
+        // a zoom step have to ride the ground too, otherwise they hang in space
+        // for the length of the fade while the globe shrinks under them.
+        auto reattach = [&](std::vector<Particle> &list, bool live) {
+            for (Particle &p : list) {
+                double lat = 0, lon = 0;
+                const bool has_point =
+                    ground_latlon(wind_prev_camera_, p.x, p.y, css_w, css_h, lat, lon);
+                const Vec3 world = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
+                float sx = 0, sy = 0;
+                if (!has_point || !camera.visible(world) || !camera.project(world, sx, sy)) {
+                    if (live) {
+                        respawn(p);
+                    } else {
+                        p.age = p.life;  // dropping off the limb: stop drawing it
+                    }
+                    continue;
+                }
+                const float nx = sx / css_scale;
+                const float ny = sy / css_scale;
+                const float dx = nx - p.x;
+                const float dy = ny - p.y;
+                p.x = nx;
+                p.y = ny;
+                for (int k = 0; k < kWindTrail; ++k) {
+                    p.trail[k * 2] += dx;
+                    p.trail[k * 2 + 1] += dy;
+                }
             }
-            const float nx = sx / css_scale;
-            const float ny = sy / css_scale;
-            const float dx = nx - p.x;
-            const float dy = ny - p.y;
-            p.x = nx;
-            p.y = ny;
-            for (int k = 0; k < kWindTrail; ++k) {
-                p.trail[k * 2] += dx;
-                p.trail[k * 2 + 1] += dy;
-            }
-        }
+        };
+        reattach(particles_, true);
+        reattach(wind_retiring_, false);
     }
-    // A zoom step compresses the ground under a fixed population.  Rather than
-    // let the layer thin out (or contract into a screen-shaped block), the old
-    // streaks are retired to fade out where they are while a fresh population
-    // fades in over the whole viewport.  Steps are coalesced so a continuous
-    // gesture dissolves and re-forms instead of strobing.
-    const bool zoom_step = wind_prev_valid_ && wind_prev_height_ > 0.0 &&
-                           std::fabs(zoom_ratio - 1.0) > 0.02 &&
-                           (wind_time_ - wind_last_fade_) > 0.18f;
-    if (zoom_step && wind_active_ > 0) {
-        for (int i = 0; i < wind_active_; ++i) {
-            Particle retired = particles_[static_cast<size_t>(i)];
-            retired.life = std::min(retired.life, retired.age + 0.20f);
-            wind_retiring_.push_back(retired);
-        }
-        wind_last_fade_ = wind_time_;
-        const int cols = std::max(1, static_cast<int>(std::ceil(std::sqrt(wind_active_))));
-        const int rows = (wind_active_ + cols - 1) / cols;
-        for (int i = 0; i < wind_active_; ++i) {
-            Particle &p = particles_[static_cast<size_t>(i)];
-            p.x = ((i % cols) + wind_unit(wind_seed_)) / cols * css_w;
-            p.y = ((i / cols) + wind_unit(wind_seed_)) / rows * css_h;
-            p.age = -0.05f - wind_unit(wind_seed_) * 0.10f;  // fade in from nothing
-            p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
-            p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
-            p.phase = wind_unit(wind_seed_) * 6.2831853f;
-            p.record = 0;
-            p.alpha = 0;
-            for (int k = 0; k < kWindTrail; ++k) {
-                p.trail[k * 2] = p.x;
-                p.trail[k * 2 + 1] = p.y;
-            }
-        }
-    }
-
-    // Retired streaks keep drifting and fading where they were.
-    for (Particle &p : wind_retiring_) {
-        double lat = 0, lon = 0;
-        float u = 0, v = 0;
-        if (ground_latlon(camera, p.x, p.y, css_w, css_h, lat, lon)) {
-            weather_.wind_at(lat, lon, u, v);
-            const float su = u * p.gust;
-            const float sv = v * p.gust;
-            p.x += su * kWindPxPerMs * dt;
-            p.y += -sv * kWindPxPerMs * dt;
-        }
-        p.age += dt;
-        const float fade = std::max(0.0f, std::min(1.0f, (p.life - p.age) / 0.20f));
-        p.alpha = fade * 0.7f;
-    }
-    wind_retiring_.erase(
-        std::remove_if(wind_retiring_.begin(), wind_retiring_.end(),
-                       [](const Particle &p) { return p.age >= p.life || p.alpha <= 0.005f; }),
-        wind_retiring_.end());
-
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
     wind_prev_height_ = height_now;
