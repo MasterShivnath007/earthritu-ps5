@@ -1555,7 +1555,6 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
             }
         };
         reattach(particles_, true);
-        reattach(wind_retiring_, false);
     }
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
@@ -1789,10 +1788,8 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         }
     };
 
-    for (const Particle &p : wind_retiring_) append_streak(p);
     for (const Particle &p : particles_) append_streak(p);
-    const size_t streaks = std::min<size_t>(
-        kWindMax, wind_retiring_.size() + particles_.size());
+    const size_t streaks = std::min<size_t>(kWindMax, particles_.size());
 
     if (wind_vertices_.empty()) return;
     glBindVertexArray(wind_vao_);

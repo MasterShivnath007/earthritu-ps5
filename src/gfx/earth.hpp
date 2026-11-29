@@ -183,8 +183,6 @@ private:
     float wind_time_ = 0;
     int wind_active_ = 0;        // particles in use at this zoom
     double wind_prev_height_ = 0;  // previous frame's camera height (the zoom)
-    std::vector<Particle> wind_retiring_;  // fading out across a zoom step
-    float wind_last_fade_ = -10;
     unsigned wind_seed_ = 0x9e3779b9u;
     Camera wind_prev_camera_{};
     bool wind_prev_valid_ = false;
