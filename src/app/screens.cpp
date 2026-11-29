@@ -229,6 +229,31 @@ void App::draw_map_style_pill() {
     }
 }
 
+void App::draw_rain_legend() {
+    if (settings_.weather_layer != 1 || !hub_.grid().valid) return;
+    const float h = ui_.virtual_height();
+    const float w = 460.0f;
+    const float x = 44.0f;
+    const float y = h - 92.0f;
+    ui_.rounded_rect({x - 10, y - 28, w + 20, 74}, 12, hex(0x02050A, 0.62f));
+    ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0), "mm/h", x, y - 22);
+    // Rain ramp, then the snow tint, as one bar like the reference.
+    const float seg = w / 4.0f;
+    const gfx::Color rain[4] = {hex(0x85C6F9), hex(0x4D6BDF), hex(0xEC7262), hex(0xF9ED33)};
+    for (int i = 0; i < 4; ++i) {
+        ui_.gradient_rect({x + i * seg, y, seg + 0.5f, 26}, rain[i], rain[i < 3 ? i + 1 : 3]);
+    }
+    ui_.gradient_rect({x + w * 0.72f, y, w * 0.28f, 26}, hex(0xF9ED33), hex(0xA2DDDF));
+    const char *labels[5] = {"Rain", "Light", "Moderate", "Heavy", "Snow"};
+    const float at[5] = {0.0f, 0.18f, 0.45f, 0.74f, 0.93f};
+    for (int i = 0; i < 5; ++i) {
+        const float tw = ui_.text_width(ui_.font_semibold(), 11.0f, labels[i]);
+        // White on the bar, like the reference: readable over every colour.
+        ui_.text_shadowed(style(ui_.font_semibold(), 12.0f, hex(0xFFFFFF, 0.97f), 0), labels[i],
+                          x + at[i] * w - tw * 0.5f, y + 6, hex(0x000000, 0.55f));
+    }
+}
+
 void App::draw_weather_card(const Rect &rect) {
     ui_.panel(rect, 22, kPanel, kBorder);
     const WeatherPoint &point = hub_.point();
@@ -922,6 +947,7 @@ void App::draw_globe_hud() {
     draw_map_style_pill();
     draw_layer_rail();
     draw_temperature_legend();
+    draw_rain_legend();
     draw_scale_bar();
     draw_attribution();
     if (modal_ != ModalNone) return;

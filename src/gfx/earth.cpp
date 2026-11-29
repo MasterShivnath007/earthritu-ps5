@@ -1236,7 +1236,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uPressureMin", weather_.pressure_min);
     weather_shader_.set_float("uPressureMax", weather_.pressure_max);
     float layer_opacity = weather_opacity_;
-    if (layer == 1) layer_opacity = std::min(0.28f, weather_opacity_ * 1.7f);
+    if (layer == 1) layer_opacity = 0.75f;  // rainfall reads as a data layer
     else if (layer == 2) layer_opacity = std::min(0.22f, weather_opacity_ * 1.3f);
     else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
