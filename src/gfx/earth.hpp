@@ -182,6 +182,8 @@ private:
     float wind_css_h_ = 0;
     float wind_time_ = 0;
     unsigned wind_seed_ = 0x9e3779b9u;
+    Camera wind_prev_camera_{};
+    bool wind_prev_valid_ = false;
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_u_{};
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_v_{};
     bool wind_valid_ = false;

@@ -1476,6 +1476,45 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
         }
     };
 
+    // When the camera moves, carry every streak with the ground it sits on:
+    // re-project its head through the previous and the current camera, then
+    // shift the whole trail by that delta.  This is what makes the streaks ride
+    // the globe instead of floating in screen space while you rotate it.
+    const bool camera_moved =
+        wind_prev_valid_ &&
+        (std::fabs(camera.eye.x - wind_prev_camera_.eye.x) > 0.5f ||
+         std::fabs(camera.eye.y - wind_prev_camera_.eye.y) > 0.5f ||
+         std::fabs(camera.eye.z - wind_prev_camera_.eye.z) > 0.5f ||
+         std::fabs(camera.forward.x - wind_prev_camera_.forward.x) > 1e-5f ||
+         std::fabs(camera.forward.y - wind_prev_camera_.forward.y) > 1e-5f ||
+         std::fabs(camera.forward.z - wind_prev_camera_.forward.z) > 1e-5f ||
+         std::fabs(camera.true_up.x - wind_prev_camera_.true_up.x) > 1e-5f ||
+         std::fabs(camera.true_up.y - wind_prev_camera_.true_up.y) > 1e-5f ||
+         std::fabs(camera.true_up.z - wind_prev_camera_.true_up.z) > 1e-5f ||
+         std::fabs(camera.tan_half_fov - wind_prev_camera_.tan_half_fov) > 1e-6f ||
+         std::fabs(camera.aspect - wind_prev_camera_.aspect) > 1e-5f);
+    if (camera_moved) {
+        for (Particle &p : particles_) {
+            double lat = 0, lon = 0;
+            if (!ground_latlon(wind_prev_camera_, p.x, p.y, css_w, css_h, lat, lon)) continue;
+            const Vec3 world = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
+            float sx = 0, sy = 0;
+            if (!camera.visible(world) || !camera.project(world, sx, sy)) continue;
+            const float nx = sx / css_scale;
+            const float ny = sy / css_scale;
+            const float dx = nx - p.x;
+            const float dy = ny - p.y;
+            p.x = nx;
+            p.y = ny;
+            for (int k = 0; k < kWindTrail; ++k) {
+                p.trail[k * 2] += dx;
+                p.trail[k * 2 + 1] += dy;
+            }
+        }
+    }
+    wind_prev_camera_ = camera;
+    wind_prev_valid_ = true;
+
     const float bearing = static_cast<float>(camera.heading);
     const float cos_b = std::cos(-bearing);
     const float sin_b = std::sin(-bearing);
@@ -1611,13 +1650,22 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
             }
             continue;
         }
+        // Point 0 is the live position, not the last recorded one: drawing the
+        // recorded point made the head jump a whole trail step at a time.
+        float pts[kWindTrail * 2];
+        pts[0] = p.x;
+        pts[1] = p.y;
+        for (int k = 1; k < kWindTrail; ++k) {
+            pts[k * 2] = p.trail[(k - 1) * 2];
+            pts[k * 2 + 1] = p.trail[(k - 1) * 2 + 1];
+        }
         float nx[kWindTrail] = {0};
         float ny[kWindTrail] = {0};
         for (int i = 0; i < kWindTrail; ++i) {
             const int prev = std::max(0, i - 1);
             const int next = std::min(kWindTrail - 1, i + 1);
-            const float tx = p.trail[prev * 2] - p.trail[next * 2];
-            const float ty = p.trail[prev * 2 + 1] - p.trail[next * 2 + 1];
+            const float tx = pts[prev * 2] - pts[next * 2];
+            const float ty = pts[prev * 2 + 1] - pts[next * 2 + 1];
             const float len = std::sqrt(tx * tx + ty * ty);
             if (len > 1e-3f) {
                 nx[i] = -ty / len;
@@ -1632,19 +1680,19 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
             const uint8_t g = static_cast<uint8_t>(kHeadColor[1] + (kTailColor[1] - kHeadColor[1]) * t);
             const uint8_t b = static_cast<uint8_t>(kHeadColor[2] + (kTailColor[2] - kHeadColor[2]) * t);
             const uint8_t alpha = static_cast<uint8_t>(std::clamp(a, 0.0f, 1.0f) * 255.0f);
-            wind_vertices_.push_back(WindVertex{p.trail[i * 2] + nx[i] * width,
-                                                p.trail[i * 2 + 1] + ny[i] * width, nx[i], ny[i],
+            wind_vertices_.push_back(WindVertex{pts[i * 2] + nx[i] * width,
+                                                pts[i * 2 + 1] + ny[i] * width, nx[i], ny[i],
                                                 r, g, b, alpha});
-            wind_vertices_.push_back(WindVertex{p.trail[i * 2] - nx[i] * width,
-                                                p.trail[i * 2 + 1] - ny[i] * width, -nx[i], -ny[i],
+            wind_vertices_.push_back(WindVertex{pts[i * 2] - nx[i] * width,
+                                                pts[i * 2 + 1] - ny[i] * width, -nx[i], -ny[i],
                                                 r, g, b, alpha});
         }
         // Rounded head: a fan over the first half disc of the head width.
         const float head_radius = kWindHeadWidth * 0.5f;
-        const float hx = p.trail[0];
-        const float hy = p.trail[1];
-        const float dxn = (p.trail[0] - p.trail[2]);
-        const float dyn = (p.trail[1] - p.trail[3]);
+        const float hx = p.x;
+        const float hy = p.y;
+        const float dxn = p.x - pts[2];
+        const float dyn = p.y - pts[3];
         const float dlen = std::max(1e-3f, std::sqrt(dxn * dxn + dyn * dyn));
         const float dirx = dxn / dlen;
         const float diry = dyn / dlen;
