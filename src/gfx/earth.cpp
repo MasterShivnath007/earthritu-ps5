@@ -1418,9 +1418,9 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     const float t_in = std::clamp((std::log(24000000.0f) - log_h) /
                                       (std::log(24000000.0f) - std::log(1000000.0f)),
                                   0.0f, 1.0f);
-    const float density_scale = 1.60f - 0.50f * t_in;
+    const float density_scale = 2.00f - 0.90f * t_in;
     const int capacity = std::min(
-        kWindMax, static_cast<int>(std::lround(css_w * css_h / 3200.0f * 1.60f)));
+        kWindMax, static_cast<int>(std::lround(css_w * css_h / 3200.0f * 2.00f)));
     const int wanted = std::clamp(
         static_cast<int>(std::lround(css_w * css_h / 3200.0f * density_scale)), 16,
         std::max(16, capacity));
@@ -1506,8 +1506,12 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     // zoom is changing: re-projecting through a wider camera pulls the whole
     // population toward the centre, which is the rectangle of stale streaks
     // that used to hang around after a quick zoom-out.
-    const float proj_scale = camera.viewport_h / std::max(1e-4f, camera.tan_half_fov);
-    const float zoom_ratio = wind_proj_scale_ > 1.0f ? proj_scale / wind_proj_scale_ : 1.0f;
+    // This camera zooms by moving in and out, not by changing the field of
+    // view: the height is the only honest zoom signal (using tan_half_fov made
+    // every ratio exactly 1.0, so the cross-fade below never ran).
+    const double height_now = std::max(1.0, static_cast<double>(camera.height));
+    const double zoom_ratio =
+        wind_prev_height_ > 0.0 ? wind_prev_height_ / height_now : 1.0;
     const bool camera_moved =
         wind_prev_valid_ &&
         (std::fabs(camera.eye.x - wind_prev_camera_.eye.x) > 0.5f ||
@@ -1522,10 +1526,17 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     if (camera_moved) {
         for (Particle &p : particles_) {
             double lat = 0, lon = 0;
-            if (!ground_latlon(wind_prev_camera_, p.x, p.y, css_w, css_h, lat, lon)) continue;
+            const bool has_point =
+                ground_latlon(wind_prev_camera_, p.x, p.y, css_w, css_h, lat, lon);
             const Vec3 world = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
             float sx = 0, sy = 0;
-            if (!camera.visible(world) || !camera.project(world, sx, sy)) continue;
+            if (!has_point || !camera.visible(world) || !camera.project(world, sx, sy)) {
+                // No ground to attach to (limb, sky): the streak would otherwise
+                // freeze where it was and visibly drift while the rest move, so
+                // it is replaced here and fades in somewhere valid.
+                respawn(p);
+                continue;
+            }
             const float nx = sx / css_scale;
             const float ny = sy / css_scale;
             const float dx = nx - p.x;
@@ -1543,13 +1554,13 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     // streaks are retired to fade out where they are while a fresh population
     // fades in over the whole viewport.  Steps are coalesced so a continuous
     // gesture dissolves and re-forms instead of strobing.
-    const bool zoom_step =
-        wind_prev_valid_ && wind_proj_scale_ > 1.0f &&
-        std::fabs(zoom_ratio - 1.0f) > 0.02f && (wind_time_ - wind_last_fade_) > 0.22f;
+    const bool zoom_step = wind_prev_valid_ && wind_prev_height_ > 0.0 &&
+                           std::fabs(zoom_ratio - 1.0) > 0.02 &&
+                           (wind_time_ - wind_last_fade_) > 0.18f;
     if (zoom_step && wind_active_ > 0) {
         for (int i = 0; i < wind_active_; ++i) {
             Particle retired = particles_[static_cast<size_t>(i)];
-            retired.life = std::min(retired.life, retired.age + 0.35f);
+            retired.life = std::min(retired.life, retired.age + 0.20f);
             wind_retiring_.push_back(retired);
         }
         wind_last_fade_ = wind_time_;
@@ -1584,7 +1595,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
             p.y += -sv * kWindPxPerMs * dt;
         }
         p.age += dt;
-        const float fade = std::max(0.0f, std::min(1.0f, (p.life - p.age) / 0.35f));
+        const float fade = std::max(0.0f, std::min(1.0f, (p.life - p.age) / 0.20f));
         p.alpha = fade * 0.7f;
     }
     wind_retiring_.erase(
@@ -1594,7 +1605,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
 
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
-    wind_proj_scale_ = proj_scale;
+    wind_prev_height_ = height_now;
 
     const float bearing = static_cast<float>(camera.heading);
     const float cos_b = std::cos(-bearing);
