@@ -1374,11 +1374,11 @@ constexpr float kWindGlowAlpha = 0.25f;
 // comments) because the field is m/s; the shape uses a normalised t.
 constexpr float kWindLookMinSpeed = 0.3f;    // 1 km/h   - below this: a dot
 constexpr float kWindLookMaxSpeed = 16.7f;   // 60 km/h  - saturated look
-constexpr float kWindLookMinLength = 10.0f;  // px at minSpeed
-constexpr float kWindLookMaxLength = 56.0f;  // px at maxSpeed
+constexpr float kWindLookMinLength = 5.0f;   // px at minSpeed
+constexpr float kWindLookMaxLength = 28.0f;  // px at maxSpeed
 constexpr float kWindLookLengthExponent = 0.85f;
-constexpr float kWindLookMinWidth = 1.4f;    // head width, px
-constexpr float kWindLookMaxWidth = 4.2f;
+constexpr float kWindLookMinWidth = 0.7f;    // head width, px
+constexpr float kWindLookMaxWidth = 2.1f;
 constexpr float kWindLookMinAlpha = 0.45f;   // head alpha
 constexpr float kWindLookMaxAlpha = 0.95f;
 constexpr float kWindLookTailWidth = 0.30f;  // tail width as a fraction of head
