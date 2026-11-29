@@ -1482,7 +1482,16 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     auto respawn = [&](Particle &p) {
         float x = wind_unit(wind_seed_) * css_w;
         float y = wind_unit(wind_seed_) * css_h;
-        for (int attempt = 0; attempt < 4; ++attempt) {
+        // Land on the globe, not in the black: a streak born over space is
+        // invisible until it dies, which is the empty band that used to appear
+        // around the field.
+        for (int attempt = 0; attempt < 8; ++attempt) {
+            double lat = 0, lon = 0;
+            if (!ground_latlon(camera, x, y, css_w, css_h, lat, lon)) {
+                x = wind_unit(wind_seed_) * css_w;
+                y = wind_unit(wind_seed_) * css_h;
+                continue;
+            }
             const int cx = std::clamp(static_cast<int>(x / css_w * kCells), 0, kCells - 1);
             const int cy = std::clamp(static_cast<int>(y / css_h * kCells), 0, kCells - 1);
             if (occupied[static_cast<size_t>(cy * kCells + cx)] <= mean * 2.5f) break;
@@ -1523,30 +1532,22 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
          std::fabs(camera.true_up.x - wind_prev_camera_.true_up.x) > 1e-5f ||
          std::fabs(camera.true_up.y - wind_prev_camera_.true_up.y) > 1e-5f ||
          std::fabs(camera.true_up.z - wind_prev_camera_.true_up.z) > 1e-5f);
-    // A zoom is a pure scale of the picture about the reticle.  Projecting the
-    // ground instead is *not* uniform-preserving on a globe: it churns the
-    // population through respawns and leaves a dense patch where the mapping's
-    // Jacobian collapses.  Scaling the screen positions by the zoom ratio moves
-    // the streaks outward exactly with the map and keeps the density uniform,
-    // because a uniform distribution scaled about a point is still uniform.
-    if (camera_moved && wind_prev_height_ > 0.0 &&
-        std::fabs(zoom_ratio - 1.0) > 0.002 &&
-        true) {
-        const float k = static_cast<float>(std::min(4.0, std::max(0.25, zoom_ratio)));
-        const float cx = css_w * 0.5f;
-        const float cy = css_h * 0.5f;
-        for (Particle &p : particles_) {
-            p.x = cx + (p.x - cx) * k;
-            p.y = cy + (p.y - cy) * k;
-            for (int i = 0; i < kWindTrail; ++i) {
-                p.trail[i * 2] = cx + (p.trail[i * 2] - cx) * k;
-                p.trail[i * 2 + 1] = cy + (p.trail[i * 2 + 1] - cy) * k;
-            }
+    // While the zoom is moving the population stays in screen space: moving it
+    // with the map is what packs it into a shrinking patch and leaves the rest
+    // of the globe empty.  A slice is recycled each frame instead, so the wind
+    // is re-sampled under the new view and new streaks appear everywhere at
+    // once.  Panning and rotating still attach to the ground, where that is
+    // exact.
+    const bool zooming = wind_prev_height_ > 0.0 && std::fabs(zoom_ratio - 1.0) > 0.002;
+    if (camera_moved && zooming) {
+        const int slice = std::min(
+            std::max(1, wind_active_ / 4),
+            static_cast<int>(static_cast<float>(wind_active_) * dt * 2.0f) + 1);
+        for (int i = 0; i < slice; ++i) {
+            const unsigned pick = wind_random(wind_seed_) % static_cast<unsigned>(wind_active_);
+            respawn(particles_[pick]);
         }
-    } else if (camera_moved && std::fabs(zoom_ratio - 1.0) <= 0.002) {
-        // Both populations are attached: the streaks that are fading out after
-        // a zoom step have to ride the ground too, otherwise they hang in space
-        // for the length of the fade while the globe shrinks under them.
+    } else if (camera_moved) {
         auto reattach = [&](std::vector<Particle> &list, bool live) {
             for (Particle &p : list) {
                 double lat = 0, lon = 0;
@@ -1558,7 +1559,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
                     if (live) {
                         respawn(p);
                     } else {
-                        p.age = p.life;  // dropping off the limb: stop drawing it
+                        p.age = p.life;
                     }
                     continue;
                 }
