@@ -1487,7 +1487,8 @@ void App::render() {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
         draw_image(logo_tex_, 84.0f, 26.0f, logo_w, logo_h, 1.0f);
-        if (screen_ != ScreenSettings && settings_.weather_layer != 0) {
+        if (screen_ != ScreenSettings && settings_.weather_layer != 0 &&
+            settings_.weather_layer != 1) {
             const float vh = static_cast<float>(ui_.virtual_height());
             const gfx::Texture2D &button =
                 settings_.basemap == 1 ? layer_button_imagery_ : layer_button_terrain_;

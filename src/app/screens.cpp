@@ -195,7 +195,9 @@ void App::draw_map_style_pill() {
     const float h = ui_.virtual_height();
     // Search lens, directly under the wordmark and aligned with the rail.
     {
-        const int search_focus = settings_.weather_layer == 0 ? 4 : 5;
+        const bool map_locked = settings_.weather_layer == 0 ||
+                                settings_.weather_layer == 1;
+        const int search_focus = map_locked ? 4 : 5;
         const bool lens_focus = filter_nav_ && filter_focus_ == search_focus;
         const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
         ui_.circle(lens.x + 29, lens.y + 29, 29, hex(0x04101A, 0.50f));
@@ -213,7 +215,7 @@ void App::draw_map_style_pill() {
     }
 
     // Map switch: hidden while the temperature layer owns the terrain map.
-    if (settings_.weather_layer != 0) {
+    if (settings_.weather_layer != 0 && settings_.weather_layer != 1) {
         const Rect layer(44.0f, h - 280.0f, 120.0f, 120.0f);
         const bool focused_map = filter_nav_ && filter_focus_ == 4;
         const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";
