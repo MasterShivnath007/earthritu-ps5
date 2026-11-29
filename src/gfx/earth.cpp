@@ -1240,6 +1240,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     else if (layer == 2) layer_opacity = std::min(0.22f, weather_opacity_ * 1.3f);
     else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
+    weather_shader_.set_float("uScrim", 0.0f);
+    weather_shader_.set_float("uScrimAlpha", 0.0f);
     weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
     weather_shader_.set_float("uContourAlpha", camera.height > 2000000.0 ? 0.10f : 0.36f);
     weather_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
@@ -1249,6 +1251,16 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
     sphere_.draw();
+
+    // Temperature layer with the wind on top: shade the field so the streaks
+    // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.
+    if (layer == 0 && wind_visible_) {
+        weather_shader_.set_float("uScrim", 1.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.70f);
+        sphere_.draw();
+        weather_shader_.set_float("uScrim", 0.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.0f);
+    }
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
 }

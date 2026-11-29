@@ -13,6 +13,8 @@ uniform float uHumidityMax;
 uniform float uPressureMin;
 uniform float uPressureMax;
 uniform float uOpacity;
+uniform float uScrim;       // 1 = dark shade pass under the wind streaks
+uniform float uScrimAlpha;
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform vec3 uSunDir;
@@ -110,6 +112,13 @@ void main() {
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
     if (raw <= 0.001 && uLayer != 3) discard;
+    // A dark shade over the field, drawn only when the wind layer is on top of
+    // the temperature layer: the bright yellow field leaves no headroom for the
+    // pale streaks, so the ground under them is pushed down first.
+    if (uScrim > 0.5) {
+        fragColor = vec4(0.016, 0.035, 0.063, uScrimAlpha);
+        return;
+    }
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
