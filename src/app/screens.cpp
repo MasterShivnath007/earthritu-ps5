@@ -175,9 +175,11 @@ void App::draw_top_bar() {
     } else {
         std::snprintf(feed, sizeof(feed), "DATA · SYNCING");
     }
-    TextStyle feed_style = style(ui_.font_ui(), 9.5f, kAccent, 1);
+    // Same right edge and the same 430 px column as the clock and the home
+    // line above, so all three share one margin.
+    TextStyle feed_style = style(ui_.font_ui(), 11.5f, kAccent, 2);
     feed_style.max_width = 430;
-    ui_.text(feed_style, feed, right - 430, 78);
+    ui_.text(feed_style, feed, right - 430, 84);
 }
 
 void App::draw_screen_title(const std::string &eyebrow, const std::string &title,
