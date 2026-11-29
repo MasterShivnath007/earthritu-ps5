@@ -1368,7 +1368,34 @@ constexpr float kWindTailWidth = 0.6f;
 constexpr float kWindHeadAlpha = 0.9f;
 constexpr float kWindGlowWidth = 6.0f;
 constexpr float kWindGlowAlpha = 0.25f;
+// ---------------------------------------------------------------- streak look
+// All sizes are CSS pixels on the 1080-tall design canvas, so they look the
+// same on a 1080p panel and on a 4K one.  Wind speeds are m/s (km/h in the
+// comments) because the field is m/s; the shape uses a normalised t.
+constexpr float kWindLookMinSpeed = 0.3f;    // 1 km/h   - below this: a dot
+constexpr float kWindLookMaxSpeed = 16.7f;   // 60 km/h  - saturated look
+constexpr float kWindLookMinLength = 10.0f;  // px at minSpeed
+constexpr float kWindLookMaxLength = 56.0f;  // px at maxSpeed
+constexpr float kWindLookLengthExponent = 0.85f;
+constexpr float kWindLookMinWidth = 1.4f;    // head width, px
+constexpr float kWindLookMaxWidth = 4.2f;
+constexpr float kWindLookMinAlpha = 0.45f;   // head alpha
+constexpr float kWindLookMaxAlpha = 0.95f;
+constexpr float kWindLookTailWidth = 0.30f;  // tail width as a fraction of head
+constexpr float kWindLookTrailSeconds = 2.0f;  // time the tail represents
+constexpr float kWindLookTintLow[3] = {0.918f, 0.965f, 1.0f};   // pale white
+constexpr float kWindLookTintHigh[3] = {0.498f, 0.914f, 1.0f};  // bright cyan
 constexpr float kWindMinSpeed = 0.3f;
+
+// 0 at calm, 1 at the top of the look range, shaped so light winds still read.
+float wind_shape(float speed_ms) {
+    const float t = std::clamp((speed_ms - kWindLookMinSpeed) /
+                                   (kWindLookMaxSpeed - kWindLookMinSpeed),
+                               0.0f, 1.0f);
+    return std::pow(t, kWindLookLengthExponent);
+}
+
+float wind_lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 uint32_t wind_random(unsigned &seed) {
     seed = seed * 1664525u + 1013904223u;
@@ -1626,7 +1653,8 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
                 const float err = std::sqrt((again.x - proj[i].x) * (again.x - proj[i].x) +
                                             (again.y - proj[i].y) * (again.y - proj[i].y));
                 max_err = std::max(max_err, err);
-                const float len = std::clamp(16.0f + 4.0f * p.speed, 14.0f, 48.0f);
+                const float len = wind_lerp(kWindLookMinLength, kWindLookMaxLength,
+                                            wind_shape(p.speed));
                 len_min = std::min(len_min, len);
                 len_max = std::max(len_max, len);
                 ++sampled;
@@ -1744,7 +1772,15 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     auto append_streak = [&](const Particle &p) {
         constexpr int kPts = kWindTrail;
         const float speed = std::isfinite(p.speed) ? p.speed : 0.0f;
-        const float len = std::clamp(16.0f + 4.0f * speed, 14.0f, 48.0f);
+        // Movement speed stays the real wind (see update_particles); the look
+        // is a separate, shaped function of the same speed.
+        const float t = wind_shape(speed);
+        const float len = wind_lerp(kWindLookMinLength, kWindLookMaxLength, t);
+        const float head_width = wind_lerp(kWindLookMinWidth, kWindLookMaxWidth, t);
+        const float head_alpha = wind_lerp(kWindLookMinAlpha, kWindLookMaxAlpha, t);
+        const float tint[3] = {wind_lerp(kWindLookTintLow[0], kWindLookTintHigh[0], t),
+                               wind_lerp(kWindLookTintLow[1], kWindLookTintHigh[1], t),
+                               wind_lerp(kWindLookTintLow[2], kWindLookTintHigh[2], t)};
         const float alpha_env = p.fade;
 
         auto collapse = [&]() {
@@ -1840,17 +1876,13 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
                 ny[i] = tx / l;
             }
         }
-        const float bright = 0.55f + 0.45f * std::clamp(speed / 20.0f, 0.0f, 1.0f);
         for (int i = 0; i < kPts; ++i) {
-            const float t = static_cast<float>(i) / (kPts - 1);
-            const float width = (kWindHeadWidth + (kWindTailWidth - kWindHeadWidth) * t) * 0.5f;
-            const float a = (kWindHeadAlpha * (1.0f - t)) * alpha_env * bright;
-            const uint8_t r =
-                static_cast<uint8_t>(kHeadColor[0] + (kTailColor[0] - kHeadColor[0]) * t);
-            const uint8_t g =
-                static_cast<uint8_t>(kHeadColor[1] + (kTailColor[1] - kHeadColor[1]) * t);
-            const uint8_t b =
-                static_cast<uint8_t>(kHeadColor[2] + (kTailColor[2] - kHeadColor[2]) * t);
+            const float u = static_cast<float>(i) / (kPts - 1);  // 0 head .. 1 tail
+            const float width = head_width * wind_lerp(1.0f, kWindLookTailWidth, u) * 0.5f;
+            const float a = head_alpha * (1.0f - u) * alpha_env;
+            const uint8_t r = static_cast<uint8_t>(std::clamp(tint[0] * 255.0f, 0.0f, 255.0f));
+            const uint8_t g = static_cast<uint8_t>(std::clamp(tint[1] * 255.0f, 0.0f, 255.0f));
+            const uint8_t b = static_cast<uint8_t>(std::clamp(tint[2] * 255.0f, 0.0f, 255.0f));
             const uint8_t alpha = static_cast<uint8_t>(std::clamp(a, 0.0f, 1.0f) * 255.0f);
             wind_vertices_.push_back(WindVertex{pts[i * 2] + nx[i] * width,
                                                 pts[i * 2 + 1] + ny[i] * width, nx[i], ny[i], r,
@@ -1860,28 +1892,25 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
                                                 g, b, alpha});
         }
         // Rounded head.
-        const float head_radius = kWindHeadWidth * 0.5f;
+        const float head_radius = head_width * 0.5f;
         const float dxn = pts[0] - pts[2];
         const float dyn = pts[1] - pts[3];
         const float dlen = std::max(1e-3f, std::sqrt(dxn * dxn + dyn * dyn));
         const float dirx = dxn / dlen;
         const float diry = dyn / dlen;
         const uint8_t head_a =
-            static_cast<uint8_t>(std::clamp(kWindHeadAlpha * alpha_env * bright, 0.0f, 1.0f) *
-                                 255.0f);
-        wind_vertices_.push_back(WindVertex{pts[0], pts[1], 0, 0,
-                                            static_cast<uint8_t>(kHeadColor[0]),
-                                            static_cast<uint8_t>(kHeadColor[1]),
-                                            static_cast<uint8_t>(kHeadColor[2]), head_a});
+            static_cast<uint8_t>(std::clamp(head_alpha * alpha_env, 0.0f, 1.0f) * 255.0f);
+        const uint8_t tint_r = static_cast<uint8_t>(std::clamp(tint[0] * 255.0f, 0.0f, 255.0f));
+        const uint8_t tint_g = static_cast<uint8_t>(std::clamp(tint[1] * 255.0f, 0.0f, 255.0f));
+        const uint8_t tint_b = static_cast<uint8_t>(std::clamp(tint[2] * 255.0f, 0.0f, 255.0f));
+        wind_vertices_.push_back(WindVertex{pts[0], pts[1], 0, 0, tint_r, tint_g, tint_b, head_a});
         for (int i = 0; i <= 4; ++i) {
             const float ang = 3.14159265f * static_cast<float>(i) / 4.0f;
             const float ox = dirx * std::sin(ang) + nx[0] * std::cos(ang);
             const float oy = diry * std::sin(ang) + ny[0] * std::cos(ang);
             wind_vertices_.push_back(WindVertex{pts[0] + ox * head_radius,
-                                                pts[1] + oy * head_radius, ox, oy,
-                                                static_cast<uint8_t>(kHeadColor[0]),
-                                                static_cast<uint8_t>(kHeadColor[1]),
-                                                static_cast<uint8_t>(kHeadColor[2]),
+                                                pts[1] + oy * head_radius, ox, oy, tint_r,
+                                                tint_g, tint_b,
                                                 static_cast<uint8_t>(head_a * 0.55f)});
         }
     };
