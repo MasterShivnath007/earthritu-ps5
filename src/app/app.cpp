@@ -653,7 +653,7 @@ void App::handle_globe(const platform::Input &input, double dt) {
 
     // The temperature layer owns the terrain basemap: while it is on, the map
     // switch (rail entry, D-pad left/right and the HUD button) is closed.
-    const bool map_locked = settings_.weather_layer == 0;
+    const bool map_locked = settings_.weather_layer == 0 || settings_.weather_layer == 1;
     const int rail_count = map_locked ? 5 : 6;  // 3 filters, wind, [map], search
     if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
         const int step = (input.pressed & platform::BtnDown) ? 1 : rail_count - 1;
@@ -683,10 +683,9 @@ void App::handle_globe(const platform::Input &input, double dt) {
                     settings_.weather_layer == filter_focus_ ? -1 : filter_focus_;
                 if (settings_.weather_layer >= 0) {
                     hub_.request_weather_now();
-                    // The temperature field is built for the terrain map: it
-                    // reads through a pale basemap where the imagery is too
-                    // dark to show the terrain under the layer.
-                    settings_.basemap = 1;
+                    // Temperature belongs on the terrain map; rainfall belongs
+                    // on the imagery, where the dark ground lets it glow.
+                    settings_.basemap = settings_.weather_layer == 0 ? 1 : 0;
                     settings_dirty_ = true;
                     apply_settings();
                 }

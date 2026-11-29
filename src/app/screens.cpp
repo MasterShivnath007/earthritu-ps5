@@ -229,28 +229,43 @@ void App::draw_map_style_pill() {
     }
 }
 
+gfx::Color rain_colour(float rate) {
+    // Same ramp as the shader, so legend and field always agree.
+    gfx::Color c = gfx::hex(0x85C6F9);
+    c = mix(c, gfx::hex(0x68ACF4), smoothstep(0.1f, 0.5f, rate));
+    c = mix(c, gfx::hex(0x4D6BDF), smoothstep(0.5f, 1.5f, rate));
+    c = mix(c, gfx::hex(0x895ABA), smoothstep(1.5f, 3.0f, rate));
+    c = mix(c, gfx::hex(0xB75BA1), smoothstep(3.0f, 5.0f, rate));
+    c = mix(c, gfx::hex(0xDB5A86), smoothstep(5.0f, 8.0f, rate));
+    c = mix(c, gfx::hex(0xEC7262), smoothstep(8.0f, 12.0f, rate));
+    c = mix(c, gfx::hex(0xF8B44C), smoothstep(12.0f, 20.0f, rate));
+    return mix(c, gfx::hex(0xF9ED33), smoothstep(20.0f, 35.0f, rate));
+}
+
 void App::draw_rain_legend() {
     if (settings_.weather_layer != 1 || !hub_.grid().valid) return;
+    // Same furniture as the temperature and wind scales: eyebrow, bar, ticks.
     const float h = ui_.virtual_height();
-    const float w = 460.0f;
+    const float bar_w = 300.0f;
     const float x = 44.0f;
-    const float y = h - 92.0f;
-    ui_.rounded_rect({x - 10, y - 28, w + 20, 74}, 12, hex(0x02050A, 0.62f));
+    const float y = h - 100.0f;
+    ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
     ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0), "mm/h", x, y - 22);
-    // Rain ramp, then the snow tint, as one bar like the reference.
-    const float seg = w / 4.0f;
-    const gfx::Color rain[4] = {hex(0x85C6F9), hex(0x4D6BDF), hex(0xEC7262), hex(0xF9ED33)};
-    for (int i = 0; i < 4; ++i) {
-        ui_.gradient_rect({x + i * seg, y, seg + 0.5f, 26}, rain[i], rain[i < 3 ? i + 1 : 3]);
+    const int segments = 40;
+    const float seg_w = bar_w / segments;
+    for (int i = 0; i < segments; ++i) {
+        const float t0 = 35.0f * i / segments;
+        const float t1 = 35.0f * (i + 1) / segments;
+        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7}, rain_colour(t0), rain_colour(t1));
     }
-    ui_.gradient_rect({x + w * 0.72f, y, w * 0.28f, 26}, hex(0xF9ED33), hex(0xA2DDDF));
-    const char *labels[5] = {"Rain", "Light", "Moderate", "Heavy", "Snow"};
-    const float at[5] = {0.0f, 0.18f, 0.45f, 0.74f, 0.93f};
-    for (int i = 0; i < 5; ++i) {
-        const float tw = ui_.text_width(ui_.font_semibold(), 11.0f, labels[i]);
-        // White on the bar, like the reference: readable over every colour.
-        ui_.text_shadowed(style(ui_.font_semibold(), 12.0f, hex(0xFFFFFF, 0.97f), 0), labels[i],
-                          x + at[i] * w - tw * 0.5f, y + 6, hex(0x000000, 0.55f));
+    const float ticks[5] = {0.0f, 1.0f, 5.0f, 12.0f, 35.0f};
+    for (float v : ticks) {
+        const float px = x + (v / 35.0f) * bar_w;
+        char buf[8];
+        std::snprintf(buf, sizeof(buf), "%.0f", v);
+        const float tw = ui_.text_width(ui_.font_ui(), 8.5f, buf);
+        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 0), buf, px - tw * 0.5f,
+                 y + 12);
     }
 }
 

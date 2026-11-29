@@ -1250,6 +1250,15 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
+    // Rainfall sits on a shaded ground: 60 % transparency of a dark tint
+    // between the map and the rate field, so the blues and reds read.
+    if (layer == 1) {
+        weather_shader_.set_float("uScrim", 1.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.40f);
+        sphere_.draw();
+        weather_shader_.set_float("uScrim", 0.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.0f);
+    }
     sphere_.draw();
 
     // Temperature layer with the wind on top: shade the field so the streaks

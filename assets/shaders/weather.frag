@@ -93,10 +93,27 @@ vec3 wind_color(float t) {
     return mix(c5, c6, (t - 5.0 / 6.0) * 6.0);
 }
 
-vec3 rain_color(float t) {
-    t = clamp(t, 0.0, 1.0);
-    return mix(mix(vec3(0.32, 0.12, 0.42), vec3(0.05, 0.48, 0.86), smoothstep(0.0, 0.55, t)),
-               vec3(0.50, 1.0, 0.85), smoothstep(0.55, 1.0, t));
+vec3 rain_color(float rate) {
+    // mm/h, the zoom.earth ramp.  Chained smoothsteps, no arrays: portable on
+    // every driver and smooth by construction.
+    vec3 c = vec3(0.522, 0.776, 0.976);                                   // 0.1
+    c = mix(c, vec3(0.408, 0.675, 0.957), smoothstep(0.1, 0.5, rate));    // 0.5
+    c = mix(c, vec3(0.302, 0.420, 0.875), smoothstep(0.5, 1.5, rate));    // 1.5
+    c = mix(c, vec3(0.537, 0.353, 0.729), smoothstep(1.5, 3.0, rate));    // 3
+    c = mix(c, vec3(0.718, 0.357, 0.631), smoothstep(3.0, 5.0, rate));    // 5
+    c = mix(c, vec3(0.859, 0.353, 0.525), smoothstep(5.0, 8.0, rate));    // 8
+    c = mix(c, vec3(0.925, 0.447, 0.384), smoothstep(8.0, 12.0, rate));   // 12
+    c = mix(c, vec3(0.973, 0.706, 0.298), smoothstep(12.0, 20.0, rate));  // 20
+    c = mix(c, vec3(0.977, 0.929, 0.200), smoothstep(20.0, 35.0, rate));  // 35+
+    return c;
+}
+
+vec3 snow_color(float rate) {
+    vec3 c = vec3(0.847, 0.976, 0.980);                                  // 0.1
+    c = mix(c, vec3(0.635, 0.867, 0.875), smoothstep(0.1, 0.5, rate));   // 0.5
+    c = mix(c, vec3(0.478, 0.816, 0.875), smoothstep(0.5, 1.5, rate));   // 1.5
+    c = mix(c, vec3(0.310, 0.714, 0.824), smoothstep(1.5, 4.0, rate));   // 4+
+    return c;
 }
 
 vec3 pressure_color(float t) {
@@ -111,14 +128,11 @@ void main() {
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
-    if (raw <= 0.001 && uLayer != 3) discard;
-    // A dark shade over the field, drawn only when the wind layer is on top of
-    // the temperature layer: the bright yellow field leaves no headroom for the
-    // pale streaks, so the ground under them is pushed down first.
     if (uScrim > 0.5) {
         fragColor = vec4(0.016, 0.035, 0.063, uScrimAlpha);
         return;
     }
+    if (raw <= 0.001 && uLayer != 3) discard;
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
@@ -137,7 +151,13 @@ void main() {
     } else if (uLayer == 0) {
         color = temp_color(norm);
     } else if (uLayer == 1) {
-        color = rain_color(norm);
+        float rate = raw * 20.0;                          // mm/h, stored in G
+        float temp_c = mix(-60.0, 60.0, data.r);          // the field's temperature
+        float snow = smoothstep(2.0, -2.0, temp_c);       // below freezing: snow
+        color = mix(rain_color(rate), snow_color(rate), snow);
+        // Soft edge at the dry boundary, then opacity ramps with intensity.
+        float edge = smoothstep(0.7, 1.6, rate);
+        alpha = uOpacity * mix(0.35, 0.90, smoothstep(0.2, 5.0, rate)) * edge;
     } else if (uLayer == 2) {
         color = pressure_color(norm);
         // Isobars.  At planetary scale they whisper; close to the ground they
