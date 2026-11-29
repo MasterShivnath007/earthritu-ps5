@@ -1523,7 +1523,27 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
          std::fabs(camera.true_up.x - wind_prev_camera_.true_up.x) > 1e-5f ||
          std::fabs(camera.true_up.y - wind_prev_camera_.true_up.y) > 1e-5f ||
          std::fabs(camera.true_up.z - wind_prev_camera_.true_up.z) > 1e-5f);
-    if (camera_moved) {
+    // A zoom is a pure scale of the picture about the reticle.  Projecting the
+    // ground instead is *not* uniform-preserving on a globe: it churns the
+    // population through respawns and leaves a dense patch where the mapping's
+    // Jacobian collapses.  Scaling the screen positions by the zoom ratio moves
+    // the streaks outward exactly with the map and keeps the density uniform,
+    // because a uniform distribution scaled about a point is still uniform.
+    if (camera_moved && wind_prev_height_ > 0.0 &&
+        std::fabs(zoom_ratio - 1.0) > 0.002 &&
+        true) {
+        const float k = static_cast<float>(std::min(4.0, std::max(0.25, zoom_ratio)));
+        const float cx = css_w * 0.5f;
+        const float cy = css_h * 0.5f;
+        for (Particle &p : particles_) {
+            p.x = cx + (p.x - cx) * k;
+            p.y = cy + (p.y - cy) * k;
+            for (int i = 0; i < kWindTrail; ++i) {
+                p.trail[i * 2] = cx + (p.trail[i * 2] - cx) * k;
+                p.trail[i * 2 + 1] = cy + (p.trail[i * 2 + 1] - cy) * k;
+            }
+        }
+    } else if (camera_moved && std::fabs(zoom_ratio - 1.0) <= 0.002) {
         // Both populations are attached: the streaks that are fading out after
         // a zoom step have to ride the ground too, otherwise they hang in space
         // for the length of the fade while the globe shrinks under them.
