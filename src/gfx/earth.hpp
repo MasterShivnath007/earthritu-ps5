@@ -183,6 +183,8 @@ private:
     float wind_time_ = 0;
     int wind_active_ = 0;        // particles in use at this zoom
     double wind_prev_height_ = 0;  // previous frame's camera height (the zoom)
+    float wind_fade_in_ = 0.25f;
+    float wind_fade_out_ = 0.50f;
     unsigned wind_seed_ = 0x9e3779b9u;
     Camera wind_prev_camera_{};
     bool wind_prev_valid_ = false;

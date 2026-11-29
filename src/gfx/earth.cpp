@@ -1479,6 +1479,30 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     }
     const float mean = wind_active_ > 0 ? static_cast<float>(wind_active_) / (kCells * kCells) : 0.0f;
 
+    // A newborn streak gets a full trail immediately, traced backwards along
+    // the wind.  Without this, new particles are dots while old ones are full
+    // comets, and the two populations read as a dense patch with a sparse
+    // surround even when the counts are even.
+    auto seed_trail = [&](Particle &p) {
+        float cx = p.x;
+        float cy = p.y;
+        const float step = 20.0f / (kWindTrail - 1);
+        for (int k = 0; k < kWindTrail; ++k) {
+            p.trail[k * 2] = cx;
+            p.trail[k * 2 + 1] = cy;
+            if (k + 1 >= kWindTrail) break;
+            double lat = 0, lon = 0;
+            float su = 0, sv = 0;
+            if (!ground_latlon(camera, cx, cy, css_w, css_h, lat, lon)) break;
+            if (!weather_.wind_at(lat, lon, su, sv)) break;
+            const float mag = std::sqrt(su * su + sv * sv);
+            if (mag < 1e-3f) break;
+            cx -= su / mag * step;
+            cy -= sv / mag * step;
+        }
+        p.record = 0;
+    };
+
     auto respawn = [&](Particle &p) {
         float x = wind_unit(wind_seed_) * css_w;
         float y = wind_unit(wind_seed_) * css_h;
@@ -1504,11 +1528,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
         p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
         p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
         p.phase = wind_unit(wind_seed_) * 6.2831853f;
-        p.record = 0;
-        for (int k = 0; k < kWindTrail; ++k) {
-            p.trail[k * 2] = p.x;
-            p.trail[k * 2 + 1] = p.y;
-        }
+        seed_trail(p);
     };
 
     // Attach to the ground when the view rotates or slides, but not while the
@@ -1532,22 +1552,15 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
          std::fabs(camera.true_up.x - wind_prev_camera_.true_up.x) > 1e-5f ||
          std::fabs(camera.true_up.y - wind_prev_camera_.true_up.y) > 1e-5f ||
          std::fabs(camera.true_up.z - wind_prev_camera_.true_up.z) > 1e-5f);
-    // While the zoom is moving the population stays in screen space: moving it
-    // with the map is what packs it into a shrinking patch and leaves the rest
-    // of the globe empty.  A slice is recycled each frame instead, so the wind
-    // is re-sampled under the new view and new streaks appear everywhere at
-    // once.  Panning and rotating still attach to the ground, where that is
-    // exact.
+    // During a zoom the population stays in screen space, so it cannot pack.
+    // The apparent drift comes from lifetime: a streak that lives four seconds
+    // while the map scales twenty times visibly slides against the ground.  So
+    // while zooming the streaks are short-lived and turn over quickly, which
+    // costs a few percent of drift per streak instead of the whole gesture.
     const bool zooming = wind_prev_height_ > 0.0 && std::fabs(zoom_ratio - 1.0) > 0.002;
-    if (camera_moved && zooming) {
-        const int slice = std::min(
-            std::max(1, wind_active_ / 4),
-            static_cast<int>(static_cast<float>(wind_active_) * dt * 2.0f) + 1);
-        for (int i = 0; i < slice; ++i) {
-            const unsigned pick = wind_random(wind_seed_) % static_cast<unsigned>(wind_active_);
-            respawn(particles_[pick]);
-        }
-    } else if (camera_moved) {
+    wind_fade_in_ = zooming ? 0.12f : 0.25f;
+    wind_fade_out_ = zooming ? 0.20f : 0.50f;
+    if (camera_moved && !zooming) {
         auto reattach = [&](std::vector<Particle> &list, bool live) {
             for (Particle &p : list) {
                 double lat = 0, lon = 0;
@@ -1577,6 +1590,32 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
         };
         reattach(particles_, true);
     }
+    if (zooming) {
+        for (int i = 0; i < wind_active_; ++i) {
+            Particle &p = particles_[static_cast<size_t>(i)];
+            p.life = std::min(p.life, p.age + 0.50f);
+        }
+    }
+    if (std::getenv("NIMBUS_WIND_DEBUG")) {
+        static int tick = 0;
+        if ((tick++ % 20) == 0) {
+            int hist[9][16] = {{0}};
+            for (int i = 0; i < wind_active_; ++i) {
+                const Particle &p = particles_[static_cast<size_t>(i)];
+                const int cx = std::clamp(static_cast<int>(p.x / css_w * 16.0f), 0, 15);
+                const int cy = std::clamp(static_cast<int>(p.y / css_h * 9.0f), 0, 8);
+                ++hist[cy][cx];
+            }
+            std::fprintf(stderr, "[wind] n=%d h=%.0f km ratio=%.3f\n", wind_active_,
+                         camera.height / 1000.0, zoom_ratio);
+            for (int cy = 0; cy < 9; ++cy) {
+                std::fprintf(stderr, "[wind] ");
+                for (int cx = 0; cx < 16; ++cx) std::fprintf(stderr, "%4d", hist[cy][cx]);
+                std::fprintf(stderr, "\n");
+            }
+        }
+    }
+
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
     wind_prev_height_ = height_now;
@@ -1626,8 +1665,8 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
             p.age += dt;
         }
 
-        const float fade_in = std::clamp(p.age / 0.25f, 0.0f, 1.0f);
-        const float fade_out = std::min(1.0f, (p.life - p.age) / 0.5f);
+        const float fade_in = std::clamp(p.age / wind_fade_in_, 0.0f, 1.0f);
+        const float fade_out = std::min(1.0f, (p.life - p.age) / wind_fade_out_);
         const float fade = std::max(0.0f, std::min(fade_in, fade_out));
         const float bright = 0.55f + 0.45f * std::clamp(speed / 20.0f, 0.0f, 1.0f);
         p.alpha = (!has_ground || speed < kWindMinSpeed) ? 0.0f : fade * bright;
@@ -1725,7 +1764,8 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         // of the trail is clipped to exactly the speed-scaled length.  Without
         // the clip the tail jumped a whole recorded step each time a point was
         // added, which read as the tail blinking.
-        const float target_len = std::clamp(16.0f + 4.0f * p.speed, 14.0f, 48.0f);
+        const float speed = std::isfinite(p.speed) ? p.speed : 0.0f;
+        const float target_len = std::clamp(16.0f + 4.0f * speed, 14.0f, 48.0f);
         float pts[kWindTrail * 2];
         pts[0] = p.x;
         pts[1] = p.y;
@@ -1737,7 +1777,9 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
             const float bx = p.trail[k * 2];
             const float by = p.trail[k * 2 + 1];
             const float seg = std::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-            if (seg < 1e-3f) continue;
+            // A jump (respawn, or a re-projection across a big camera move)
+            // must break the trail, not stretch it into a long smear.
+            if (seg < 1e-3f || seg > 64.0f) break;
             if (travelled + seg >= target_len) {
                 const float t = (target_len - travelled) / seg;
                 pts[count * 2] = ax + (bx - ax) * t;
