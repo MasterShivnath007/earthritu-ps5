@@ -181,6 +181,8 @@ private:
     float wind_css_w_ = 0;
     float wind_css_h_ = 0;
     float wind_time_ = 0;
+    int wind_active_ = 0;        // particles in use at this zoom
+    float wind_proj_scale_ = 0;  // previous frame's projection scale
     unsigned wind_seed_ = 0x9e3779b9u;
     Camera wind_prev_camera_{};
     bool wind_prev_valid_ = false;
