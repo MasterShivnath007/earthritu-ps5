@@ -157,25 +157,28 @@ private:
     Mesh coastline_mesh_;
     int coastline_vertices_ = 0;
 
-    // Streaks live in screen space: CSS pixels on a 1080-tall design canvas,
-    // so their size and density never change with zoom or resolution.
+    // A streak is a point on the ground.  Everything screen-space (where it is
+    // drawn, how long it looks) is derived from the frame's own camera.
     static constexpr int kWindTrail = 8;
     struct Particle {
-        float x = 0, y = 0;         // CSS px, newest point
+        double lat = 0, lon = 0;  // ground-locked, the only position stored
         float age = 0, life = 1;
+        float fade = 0;           // 0..1 alpha envelope (120 ms in/out)
+        float speed = 0;          // m/s, drives length and brightness
         float gust = 1;
         float phase = 0;
-        float speed = 0;
-        float alpha = 0;
-        float record = 0;
-        float trail[kWindTrail * 2] = {};  // newest first
+        uint32_t rank = 0;        // stable priority for culling
+        bool live = false;
+        bool dying = false;
     };
     struct WindVertex {
         float x, y;      // CSS px
         float nx, ny;    // unit normal, for the glow pass expansion
         uint8_t r, g, b, a;
     };
-    std::vector<Particle> particles_;
+    std::vector<Particle> particles_;  // pre-allocated pool
+    int wind_live_ = 0;
+    double wind_motion_ = 0.0;
     std::vector<WindVertex> wind_vertices_;
     std::vector<uint32_t> wind_indices_;
     float wind_css_w_ = 0;
@@ -183,6 +186,7 @@ private:
     float wind_time_ = 0;
     int wind_active_ = 0;        // particles in use at this zoom
     double wind_prev_height_ = 0;  // previous frame's camera height (the zoom)
+    double wind_prev_heading_ = 0.0;
     unsigned wind_seed_ = 0x9e3779b9u;
     Camera wind_prev_camera_{};
     bool wind_prev_valid_ = false;

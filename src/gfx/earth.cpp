@@ -1405,244 +1405,272 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     if (!wind_valid_ || !wind_visible_ || dt <= 0) return;
     dt = std::min(dt, 0.05f);
     wind_time_ += dt;
+    const bool frozen = std::getenv("NIMBUS_WIND_FREEZE") != nullptr;
 
-    // CSS space: a 1080-tall design canvas, so a streak is the same apparent
-    // size on a 1080p panel and on a 4K one.
+    // CSS space: a 1080-tall design canvas, so the size and density are the
+    // same on a 1080p panel and on a 4K one.
     const float css_scale = std::max(0.25f, camera.viewport_h / 1080.0f);
     const float css_w = camera.viewport_w / css_scale;
     const float css_h = 1080.0f;
 
-    // Density follows the zoom a little: +10 % hard in, +30 % fully out.  The
-    // allocation covers the widest case; only the active count moves.
-    const float log_h = std::log(std::max(1.0f, static_cast<float>(camera.height)));
-    const float t_in = std::clamp((std::log(24000000.0f) - log_h) /
-                                      (std::log(24000000.0f) - std::log(1000000.0f)),
-                                  0.0f, 1.0f);
-    const float density_scale = 2.00f - 0.90f * t_in;
-    const int capacity = std::min(
-        kWindMax, static_cast<int>(std::lround(css_w * css_h / 3200.0f * 2.00f)));
-    const int wanted = std::clamp(
-        static_cast<int>(std::lround(css_w * css_h / 3200.0f * density_scale)), 16,
-        std::max(16, capacity));
+    // Deg per CSS px at this altitude: the advection scale, so a m/s maps to
+    // the same on-screen speed at every zoom.
+    const double eye = std::max(static_cast<double>(camera.eye.length()),
+                                static_cast<double>(kEarthRadius));
+    const double horizon_deg = std::clamp(2.0 * std::acos(kEarthRadius / eye) / kDeg, 4.0, 180.0);
+    const float deg_per_px = static_cast<float>(horizon_deg / std::max(1.0f, css_h));
 
-    if (static_cast<int>(particles_.size()) != capacity ||
-        std::fabs(css_w - wind_css_w_) > 2.0f) {
-        // Viewport changed: rebuild the population at its widest for this size.
+    const float cell_px = 64.0f;
+    const int grid_cols = std::max(1, static_cast<int>(std::ceil(css_w * 1.16f / cell_px)));
+    const int grid_rows = std::max(1, static_cast<int>(std::ceil(css_h * 1.16f / cell_px)));
+    const int target_total = static_cast<int>(std::lround(grid_cols * grid_rows * 1.3f));
+    const int capacity = std::min(kWindMax, std::max(32, target_total));
+    if (static_cast<int>(particles_.size()) != capacity) {
         particles_.assign(static_cast<size_t>(capacity), Particle{});
-        wind_css_w_ = css_w;
-        wind_css_h_ = css_h;
-        wind_active_ = 0;
-        const int cols = std::max(1, static_cast<int>(std::ceil(std::sqrt(capacity))));
-        const int rows = (capacity + cols - 1) / cols;
-        for (int i = 0; i < capacity; ++i) {
-            Particle &p = particles_[static_cast<size_t>(i)];
-            p.x = ((i % cols) + wind_unit(wind_seed_)) / cols * css_w;
-            p.y = ((i / cols) + wind_unit(wind_seed_)) / rows * css_h;
-            p.age = wind_unit(wind_seed_) * 2.0f;
+        wind_live_ = 0;
+    }
+
+    // Camera motion drives the replacement budget: a fast gesture has to be
+    // able to refresh half the pool in a frame or two.
+    const double now_height = std::max(1.0, static_cast<double>(camera.height));
+    const double zoom_ratio = wind_prev_height_ > 0.0 ? wind_prev_height_ / now_height : 1.0;
+    const float zoom_rate = static_cast<float>(std::fabs(1.0 - zoom_ratio));
+    const float turn_rate = static_cast<float>(
+        std::fabs(std::remainder(static_cast<double>(camera.heading) - wind_prev_heading_, 2 * kPi)));
+    const float motion = std::clamp(zoom_rate * 20.0f + turn_rate * 1.5f, 0.0f, 1.0f);
+    wind_motion_ = motion;
+    const int budget = std::max(8, static_cast<int>(capacity * (0.10f + 0.40f * motion)));
+
+    // ---------------------------------------------------------------- advect
+    for (Particle &p : particles_) {
+        if (!p.live) continue;
+        if (!p.dying) {
+            float u = 0, v = 0;
+            if (!frozen && weather_.wind_at(p.lat, p.lon, u, v)) {
+                const float gust = p.gust * (1.0f + 0.10f * std::sin(wind_time_ * 0.7f + p.phase));
+                const float su = u * gust;
+                const float sv = v * gust;
+                p.speed = std::sqrt(su * su + sv * sv);
+                if (p.speed >= 0.3f) {
+                    // Ground-locked motion: lat/lon only.  The scale keeps the
+                    // on-screen speed at about 4 px/s per m/s at any zoom.
+                    const double step = kWindPxPerMs * deg_per_px * dt;
+                    p.lat += sv * step;
+                    p.lon += su * step / std::max(0.2, std::cos(p.lat * kDeg));
+                    if (p.lat > 89.0) p.lat = 89.0;
+                    if (p.lat < -89.0) p.lat = -89.0;
+                    if (p.lon > 180.0) p.lon -= 360.0;
+                    if (p.lon < -180.0) p.lon += 360.0;
+                }
+            } else {
+                p.speed = 0;
+            }
+            p.age += dt;
+            if (p.age >= p.life) p.dying = true;
+        }
+        // 120 ms envelope, so a birth or a death is not an event.
+        const float step = dt / 0.12f;
+        p.fade = std::clamp(p.fade + (p.dying ? -step : step), 0.0f, 1.0f);
+        if (p.dying && p.fade <= 0.0f) {
+            p.live = false;
+            p.fade = 0.0f;
+        }
+    }
+
+    // ------------------------------------------------------- occupancy grid
+    // 64 px cells over the viewport plus an 8 % margin, counted from this
+    // frame's projection: the population is measured in screen space, which is
+    // what "uniform density" means.
+    const float cell = cell_px;
+    const float margin_x = css_w * 0.08f;
+    const float margin_y = css_h * 0.08f;
+    const int cols = grid_cols;
+    const int rows = grid_rows;
+    const int cells = std::max(1, cols * rows);
+    static std::vector<int> counts;
+    static std::vector<int> order;
+    counts.assign(static_cast<size_t>(cells), 0);
+    order.clear();
+
+    struct Projected {
+        float x = 0, y = 0;
+        bool ok = false;
+        int cell = -1;
+    };
+    static std::vector<Projected> proj;
+    proj.assign(particles_.size(), Projected{});
+
+    auto project_particle = [&](const Particle &p, Projected &out) {
+        const Vec3 world = latlon_to_unit(p.lat, p.lon) * static_cast<float>(kEarthRadius);
+        float sx = 0, sy = 0;
+        if (!camera.visible(world) || !camera.project(world, sx, sy)) {
+            out.ok = false;
+            return;
+        }
+        out.x = sx / css_scale;
+        out.y = sy / css_scale;
+        if (out.x < -margin_x || out.y < -margin_y || out.x > css_w + margin_x ||
+            out.y > css_h + margin_y) {
+            out.ok = false;
+            return;
+        }
+        const int cx = std::clamp(static_cast<int>((out.x + margin_x) / cell), 0, cols - 1);
+        const int cy = std::clamp(static_cast<int>((out.y + margin_y) / cell), 0, rows - 1);
+        out.cell = cy * cols + cx;
+        out.ok = true;
+    };
+
+    for (size_t i = 0; i < particles_.size(); ++i) {
+        Particle &p = particles_[i];
+        if (!p.live) continue;
+        project_particle(p, proj[i]);
+        if (!proj[i].ok) {
+            // Off the globe, off the screen, or behind it: retire it, do not
+            // leave it hanging where the map used to be.
+            p.dying = true;
+            continue;
+        }
+        if (!p.dying) ++counts[static_cast<size_t>(proj[i].cell)];
+    }
+
+    // --------------------------------------------------- population control
+    const double target_per_cell = 1.3;
+
+    int spawned = 0;
+    int killed = 0;
+
+    // Over-full cells: fade the excess out, lowest stable priority first.
+    for (int c = 0; c < cells && killed < budget; ++c) {
+        int count = counts[static_cast<size_t>(c)];
+        if (count <= std::ceil(target_per_cell * 1.3)) continue;
+        order.clear();
+        for (size_t i = 0; i < particles_.size(); ++i) {
+            const Particle &p = particles_[i];
+            if (!p.live || p.dying || !proj[i].ok || proj[i].cell != c) continue;
+            order.push_back(static_cast<int>(i));
+        }
+        std::sort(order.begin(), order.end(), [&](int a, int b) {
+            return particles_[static_cast<size_t>(a)].rank >
+                   particles_[static_cast<size_t>(b)].rank;
+        });
+        for (int idx : order) {
+            if (killed >= budget) break;
+            if (count <= std::ceil(target_per_cell * 1.3)) break;
+            particles_[static_cast<size_t>(idx)].dying = true;
+            --count;
+            ++killed;
+        }
+        counts[static_cast<size_t>(c)] = count;
+    }
+
+    // Under-full cells: spawn the deficit at jittered points inside the cell,
+    // unprojected through THIS frame's camera.
+    for (int c = 0; c < cells && spawned < budget; ++c) {
+        int count = counts[static_cast<size_t>(c)];
+        const int floor_count = static_cast<int>(std::floor(target_per_cell * 0.8));
+        if (count >= floor_count) continue;
+        const int cx = c % cols;
+        const int cy = c / cols;
+        for (int k = 0; k < floor_count - count && spawned < budget; ++k) {
+            const float sx = (cx + wind_unit(wind_seed_)) * cell - margin_x;
+            const float sy = (cy + wind_unit(wind_seed_)) * cell - margin_y;
+            double lat = 0, lon = 0;
+            if (!ground_latlon(camera, sx, sy, css_w, css_h, lat, lon)) continue;
+            // Free slot from the pool.
+            int slot = -1;
+            for (size_t i = 0; i < particles_.size(); ++i) {
+                if (!particles_[i].live) {
+                    slot = static_cast<int>(i);
+                    break;
+                }
+            }
+            if (slot < 0) break;
+            Particle &p = particles_[static_cast<size_t>(slot)];
+            p = Particle{};
+            p.lat = lat;
+            p.lon = lon;
+            p.age = -wind_unit(wind_seed_) * 0.15f;  // stagger the fade-ins
             p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
             p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
             p.phase = wind_unit(wind_seed_) * 6.2831853f;
-            for (int k = 0; k < kWindTrail; ++k) {
-                p.trail[k * 2] = p.x;
-                p.trail[k * 2 + 1] = p.y;
-            }
+            p.rank = wind_random(wind_seed_);
+            p.live = true;
+            p.dying = false;
+            p.fade = 0.0f;
+            p.speed = 0.0f;
+            project_particle(p, proj[static_cast<size_t>(slot)]);
+            if (proj[static_cast<size_t>(slot)].ok) ++counts[static_cast<size_t>(c)];
+            ++spawned;
         }
+        counts[static_cast<size_t>(c)] = counts[static_cast<size_t>(c)];
     }
-    // Grow by switching dormant particles on (they fade in); shrink by giving
-    // the surplus a short life so the layer thins out instead of popping.
-    if (wanted > wind_active_) {
-        for (int i = wind_active_; i < wanted; ++i) {
-            Particle &p = particles_[static_cast<size_t>(i)];
-            p.age = 0;
-            p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
-            for (int k = 0; k < kWindTrail; ++k) {
-                p.trail[k * 2] = p.x;
-                p.trail[k * 2 + 1] = p.y;
-            }
-        }
-    } else if (wanted < wind_active_) {
-        for (int i = wanted; i < wind_active_; ++i) {
-            Particle &p = particles_[static_cast<size_t>(i)];
-            p.life = std::min(p.life, p.age + 0.3f);
-        }
+    wind_live_ = 0;
+    for (const Particle &p : particles_) {
+        if (p.live) ++wind_live_;
     }
-    wind_active_ = wanted;
 
-    // Occupancy grid: keep convergence zones from piling particles up.
-    constexpr int kCells = 24;
-    std::array<uint16_t, kCells * kCells> occupied{};
-    for (int i = 0; i < wind_active_; ++i) {
-        const Particle &p = particles_[static_cast<size_t>(i)];
-        const int cx = std::clamp(static_cast<int>(p.x / css_w * kCells), 0, kCells - 1);
-        const int cy = std::clamp(static_cast<int>(p.y / css_h * kCells), 0, kCells - 1);
-        ++occupied[static_cast<size_t>(cy * kCells + cx)];
-    }
-    const float mean = wind_active_ > 0 ? static_cast<float>(wind_active_) / (kCells * kCells) : 0.0f;
-
-    auto respawn = [&](Particle &p) {
-        float x = wind_unit(wind_seed_) * css_w;
-        float y = wind_unit(wind_seed_) * css_h;
-        // Land on the globe, not in the black: a streak born over space is
-        // invisible until it dies, which is the empty band that used to appear
-        // around the field.
-        for (int attempt = 0; attempt < 8; ++attempt) {
-            double lat = 0, lon = 0;
-            if (!ground_latlon(camera, x, y, css_w, css_h, lat, lon)) {
-                x = wind_unit(wind_seed_) * css_w;
-                y = wind_unit(wind_seed_) * css_h;
-                continue;
+    // ------------------------------------------------------------- harness
+    if (std::getenv("NIMBUS_WIND_TEST")) {
+        static int tick = 0;
+        if ((tick++ % 15) == 0) {
+            // Ground-lock: the drawn position must be this frame's projection.
+            float max_err = 0.0f;
+            float len_min = 1e9f;
+            float len_max = 0.0f;
+            int sampled = 0;
+            for (size_t i = 0; i < particles_.size(); ++i) {
+                const Particle &p = particles_[i];
+                if (!p.live || p.dying || !proj[i].ok) continue;
+                Projected again;
+                project_particle(p, again);
+                const float err = std::sqrt((again.x - proj[i].x) * (again.x - proj[i].x) +
+                                            (again.y - proj[i].y) * (again.y - proj[i].y));
+                max_err = std::max(max_err, err);
+                const float len = std::clamp(16.0f + 4.0f * p.speed, 14.0f, 48.0f);
+                len_min = std::min(len_min, len);
+                len_max = std::max(len_max, len);
+                ++sampled;
             }
-            const int cx = std::clamp(static_cast<int>(x / css_w * kCells), 0, kCells - 1);
-            const int cy = std::clamp(static_cast<int>(y / css_h * kCells), 0, kCells - 1);
-            if (occupied[static_cast<size_t>(cy * kCells + cx)] <= mean * 2.5f) break;
-            x = wind_unit(wind_seed_) * css_w;
-            y = wind_unit(wind_seed_) * css_h;
-        }
-        p.x = x;
-        p.y = y;
-        p.age = 0;
-        p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
-        p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
-        p.phase = wind_unit(wind_seed_) * 6.2831853f;
-        p.record = 0;
-        for (int k = 0; k < kWindTrail; ++k) {
-            p.trail[k * 2] = p.x;
-            p.trail[k * 2 + 1] = p.y;
-        }
-    };
-
-    // Attach to the ground when the view rotates or slides, but not while the
-    // zoom is changing: re-projecting through a wider camera pulls the whole
-    // population toward the centre, which is the rectangle of stale streaks
-    // that used to hang around after a quick zoom-out.
-    // This camera zooms by moving in and out, not by changing the field of
-    // view: the height is the only honest zoom signal (using tan_half_fov made
-    // every ratio exactly 1.0, so the cross-fade below never ran).
-    const double height_now = std::max(1.0, static_cast<double>(camera.height));
-    const double zoom_ratio =
-        wind_prev_height_ > 0.0 ? wind_prev_height_ / height_now : 1.0;
-    const bool camera_moved =
-        wind_prev_valid_ &&
-        (std::fabs(camera.eye.x - wind_prev_camera_.eye.x) > 0.5f ||
-         std::fabs(camera.eye.y - wind_prev_camera_.eye.y) > 0.5f ||
-         std::fabs(camera.eye.z - wind_prev_camera_.eye.z) > 0.5f ||
-         std::fabs(camera.forward.x - wind_prev_camera_.forward.x) > 1e-5f ||
-         std::fabs(camera.forward.y - wind_prev_camera_.forward.y) > 1e-5f ||
-         std::fabs(camera.forward.z - wind_prev_camera_.forward.z) > 1e-5f ||
-         std::fabs(camera.true_up.x - wind_prev_camera_.true_up.x) > 1e-5f ||
-         std::fabs(camera.true_up.y - wind_prev_camera_.true_up.y) > 1e-5f ||
-         std::fabs(camera.true_up.z - wind_prev_camera_.true_up.z) > 1e-5f);
-    // While the zoom is moving the population stays in screen space: moving it
-    // with the map is what packs it into a shrinking patch and leaves the rest
-    // of the globe empty.  A slice is recycled each frame instead, so the wind
-    // is re-sampled under the new view and new streaks appear everywhere at
-    // once.  Panning and rotating still attach to the ground, where that is
-    // exact.
-    const bool zooming = wind_prev_height_ > 0.0 && std::fabs(zoom_ratio - 1.0) > 0.002;
-    if (camera_moved && zooming) {
-        const int slice = std::min(
-            std::max(1, wind_active_ / 4),
-            static_cast<int>(static_cast<float>(wind_active_) * dt * 2.0f) + 1);
-        for (int i = 0; i < slice; ++i) {
-            const unsigned pick = wind_random(wind_seed_) % static_cast<unsigned>(wind_active_);
-            respawn(particles_[pick]);
-        }
-    } else if (camera_moved) {
-        auto reattach = [&](std::vector<Particle> &list, bool live) {
-            for (Particle &p : list) {
-                double lat = 0, lon = 0;
-                const bool has_point =
-                    ground_latlon(wind_prev_camera_, p.x, p.y, css_w, css_h, lat, lon);
-                const Vec3 world = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
-                float sx = 0, sy = 0;
-                if (!has_point || !camera.visible(world) || !camera.project(world, sx, sy)) {
-                    if (live) {
-                        respawn(p);
-                    } else {
-                        p.age = p.life;
+            // Density: 4x4 over the viewport, compared with the target.
+            int quad[4][4] = {{0}};
+            for (size_t i = 0; i < particles_.size(); ++i) {
+                if (!particles_[i].live || particles_[i].dying || !proj[i].ok) continue;
+                const int qx = std::clamp(static_cast<int>(proj[i].x / css_w * 4.0f), 0, 3);
+                const int qy = std::clamp(static_cast<int>(proj[i].y / css_h * 4.0f), 0, 3);
+                ++quad[qy][qx];
+            }
+            int ground_quads = 0;
+            for (int qy = 0; qy < 4; ++qy) {
+                for (int qx = 0; qx < 4; ++qx) {
+                    double qlat = 0, qlon = 0;
+                    if (ground_latlon(camera, (qx + 0.5f) * css_w * 0.25f,
+                                      (qy + 0.5f) * css_h * 0.25f, css_w, css_h, qlat, qlon)) {
+                        ++ground_quads;
                     }
-                    continue;
-                }
-                const float nx = sx / css_scale;
-                const float ny = sy / css_scale;
-                const float dx = nx - p.x;
-                const float dy = ny - p.y;
-                p.x = nx;
-                p.y = ny;
-                for (int k = 0; k < kWindTrail; ++k) {
-                    p.trail[k * 2] += dx;
-                    p.trail[k * 2 + 1] += dy;
                 }
             }
-        };
-        reattach(particles_, true);
+            const double quad_target = ground_quads > 0 ? wind_live_ / ground_quads : 0.0;
+            double worst = 0.0;
+            std::fprintf(stderr, "[wind] live=%d spawned=%d killed=%d motion=%.2f h=%.0f\n",
+                         wind_live_, spawned, killed, motion, camera.height / 1000.0);
+            for (int qy = 0; qy < 4; ++qy) {
+                std::fprintf(stderr, "[wind] ");
+                for (int qx = 0; qx < 4; ++qx) {
+                    const double ratio = quad_target > 0 ? quad[qy][qx] / quad_target : 1.0;
+                    worst = std::max(worst, std::fabs(ratio - 1.0));
+                    std::fprintf(stderr, "%5d(%3.0f%%)", quad[qy][qx], ratio * 100.0);
+                }
+                std::fprintf(stderr, "\n");
+            }
+            std::fprintf(stderr, "[wind] lock=%.3fpx len=%.0f..%.0f sampled=%d worst_quad=%.0f%%\n",
+                         max_err, sampled ? len_min : 0.0f, len_max, sampled, worst * 100.0);
+        }
     }
+
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
-    wind_prev_height_ = height_now;
-
-    const float bearing = static_cast<float>(camera.heading);
-    const float cos_b = std::cos(-bearing);
-    const float sin_b = std::sin(-bearing);
-
-    for (size_t index = 0; index < particles_.size(); ++index) {
-        Particle &p = particles_[index];
-        const bool live = static_cast<int>(index) < wind_active_;
-        double lat = 0, lon = 0;
-        float u = 0, v = 0;
-        const bool has_ground = ground_latlon(camera, p.x, p.y, css_w, css_h, lat, lon);
-        if (has_ground) weather_.wind_at(lat, lon, u, v);
-
-        const float gust = p.gust * (1.0f + 0.1f * std::sin(wind_time_ * 0.7f + p.phase));
-        const float su = u * gust;
-        const float sv = v * gust;
-        const float speed = std::sqrt(su * su + sv * sv);
-        p.speed = speed;
-
-        if (!has_ground || speed < kWindMinSpeed) {
-            p.alpha = 0;
-            p.age += dt;
-        } else {
-            // Screen-space advection.  Mercator is conformal, so no cos(lat).
-            const float dx_raw = su * kWindPxPerMs * dt;
-            const float dy_raw = -sv * kWindPxPerMs * dt;
-            const float dx = dx_raw * cos_b - dy_raw * sin_b;
-            const float dy = dx_raw * sin_b + dy_raw * cos_b;
-            p.x += dx;
-            p.y += dy;
-
-            const float length = std::clamp(16.0f + 4.0f * speed, 14.0f, 48.0f);
-            const float step = std::max(1.2f, length / (kWindTrail - 1));
-            p.record += std::sqrt(dx * dx + dy * dy);
-            if (p.record >= step) {
-                p.record = 0;
-                for (int k = kWindTrail - 1; k > 0; --k) {
-                    p.trail[k * 2] = p.trail[(k - 1) * 2];
-                    p.trail[k * 2 + 1] = p.trail[(k - 1) * 2 + 1];
-                }
-                p.trail[0] = p.x;
-                p.trail[1] = p.y;
-            }
-            p.age += dt;
-        }
-
-        const float fade_in = std::clamp(p.age / 0.25f, 0.0f, 1.0f);
-        const float fade_out = std::min(1.0f, (p.life - p.age) / 0.5f);
-        const float fade = std::max(0.0f, std::min(fade_in, fade_out));
-        const float bright = 0.55f + 0.45f * std::clamp(speed / 20.0f, 0.0f, 1.0f);
-        p.alpha = (!has_ground || speed < kWindMinSpeed) ? 0.0f : fade * bright;
-
-        if (p.age >= p.life) {
-            if (live) {
-                respawn(p);
-            } else {
-                p.alpha = 0;  // retired: wait here until the density grows again
-            }
-        } else if (live && (p.x < -24.0f || p.y < -24.0f || p.x > css_w + 24.0f ||
-                            p.y > css_h + 24.0f)) {
-            respawn(p);
-        }
-    }
+    wind_prev_height_ = now_height;
+    wind_prev_heading_ = camera.heading;
 }
 
 void EarthRenderer::draw_wind(const Camera &camera, float dt) {
@@ -1714,95 +1742,134 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     constexpr int kTailColor[3] = {0xBF, 0xEF, 0xFF};
 
     auto append_streak = [&](const Particle &p) {
-        if (p.alpha <= 0.01f) {
-            // Keep the vertex slots so one index buffer serves every frame.
+        constexpr int kPts = kWindTrail;
+        const float speed = std::isfinite(p.speed) ? p.speed : 0.0f;
+        const float len = std::clamp(16.0f + 4.0f * speed, 14.0f, 48.0f);
+        const float alpha_env = p.fade;
+
+        auto collapse = [&]() {
             for (int k = 0; k < kVertsPerStreak; ++k) {
                 wind_vertices_.push_back(WindVertex{0, 0, 0, 0, 0, 0, 0, 0});
             }
+        };
+        if (!p.live || alpha_env <= 0.01f) {
+            collapse();
             return;
         }
-        // Point 0 is the live position, not the last recorded one, and the end
-        // of the trail is clipped to exactly the speed-scaled length.  Without
-        // the clip the tail jumped a whole recorded step each time a point was
-        // added, which read as the tail blinking.
-        const float target_len = std::clamp(16.0f + 4.0f * p.speed, 14.0f, 48.0f);
-        float pts[kWindTrail * 2];
-        pts[0] = p.x;
-        pts[1] = p.y;
-        int count = 1;
-        float travelled = 0.0f;
-        for (int k = 0; k < kWindTrail - 1 && count < kWindTrail; ++k) {
-            const float ax = pts[(count - 1) * 2];
-            const float ay = pts[(count - 1) * 2 + 1];
-            const float bx = p.trail[k * 2];
-            const float by = p.trail[k * 2 + 1];
-            const float seg = std::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-            if (seg < 1e-3f) continue;
-            if (travelled + seg >= target_len) {
-                const float t = (target_len - travelled) / seg;
-                pts[count * 2] = ax + (bx - ax) * t;
-                pts[count * 2 + 1] = ay + (by - ay) * t;
-                ++count;
-                break;
+        const Vec3 world = latlon_to_unit(p.lat, p.lon) * static_cast<float>(kEarthRadius);
+        float sx = 0, sy = 0;
+        if (!camera.visible(world) || !camera.project(world, sx, sy)) {
+            collapse();
+            return;
+        }
+        float hx = sx / css_scale;
+        float hy = sy / css_scale;
+
+        // The tail is built in screen space every frame: step backwards along
+        // the local flow, re-reading the direction as we go, so it bends with
+        // the field and is exactly L px long at every zoom.
+        float pts[kPts * 2];
+        pts[0] = hx;
+        pts[1] = hy;
+        const float step_px = len / (kPts - 1);
+        float dir_x = 0, dir_y = 0;
+        bool have_dir = false;
+        for (int i = 1; i < kPts; ++i) {
+            const bool resample = (i % 2) == 1 || !have_dir;
+            if (resample) {
+                double tlat = 0, tlon = 0;
+                float tu = 0, tv = 0;
+                if (!ground_latlon(camera, hx, hy, css_w, css_h, tlat, tlon) ||
+                    !weather_.wind_at(tlat, tlon, tu, tv)) {
+                    break;
+                }
+                const double cos_lat = std::max(0.2, std::cos(tlat * kDeg));
+                const Vec3 a = latlon_to_unit(tlat, tlon) * static_cast<float>(kEarthRadius);
+                const Vec3 b = latlon_to_unit(tlat + tv * 0.05,
+                                              tlon + tu * 0.05 / cos_lat) *
+                               static_cast<float>(kEarthRadius);
+                float ax = 0, ay = 0, bx = 0, by = 0;
+                if (!camera.project(a, ax, ay) || !camera.project(b, bx, by)) break;
+                const float dx = bx - ax;
+                const float dy = by - ay;
+                const float mag = std::sqrt(dx * dx + dy * dy);
+                if (mag < 1e-4f) break;
+                dir_x = dx / mag;
+                dir_y = dy / mag;
+                have_dir = true;
             }
-            pts[count * 2] = bx;
-            pts[count * 2 + 1] = by;
-            ++count;
-            travelled += seg;
+            hx -= dir_x * step_px;
+            hy -= dir_y * step_px;
+            pts[i * 2] = hx;
+            pts[i * 2 + 1] = hy;
         }
-        while (count < kWindTrail) {
-            pts[count * 2] = pts[(count - 1) * 2];
-            pts[count * 2 + 1] = pts[(count - 1) * 2 + 1];
-            ++count;
+        // Remaining slots repeat the last point (zero-length, invisible).
+        int built = 1;
+        while (built < kPts) {
+            ++built;
+            const int last = built - 1;
+            if (pts[last * 2] == 0.0f && pts[last * 2 + 1] == 0.0f) {
+                pts[last * 2] = pts[(last - 1) * 2];
+                pts[last * 2 + 1] = pts[(last - 1) * 2 + 1];
+            }
         }
-        float nx[kWindTrail] = {0};
-        float ny[kWindTrail] = {0};
-        for (int i = 0; i < kWindTrail; ++i) {
+
+        constexpr int kHeadColor[3] = {0xF4, 0xFE, 0xFF};
+        constexpr int kTailColor[3] = {0xBF, 0xEF, 0xFF};
+
+        float nx[kPts] = {0};
+        float ny[kPts] = {0};
+        for (int i = 0; i < kPts; ++i) {
             const int prev = std::max(0, i - 1);
-            const int next = std::min(kWindTrail - 1, i + 1);
+            const int next = std::min(kPts - 1, i + 1);
             const float tx = pts[prev * 2] - pts[next * 2];
             const float ty = pts[prev * 2 + 1] - pts[next * 2 + 1];
-            const float len = std::sqrt(tx * tx + ty * ty);
-            if (len > 1e-3f) {
-                nx[i] = -ty / len;
-                ny[i] = tx / len;
+            const float l = std::sqrt(tx * tx + ty * ty);
+            if (l > 1e-3f) {
+                nx[i] = -ty / l;
+                ny[i] = tx / l;
             }
         }
-        for (int i = 0; i < kWindTrail; ++i) {
-            const float t = static_cast<float>(i) / (kWindTrail - 1);
+        const float bright = 0.55f + 0.45f * std::clamp(speed / 20.0f, 0.0f, 1.0f);
+        for (int i = 0; i < kPts; ++i) {
+            const float t = static_cast<float>(i) / (kPts - 1);
             const float width = (kWindHeadWidth + (kWindTailWidth - kWindHeadWidth) * t) * 0.5f;
-            const float a = (kWindHeadAlpha * (1.0f - t)) * p.alpha;
-            const uint8_t r = static_cast<uint8_t>(kHeadColor[0] + (kTailColor[0] - kHeadColor[0]) * t);
-            const uint8_t g = static_cast<uint8_t>(kHeadColor[1] + (kTailColor[1] - kHeadColor[1]) * t);
-            const uint8_t b = static_cast<uint8_t>(kHeadColor[2] + (kTailColor[2] - kHeadColor[2]) * t);
+            const float a = (kWindHeadAlpha * (1.0f - t)) * alpha_env * bright;
+            const uint8_t r =
+                static_cast<uint8_t>(kHeadColor[0] + (kTailColor[0] - kHeadColor[0]) * t);
+            const uint8_t g =
+                static_cast<uint8_t>(kHeadColor[1] + (kTailColor[1] - kHeadColor[1]) * t);
+            const uint8_t b =
+                static_cast<uint8_t>(kHeadColor[2] + (kTailColor[2] - kHeadColor[2]) * t);
             const uint8_t alpha = static_cast<uint8_t>(std::clamp(a, 0.0f, 1.0f) * 255.0f);
             wind_vertices_.push_back(WindVertex{pts[i * 2] + nx[i] * width,
-                                                pts[i * 2 + 1] + ny[i] * width, nx[i], ny[i],
-                                                r, g, b, alpha});
+                                                pts[i * 2 + 1] + ny[i] * width, nx[i], ny[i], r,
+                                                g, b, alpha});
             wind_vertices_.push_back(WindVertex{pts[i * 2] - nx[i] * width,
-                                                pts[i * 2 + 1] - ny[i] * width, -nx[i], -ny[i],
-                                                r, g, b, alpha});
+                                                pts[i * 2 + 1] - ny[i] * width, -nx[i], -ny[i], r,
+                                                g, b, alpha});
         }
-        // Rounded head: a fan over the first half disc of the head width.
+        // Rounded head.
         const float head_radius = kWindHeadWidth * 0.5f;
-        const float hx = p.x;
-        const float hy = p.y;
-        const float dxn = p.x - pts[2];
-        const float dyn = p.y - pts[3];
+        const float dxn = pts[0] - pts[2];
+        const float dyn = pts[1] - pts[3];
         const float dlen = std::max(1e-3f, std::sqrt(dxn * dxn + dyn * dyn));
         const float dirx = dxn / dlen;
         const float diry = dyn / dlen;
-        const uint8_t head_a = static_cast<uint8_t>(
-            std::clamp(kWindHeadAlpha * p.alpha, 0.0f, 1.0f) * 255.0f);
-        wind_vertices_.push_back(WindVertex{hx, hy, 0, 0, static_cast<uint8_t>(kHeadColor[0]),
+        const uint8_t head_a =
+            static_cast<uint8_t>(std::clamp(kWindHeadAlpha * alpha_env * bright, 0.0f, 1.0f) *
+                                 255.0f);
+        wind_vertices_.push_back(WindVertex{pts[0], pts[1], 0, 0,
+                                            static_cast<uint8_t>(kHeadColor[0]),
                                             static_cast<uint8_t>(kHeadColor[1]),
                                             static_cast<uint8_t>(kHeadColor[2]), head_a});
         for (int i = 0; i <= 4; ++i) {
             const float ang = 3.14159265f * static_cast<float>(i) / 4.0f;
             const float ox = dirx * std::sin(ang) + nx[0] * std::cos(ang);
             const float oy = diry * std::sin(ang) + ny[0] * std::cos(ang);
-            wind_vertices_.push_back(WindVertex{hx + ox * head_radius, hy + oy * head_radius, ox,
-                                                oy, static_cast<uint8_t>(kHeadColor[0]),
+            wind_vertices_.push_back(WindVertex{pts[0] + ox * head_radius,
+                                                pts[1] + oy * head_radius, ox, oy,
+                                                static_cast<uint8_t>(kHeadColor[0]),
                                                 static_cast<uint8_t>(kHeadColor[1]),
                                                 static_cast<uint8_t>(kHeadColor[2]),
                                                 static_cast<uint8_t>(head_a * 0.55f)});
