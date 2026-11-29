@@ -1372,6 +1372,13 @@ constexpr float kWindGlowAlpha = 0.25f;
 // All sizes are CSS pixels on the 1080-tall design canvas, so they look the
 // same on a 1080p panel and on a 4K one.  Wind speeds are m/s (km/h in the
 // comments) because the field is m/s; the shape uses a normalised t.
+// Contrast on bright ground.  Upward contrast is capped: on a #F7D92E field the
+// background already sits at luminance ~202 of 255, so white streaks can only
+// gain ~50 levels.  The readable contrast therefore comes from a dark edge, and
+// from a cool hue that complements the yellow.
+constexpr float kWindShadowWidth = 2.6f;    // px of dark edge around the core
+constexpr float kWindShadowAlpha = 0.80f;
+constexpr float kWindBrightTint[3] = {0.84f, 0.96f, 1.0f};  // cool white on yellow
 constexpr float kWindLookMinSpeed = 0.3f;    // 1 km/h   - below this: a dot
 constexpr float kWindLookMaxSpeed = 16.7f;   // 60 km/h  - saturated look
 constexpr float kWindLookMinLength = 5.0f;   // px at minSpeed
@@ -1388,6 +1395,27 @@ constexpr float kWindLookTintHigh[3] = {0.498f, 0.914f, 1.0f};  // bright cyan
 constexpr float kWindMinSpeed = 0.3f;
 
 // 0 at calm, 1 at the top of the look range, shaped so light winds still read.
+// Relative luminance of the temperature colour under a streak, from a small
+// table over the ramp: used to decide how much dark edge and cool tint it needs.
+// No framebuffer read.
+float wind_ground_luminance(float celsius) {
+    struct Stop {
+        float c;
+        float l;
+    };
+    static const Stop stops[] = {{-30, 0.020f}, {-20, 0.055f}, {-10, 0.180f}, {0, 0.430f},
+                                 {10, 0.680f},  {18, 0.760f},  {24, 0.720f},  {30, 0.560f},
+                                 {36, 0.330f},  {44, 0.120f},  {50, 0.040f}};
+    if (celsius <= stops[0].c) return stops[0].l;
+    for (size_t i = 1; i < sizeof(stops) / sizeof(stops[0]); ++i) {
+        if (celsius <= stops[i].c) {
+            const float t = (celsius - stops[i - 1].c) / (stops[i].c - stops[i - 1].c);
+            return stops[i - 1].l + (stops[i].l - stops[i - 1].l) * t;
+        }
+    }
+    return stops[sizeof(stops) / sizeof(stops[0]) - 1].l;
+}
+
 float wind_shape(float speed_ms) {
     const float t = std::clamp((speed_ms - kWindLookMinSpeed) /
                                    (kWindLookMaxSpeed - kWindLookMinSpeed),
@@ -1778,9 +1806,18 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         const float len = wind_lerp(kWindLookMinLength, kWindLookMaxLength, t);
         const float head_width = wind_lerp(kWindLookMinWidth, kWindLookMaxWidth, t);
         const float head_alpha = wind_lerp(kWindLookMinAlpha, kWindLookMaxAlpha, t);
-        const float tint[3] = {wind_lerp(kWindLookTintLow[0], kWindLookTintHigh[0], t),
-                               wind_lerp(kWindLookTintLow[1], kWindLookTintHigh[1], t),
-                               wind_lerp(kWindLookTintLow[2], kWindLookTintHigh[2], t)};
+        float tint[3] = {wind_lerp(kWindLookTintLow[0], kWindLookTintHigh[0], t),
+                         wind_lerp(kWindLookTintLow[1], kWindLookTintHigh[1], t),
+                         wind_lerp(kWindLookTintLow[2], kWindLookTintHigh[2], t)};
+        if (weather_layer_ == 0 && weather_valid_) {
+            const float celsius = weather_.sample(p.lat, p.lon, weather_.temperature);
+            const float lum = wind_ground_luminance(celsius);
+            const float bright =
+                static_cast<float>(smoothstep(0.52, 0.72, lum));  // smooth, never a step
+            for (int c = 0; c < 3; ++c) {
+                tint[c] = wind_lerp(tint[c], kWindBrightTint[c], bright * 0.85f);
+            }
+        }
         const float alpha_env = p.fade;
 
         auto collapse = [&]() {

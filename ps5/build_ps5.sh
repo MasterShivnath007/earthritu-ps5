@@ -33,7 +33,7 @@ PY
 )
 app="$work/$title"
 out="$root/out"
-version=01.000.013
+version=01.000.014
 
 for path in "$template/Makefile" "$template/tooling/prospero-clang18" \
             "$template/runtime/libc.prx" "$sdk/bin/prospero-lld" \
