@@ -475,19 +475,8 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         glActiveTexture(GL_TEXTURE0);
     }
 
-    // A small, deterministic initial particle field.  The globe is the star of
-    // the show, so particles are deliberately sparse and fine.
-    std::mt19937 rng(0x51a7b00bu);
-    std::uniform_real_distribution<float> random(0.0f, 1.0f);
-    particles_.resize(14000);
-    for (auto &p : particles_) {
-        p.lat = std::asin(2.0f * random(rng) - 1.0f) / static_cast<float>(kDeg);
-        p.lon = random(rng) * 360.0f - 180.0f;
-        p.prev_lat = p.lat;
-        p.prev_lon = p.lon;
-        p.age = random(rng) * 4.0f;
-        p.life = 1.4f + random(rng) * 3.6f;
-    }
+    // The particle population is built on the first frame: its size follows the
+    // viewport, and the streaks live in CSS pixels rather than on the globe.
     ready_ = true;
     return true;
 }
@@ -1369,261 +1358,340 @@ bool EarthRenderer::line_mesh_ready() const {
     return border_mesh_.vertex_count > 0 || coastline_mesh_.vertex_count > 0;
 }
 
+namespace {
+
+// Streak look, in CSS pixels on a 1080-tall canvas.
+constexpr int kWindMax = 14000;
+constexpr float kWindPxPerMs = 4.0f;      // advection, px/s per m/s
+constexpr float kWindHeadWidth = 3.2f;
+constexpr float kWindTailWidth = 0.6f;
+constexpr float kWindHeadAlpha = 0.9f;
+constexpr float kWindGlowWidth = 6.0f;
+constexpr float kWindGlowAlpha = 0.25f;
+constexpr float kWindMinSpeed = 0.3f;
+
+uint32_t wind_random(unsigned &seed) {
+    seed = seed * 1664525u + 1013904223u;
+    return seed >> 8;
+}
+
+float wind_unit(unsigned &seed) { return (wind_random(seed) & 0xFFFF) / 65536.0f; }
+
+// Screen position -> ground lat/lon. False when the ray misses the globe.
+bool ground_latlon(const Camera &camera, float sx, float sy, float css_w, float css_h,
+                   double &lat, double &lon) {
+    const float ndc_x = (sx / css_w) * 2.0f - 1.0f;
+    const float ndc_y = 1.0f - (sy / css_h) * 2.0f;
+    const Vec3 d = camera.ray_direction(ndc_x, ndc_y);
+    const Vec3 o = camera.eye;
+    const double b = o.x * d.x + o.y * d.y + o.z * d.z;
+    const double c = static_cast<double>(o.x) * o.x + static_cast<double>(o.y) * o.y +
+                     static_cast<double>(o.z) * o.z - kEarthRadius * kEarthRadius;
+    const double disc = b * b - c;
+    if (disc < 0.0) return false;
+    const double t = -b - std::sqrt(disc);
+    if (t <= 0.0) return false;
+    const Vec3 hit(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t);
+    const double len = hit.length();
+    if (len < 1.0) return false;
+    lat = std::asin(std::clamp(static_cast<double>(hit.z) / len, -1.0, 1.0)) / kDeg;
+    lon = std::atan2(hit.y, hit.x) / kDeg;
+    return true;
+}
+
+}  // namespace
+
 void EarthRenderer::update_particles(float dt, const Camera &camera) {
     if (!wind_valid_ || !wind_visible_ || dt <= 0) return;
-    dt = std::min(dt, 0.1f);
+    dt = std::min(dt, 0.05f);
+    wind_time_ += dt;
 
-    // Streaks are born inside the visible ground box.  A fixed population spread
-    // over the whole planet is dense from orbit and almost empty at a city
-    // zoom, which is why the layer used to thin out as you zoomed in.
-    const GroundBox box = screen_ground_box(camera);
-    const double lat_span = std::max(2.0, box.lat_n - box.lat_s);
-    const double lon_span = std::max(2.0, box.lon_e - box.lon_w);
-    const double half_lon = lon_span * 0.5;
+    // CSS space: a 1080-tall design canvas, so a streak is the same apparent
+    // size on a 1080p panel and on a 4K one.
+    const float css_scale = std::max(0.25f, camera.viewport_h / 1080.0f);
+    const float css_w = camera.viewport_w / css_scale;
+    const float css_h = 1080.0f;
+    const int wanted = std::min(kWindMax, static_cast<int>(std::lround(css_w * css_h / 3200.0f)));
 
-    static uint32_t seed = 0x9e3779b9u;
-    auto next_random = [&]() {
-        seed = seed * 1664525u + 1013904223u;
-        return ((seed >> 8) & 0xFFFF) / 65536.0;
-    };
+    if (static_cast<int>(particles_.size()) != wanted ||
+        std::fabs(css_w - wind_css_w_) > 2.0f) {
+        const bool first = particles_.empty();
+        particles_.resize(static_cast<size_t>(wanted));
+        wind_css_w_ = css_w;
+        wind_css_h_ = css_h;
+        if (first || wanted > 0) {
+            // Stratified jitter: one candidate per cell, so the field starts
+            // even instead of clumping.
+            const int cols = std::max(1, static_cast<int>(std::ceil(std::sqrt(wanted))));
+            const int rows = (wanted + cols - 1) / cols;
+            for (int i = 0; i < wanted; ++i) {
+                Particle &p = particles_[static_cast<size_t>(i)];
+                p.x = ((i % cols) + wind_unit(wind_seed_)) / cols * css_w;
+                p.y = ((i / cols) + wind_unit(wind_seed_)) / rows * css_h;
+                p.age = 0;
+                p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
+                p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
+                p.phase = wind_unit(wind_seed_) * 6.2831853f;
+                p.record = 0;
+                for (int k = 0; k < kWindTrail; ++k) {
+                    p.trail[k * 2] = p.x;
+                    p.trail[k * 2 + 1] = p.y;
+                }
+            }
+        }
+    }
+
+    // Occupancy grid: keep convergence zones from piling particles up.
+    constexpr int kCells = 24;
+    std::array<uint16_t, kCells * kCells> occupied{};
+    for (const Particle &p : particles_) {
+        const int cx = std::clamp(static_cast<int>(p.x / css_w * kCells), 0, kCells - 1);
+        const int cy = std::clamp(static_cast<int>(p.y / css_h * kCells), 0, kCells - 1);
+        ++occupied[static_cast<size_t>(cy * kCells + cx)];
+    }
+    const float mean = particles_.empty()
+                           ? 0.0f
+                           : static_cast<float>(particles_.size()) / (kCells * kCells);
+
     auto respawn = [&](Particle &p) {
-        p.lat = static_cast<float>(box.lat_s + next_random() * lat_span);
-        p.lat = std::clamp(p.lat, -89.0f, 89.0f);
-        const double lon = box.lon_w + next_random() * lon_span;
-        p.lon = static_cast<float>(wrap_longitude(lon));
-        p.prev_lat = p.lat;
-        p.prev_lon = p.lon;
+        float x = wind_unit(wind_seed_) * css_w;
+        float y = wind_unit(wind_seed_) * css_h;
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            const int cx = std::clamp(static_cast<int>(x / css_w * kCells), 0, kCells - 1);
+            const int cy = std::clamp(static_cast<int>(y / css_h * kCells), 0, kCells - 1);
+            if (occupied[static_cast<size_t>(cy * kCells + cx)] <= mean * 2.5f) break;
+            x = wind_unit(wind_seed_) * css_w;
+            y = wind_unit(wind_seed_) * css_h;
+        }
+        p.x = x;
+        p.y = y;
         p.age = 0;
-        p.life = 1.8f + static_cast<float>(next_random()) * 3.4f;
+        p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
+        p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
+        p.phase = wind_unit(wind_seed_) * 6.2831853f;
+        p.record = 0;
+        for (int k = 0; k < kWindTrail; ++k) {
+            p.trail[k * 2] = p.x;
+            p.trail[k * 2 + 1] = p.y;
+        }
     };
 
-    // A zoom step changes the area the population has to fill.  Without this
-    // the old, tighter cloud of streaks hangs about for a few seconds while it
-    // dies off, so the density visibly sagged right after a zoom-out.
-    const bool rescatter =
-        last_lat_span_ > 1.0 && (lat_span / last_lat_span_ > 1.12 ||
-                                 last_lat_span_ / lat_span > 1.12);
-    last_lat_span_ = lat_span;
+    const float bearing = static_cast<float>(camera.heading);
+    const float cos_b = std::cos(-bearing);
+    const float sin_b = std::sin(-bearing);
 
-    for (auto &p : particles_) {
-        if (rescatter) {
-            respawn(p);
-            // Stagger the new lives so they do not all fade in together.
-            p.age = static_cast<float>(next_random()) * p.life * 0.8f;
-        }
-        float east = 0, north = 0;
-        const bool ok = weather_.wind_at(p.lat, p.lon, east, north);
-        p.prev_lat = p.lat;
-        p.prev_lon = p.lon;
-        if (!ok) {
-            p.age = p.life;
-        } else {
-            // Exaggerate the advection so the circulation is readable at globe
-            // scale; the direction and relative speed are from the real field.
-            const float time_scale = 9000.0f;
-            const double cos_lat = std::max(0.08, std::cos(p.lat * kDeg));
-            p.lat += north * time_scale * dt / static_cast<float>(kEarthRadius) /
-                     static_cast<float>(kDeg);
-            p.lon += east * time_scale * dt /
-                     static_cast<float>(kEarthRadius * cos_lat) / static_cast<float>(kDeg);
+    for (Particle &p : particles_) {
+        double lat = 0, lon = 0;
+        float u = 0, v = 0;
+        const bool has_ground = ground_latlon(camera, p.x, p.y, css_w, css_h, lat, lon);
+        if (has_ground) weather_.wind_at(lat, lon, u, v);
+
+        const float gust = p.gust * (1.0f + 0.1f * std::sin(wind_time_ * 0.7f + p.phase));
+        const float su = u * gust;
+        const float sv = v * gust;
+        const float speed = std::sqrt(su * su + sv * sv);
+        p.speed = speed;
+
+        if (!has_ground || speed < kWindMinSpeed) {
+            p.alpha = 0;
             p.age += dt;
-            if (p.lon > 180) p.lon -= 360;
-            if (p.lon < -180) p.lon += 360;
-            if (p.lat > 89) p.lat = 89;
-            if (p.lat < -89) p.lat = -89;
+        } else {
+            // Screen-space advection.  Mercator is conformal, so no cos(lat).
+            const float dx_raw = su * kWindPxPerMs * dt;
+            const float dy_raw = -sv * kWindPxPerMs * dt;
+            const float dx = dx_raw * cos_b - dy_raw * sin_b;
+            const float dy = dx_raw * sin_b + dy_raw * cos_b;
+            p.x += dx;
+            p.y += dy;
+
+            // Length by speed; record a point every L/(N-1) px so the trail
+            // keeps that length while bending with the flow.
+            const float length =
+                std::clamp(16.0f + 4.0f * speed, 14.0f, 48.0f);
+            const float step = std::max(1.2f, length / (kWindTrail - 1));
+            p.record += std::sqrt(dx * dx + dy * dy);
+            if (p.record >= step) {
+                p.record = 0;
+                for (int k = kWindTrail - 1; k > 0; --k) {
+                    p.trail[k * 2] = p.trail[(k - 1) * 2];
+                    p.trail[k * 2 + 1] = p.trail[(k - 1) * 2 + 1];
+                }
+                p.trail[0] = p.x;
+                p.trail[1] = p.y;
+            }
+            p.age += dt;
         }
-        // Outside the view (or spent): reborn in view, so the density stays
-        // constant while the camera moves instead of draining away.
-        const double rel = wrap_longitude(static_cast<double>(p.lon) - camera.lon);
-        const bool outside = std::fabs(rel) > half_lon * 1.02 ||
-                             p.lat < box.lat_s || p.lat > box.lat_n;
-        if (p.age > p.life || outside || !std::isfinite(p.lat)) respawn(p);
+
+        const float fade_in = std::min(1.0f, p.age / 0.25f);
+        const float fade_out = std::min(1.0f, (p.life - p.age) / 0.5f);
+        const float fade = std::max(0.0f, std::min(fade_in, fade_out));
+        const float bright = 0.55f + 0.45f * std::clamp(speed / 20.0f, 0.0f, 1.0f);
+        p.alpha = (!has_ground || speed < kWindMinSpeed) ? 0.0f : fade * bright;
+
+        if (p.age >= p.life || p.x < -24.0f || p.y < -24.0f || p.x > css_w + 24.0f ||
+            p.y > css_h + 24.0f) {
+            respawn(p);
+        }
     }
 }
 
 void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     if (!wind_visible_ || !wind_valid_) return;
     update_particles(dt, camera);
-    const float offset = static_cast<float>(clamp(camera.height * 0.0011, 4.0, 9000.0));
-    const float radius = static_cast<float>(kEarthRadius) + offset;
-    // A gust should cross its own length in about the time it lives, otherwise
-    // the line is long but barely moves.  The streak is sized in screen space
-    // (about 35 px for a typical 8 m/s wind) and the advection uses the same
-    // speed scale, so the motion matches the length at every zoom.
-    // How much ground the screen covers: the angle to the horizon from this
-    // altitude, top to bottom.  (The tile box is padded for streaming and is
-    // nearly twice the visible span, which made every stroke twice too wide.)
-    const double eye = std::max(static_cast<double>(kEarthRadius),
-                                std::max(static_cast<double>(camera.height) + kEarthRadius,
-                                         static_cast<double>(camera.eye.length())));
-    const double horizon_deg =
-        std::clamp(2.0 * std::acos(kEarthRadius / eye) / kDeg, 4.0, 180.0);
-    const float deg_per_px =
-        static_cast<float>(horizon_deg / std::max(1, static_cast<int>(camera.viewport_h)));
-    const double span_deg = horizon_deg;
-    const float tail_seconds =
-        clamp(35.0f * deg_per_px * 111000.0f / (8.0f * 9000.0f), 1.6f, 12.0f);
-    const float altitude_fade =
-        0.62f + 0.38f * (1.0f - static_cast<float>(smoothstep(2.0e6, 1.2e7, camera.height)));
-    // Solid strokes: each gust is built as a two-triangle ribbon whose width is
-    // measured in pixels, so it reads as one thick line at any zoom instead of
-    // a stack of offset hairlines.
-    // Metres per pixel on the ground, taken from the visible box: the ribbon
-    // width has to be a constant number of pixels, not a constant angle.
-    const float world_per_px =
-        static_cast<float>(span_deg * 111000.0 / std::max(1, static_cast<int>(camera.viewport_w)));
-    const float half_width = world_per_px * 2.4f;
-    // From orbit the whole globe is on screen, so the same population looks
-    // like a downpour; thin it out as the view widens.
-    const float density =
-        1.0f - 0.40f * static_cast<float>(smoothstep(7.0e6, 1.9e7, camera.height));
-    wind_tri_data_.clear();
-    wind_tri_data_.reserve(particles_.size() * 6 * 7);
-    auto push = [&](const Vec3 &pos, const float color[4]) {
-        wind_tri_data_.insert(wind_tri_data_.end(), {pos.x, pos.y, pos.z, color[0], color[1],
-                                                     color[2], color[3]});
-    };
-    for (size_t index = 0; index < particles_.size(); ++index) {
-        if ((index % 100) * 0.01f >= density) continue;
-        const auto &p = particles_[index];
-        float u = 0, v = 0;
-        if (!weather_.wind_at(p.lat, p.lon, u, v)) continue;
-        const float speed = std::sqrt(u * u + v * v);
-        const float t = clamp(speed / 30.0f, 0.0f, 1.0f);
-        const float life_t0 = clamp(p.age / std::max(0.001f, p.life), 0.0f, 1.0f);
-        const float grow = static_cast<float>(smoothstep(0.0f, 0.35f, life_t0));
+    if (particles_.empty()) return;
 
-        // Short, and shorter still in light air: the length is read from the
-        // speed, the direction from the field.
-        const float length_px = (14.0f + 24.0f * t) * (0.55f + 0.45f * grow);
-        const double length_deg = length_px * deg_per_px;
+    if (!wind2d_shader_.valid() &&
+        !wind2d_shader_.build_from_files("wind2d", asset_dir_ + "/shaders/wind2d.vert",
+                                         asset_dir_ + "/shaders/wind2d.frag"))
+        return;
 
-        // Walk backwards along the field, not in a straight line: the trail
-        // bends with the flow, so streaks run along the same field lines and
-        // never cut across each other.
-        constexpr int kPoints = 3;
-        Vec3 pts[kPoints];
-        double lat = p.lat, lon = p.lon;
-        pts[0] = latlon_to_unit(lat, lon) * radius;
-        for (int i = 1; i < kPoints; ++i) {
-            float eu = u, no = v;
-            weather_.wind_at(lat, lon, eu, no);
-            const float sp = std::max(0.6f, std::sqrt(eu * eu + no * no));
-            const double step = length_deg / (kPoints - 1);
-            lat -= (no / sp) * step;
-            lon -= (eu / sp) * step / std::max(0.08, std::cos(lat * kDeg));
-            lat = std::clamp(lat, -89.0, 89.0);
-            if (lon > 180.0) lon -= 360.0;
-            if (lon < -180.0) lon += 360.0;
-            pts[i] = latlon_to_unit(lat, lon) * radius;
-        }
+    const float css_scale = std::max(0.25f, camera.viewport_h / 1080.0f);
+    const float css_w = camera.viewport_w / css_scale;
+    const float css_h = 1080.0f;
 
-        const float life_t = life_t0;
-        const float born = static_cast<float>(smoothstep(0.0f, 0.18f, life_t));
-        const float dying = 1.0f - static_cast<float>(smoothstep(0.78f, 1.0f, life_t));
-        const float alpha = (0.34f + 0.62f * t) * altitude_fade * born * dying;
-        const float head_c[4] = {0.55f + 0.45f * t, 0.88f + 0.12f * t, 1.0f, alpha};
-        const float tail_c[4] = {0.35f + 0.45f * t, 0.72f + 0.28f * t, 1.0f, alpha * 0.10f};
-
-        // Side vectors per point, from the local segment direction and the
-        // view, so the stroke keeps a constant screen width around the bend.
-        Vec3 sides[kPoints];
-        for (int i = 0; i < kPoints; ++i) {
-            const Vec3 &a = pts[i];
-            const Vec3 &b = pts[i + 1 < kPoints ? i + 1 : i - 1];
-            Vec3 seg = b - a;
-            if (i + 1 == kPoints) seg = a - pts[i - 1];
-            const float seg_len = seg.length();
-            if (seg_len < 1e-3f) {
-                sides[i] = Vec3(0.0f, 0.0f, 0.0f);
-                continue;
+    // One vertex buffer, one index buffer: 16 body vertices plus a six-vertex
+    // rounded head per streak.
+    constexpr int kVertsPerStreak = kWindTrail * 2 + 6;
+    constexpr int kIdxPerStreak = (kWindTrail - 1) * 6 + 4 * 3;
+    if (wind_vao_ == 0) {
+        glGenVertexArrays(1, &wind_vao_);
+        glGenBuffers(1, &wind_vbo_);
+        glGenBuffers(1, &wind_ibo_);
+        glBindVertexArray(wind_vao_);
+        glBindBuffer(GL_ARRAY_BUFFER, wind_vbo_);
+        glBufferData(GL_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(sizeof(WindVertex) * kVertsPerStreak * kWindMax),
+                     nullptr, GL_DYNAMIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(WindVertex),
+                              reinterpret_cast<void *>(offsetof(WindVertex, x)));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(WindVertex),
+                              reinterpret_cast<void *>(offsetof(WindVertex, nx)));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(WindVertex),
+                              reinterpret_cast<void *>(offsetof(WindVertex, r)));
+        std::vector<uint32_t> indices(static_cast<size_t>(kIdxPerStreak) * kWindMax);
+        size_t cursor = 0;
+        for (int s = 0; s < kWindMax; ++s) {
+            const uint32_t base = static_cast<uint32_t>(s * kVertsPerStreak);
+            for (int i = 0; i < kWindTrail - 1; ++i) {
+                const uint32_t a = base + static_cast<uint32_t>(i * 2);
+                indices[cursor++] = a;
+                indices[cursor++] = a + 1;
+                indices[cursor++] = a + 2;
+                indices[cursor++] = a + 1;
+                indices[cursor++] = a + 3;
+                indices[cursor++] = a + 2;
             }
-            seg = seg * (1.0f / seg_len);
-            Vec3 view = a - camera.eye;
-            const float view_len = std::max(1.0f, view.length());
-            view = view * (1.0f / view_len);
-            Vec3 side = seg.cross(view);
-            const float side_len = side.length();
-            sides[i] = side_len > 1e-4f ? side * (half_width / side_len) : Vec3(0, 0, 0);
-        }
-
-        auto push_vertex = [&](const Vec3 &pos, const float color[4], float fade) {
-            const float c[4] = {color[0], color[1], color[2], color[3] * fade};
-            wind_tri_data_.insert(wind_tri_data_.end(),
-                                  {pos.x, pos.y, pos.z, c[0], c[1], c[2], c[3]});
-        };
-        for (int i = 0; i + 1 < kPoints; ++i) {
-            const float f0 = 1.0f - static_cast<float>(i) / (kPoints - 1);
-            const float f1 = 1.0f - static_cast<float>(i + 1) / (kPoints - 1);
-            const float c0[4] = {head_c[0] * f0 + tail_c[0] * (1.0f - f0),
-                                 head_c[1] * f0 + tail_c[1] * (1.0f - f0),
-                                 head_c[2], head_c[3] * f0 + tail_c[3] * (1.0f - f0)};
-            const float c1[4] = {head_c[0] * f1 + tail_c[0] * (1.0f - f1),
-                                 head_c[1] * f1 + tail_c[1] * (1.0f - f1),
-                                 head_c[2], head_c[3] * f1 + tail_c[3] * (1.0f - f1)};
-            const Vec3 a0 = pts[i] - sides[i];
-            const Vec3 a1 = pts[i] + sides[i];
-            const Vec3 b0 = pts[i + 1] - sides[i + 1];
-            const Vec3 b1 = pts[i + 1] + sides[i + 1];
-            push_vertex(a0, c0, 0.78f);
-            push_vertex(a1, c0, 0.78f);
-            push_vertex(b1, c1, 0.78f);
-            push_vertex(a0, c0, 0.78f);
-            push_vertex(b1, c1, 0.78f);
-            push_vertex(b0, c1, 0.78f);
-        }
-
-        // Round caps at both ends, rim faded so no edge shows.
-        constexpr int kCap = 6;
-        for (int end = 0; end < 2; ++end) {
-            const int idx = end == 0 ? 0 : kPoints - 1;
-            const Vec3 seg_dir = (end == 0 ? pts[0] - pts[1] : pts[kPoints - 1] - pts[kPoints - 2]);
-            const float seg_len = seg_dir.length();
-            if (seg_len < 1e-4f) continue;
-            const Vec3 dir = seg_dir * (1.0f / seg_len);
-            const Vec3 &side = sides[idx];
-            const float rim[4] = {end == 0 ? tail_c[0] : head_c[0],
-                                  end == 0 ? tail_c[1] : head_c[1], 1.0f,
-                                  (end == 0 ? tail_c[3] : head_c[3]) * 0.62f};
-            const float core[4] = {rim[0], rim[1], 1.0f, end == 0 ? tail_c[3] : head_c[3]};
-            for (int i = 0; i < kCap; ++i) {
-                const float a0 = 3.14159265f * static_cast<float>(i) / kCap;
-                const float a1 = 3.14159265f * static_cast<float>(i + 1) / kCap;
-                const Vec3 q0 = pts[idx] + dir * (std::sin(a0) * half_width) +
-                                side * std::cos(a0);
-                const Vec3 q1 = pts[idx] + dir * (std::sin(a1) * half_width) +
-                                side * std::cos(a1);
-                push_vertex(pts[idx], core, 1.0f);
-                push_vertex(q0, rim, 1.0f);
-                push_vertex(q1, rim, 1.0f);
+            const uint32_t center = base + kWindTrail * 2;
+            for (uint32_t i = 0; i < 4; ++i) {
+                indices[cursor++] = center;
+                indices[cursor++] = center + 1 + i;
+                indices[cursor++] = center + 2 + i;
             }
         }
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, wind_ibo_);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                     static_cast<GLsizeiptr>(indices.size() * sizeof(uint32_t)), indices.data(),
+                     GL_STATIC_DRAW);
+        glBindVertexArray(0);
     }
-    if (!wind_tri_data_.empty()) {
-        wind_mesh_.upload(wind_tri_data_.data(), wind_tri_data_.size() * sizeof(float),
-                          static_cast<int>(wind_tri_data_.size() / 7), GL_TRIANGLES, {3, 4});
+
+    wind_vertices_.clear();
+    wind_vertices_.reserve(particles_.size() * kVertsPerStreak);
+    constexpr int kHeadColor[3] = {0xF4, 0xFE, 0xFF};
+    constexpr int kTailColor[3] = {0xBF, 0xEF, 0xFF};
+
+    for (const Particle &p : particles_) {
+        if (p.alpha <= 0.01f) {
+            // Keep the vertex slots so one index buffer serves every frame.
+            for (int k = 0; k < kVertsPerStreak; ++k) {
+                wind_vertices_.push_back(WindVertex{0, 0, 0, 0, 0, 0, 0, 0});
+            }
+            continue;
+        }
+        float nx[kWindTrail] = {0};
+        float ny[kWindTrail] = {0};
+        for (int i = 0; i < kWindTrail; ++i) {
+            const int prev = std::max(0, i - 1);
+            const int next = std::min(kWindTrail - 1, i + 1);
+            const float tx = p.trail[prev * 2] - p.trail[next * 2];
+            const float ty = p.trail[prev * 2 + 1] - p.trail[next * 2 + 1];
+            const float len = std::sqrt(tx * tx + ty * ty);
+            if (len > 1e-3f) {
+                nx[i] = -ty / len;
+                ny[i] = tx / len;
+            }
+        }
+        for (int i = 0; i < kWindTrail; ++i) {
+            const float t = static_cast<float>(i) / (kWindTrail - 1);
+            const float width = (kWindHeadWidth + (kWindTailWidth - kWindHeadWidth) * t) * 0.5f;
+            const float a = (kWindHeadAlpha * (1.0f - t)) * p.alpha;
+            const uint8_t r = static_cast<uint8_t>(kHeadColor[0] + (kTailColor[0] - kHeadColor[0]) * t);
+            const uint8_t g = static_cast<uint8_t>(kHeadColor[1] + (kTailColor[1] - kHeadColor[1]) * t);
+            const uint8_t b = static_cast<uint8_t>(kHeadColor[2] + (kTailColor[2] - kHeadColor[2]) * t);
+            const uint8_t alpha = static_cast<uint8_t>(std::clamp(a, 0.0f, 1.0f) * 255.0f);
+            wind_vertices_.push_back(WindVertex{p.trail[i * 2] + nx[i] * width,
+                                                p.trail[i * 2 + 1] + ny[i] * width, nx[i], ny[i],
+                                                r, g, b, alpha});
+            wind_vertices_.push_back(WindVertex{p.trail[i * 2] - nx[i] * width,
+                                                p.trail[i * 2 + 1] - ny[i] * width, -nx[i], -ny[i],
+                                                r, g, b, alpha});
+        }
+        // Rounded head: a fan over the first half disc of the head width.
+        const float head_radius = kWindHeadWidth * 0.5f;
+        const float hx = p.trail[0];
+        const float hy = p.trail[1];
+        const float dxn = (p.trail[0] - p.trail[2]);
+        const float dyn = (p.trail[1] - p.trail[3]);
+        const float dlen = std::max(1e-3f, std::sqrt(dxn * dxn + dyn * dyn));
+        const float dirx = dxn / dlen;
+        const float diry = dyn / dlen;
+        const uint8_t head_a = static_cast<uint8_t>(
+            std::clamp(kWindHeadAlpha * p.alpha, 0.0f, 1.0f) * 255.0f);
+        wind_vertices_.push_back(WindVertex{hx, hy, 0, 0, static_cast<uint8_t>(kHeadColor[0]),
+                                            static_cast<uint8_t>(kHeadColor[1]),
+                                            static_cast<uint8_t>(kHeadColor[2]), head_a});
+        for (int i = 0; i <= 4; ++i) {
+            const float ang = 3.14159265f * static_cast<float>(i) / 4.0f;
+            const float ox = dirx * std::sin(ang) + nx[0] * std::cos(ang);
+            const float oy = diry * std::sin(ang) + ny[0] * std::cos(ang);
+            wind_vertices_.push_back(WindVertex{hx + ox * head_radius, hy + oy * head_radius, ox,
+                                                oy, static_cast<uint8_t>(kHeadColor[0]),
+                                                static_cast<uint8_t>(kHeadColor[1]),
+                                                static_cast<uint8_t>(kHeadColor[2]),
+                                                static_cast<uint8_t>(head_a * 0.55f)});
+        }
     }
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LEQUAL);
-    glDepthMask(GL_FALSE);
+
+    if (wind_vertices_.empty()) return;
+    glBindVertexArray(wind_vao_);
+    glBindBuffer(GL_ARRAY_BUFFER, wind_vbo_);
+    glBufferSubData(GL_ARRAY_BUFFER, 0,
+                    static_cast<GLsizeiptr>(wind_vertices_.size() * sizeof(WindVertex)),
+                    wind_vertices_.data());
+
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-    line_shader_.use();
-    line_shader_.set_mat4("uViewProj", camera.view_proj.m);
-    line_shader_.set_float("uRadius", 1.0f);
-    line_shader_.set_float("uAlpha", 1.0f);
-    line_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
-    line_shader_.set_float("uColorMix", 0.0f);
-    // Two extra offset passes give the streamlines a visible width at TV
-    // distance; a single one-pixel core all but disappeared over bright tiles.
-    const float px_x = 2.0f / std::max(1, camera.viewport_w);
-    const float px_y = 2.0f / std::max(1, camera.viewport_h);
-    line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
-    line_shader_.set_float("uAlpha", 1.0f);
-    if (wind_mesh_.vertex_count > 0) wind_mesh_.draw();
-    line_shader_.set_vec2("uNdcOffset", 0.0f, 0.0f);
-    glDisable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    wind2d_shader_.use();
+    wind2d_shader_.set_vec2("uViewport", css_w, css_h);
+
+    const GLsizei index_count =
+        static_cast<GLsizei>(particles_.size() * static_cast<size_t>(kIdxPerStreak));
+    // Glow first, then the core.
+    wind2d_shader_.set_float("uWidthAdd", kWindGlowWidth * 0.5f);
+    wind2d_shader_.set_float("uAlphaScale", kWindGlowAlpha);
+    glDrawElements(GL_TRIANGLES, index_count, GL_UNSIGNED_INT, nullptr);
+    wind2d_shader_.set_float("uWidthAdd", 0.0f);
+    wind2d_shader_.set_float("uAlphaScale", 1.0f);
+    glDrawElements(GL_TRIANGLES, index_count, GL_UNSIGNED_INT, nullptr);
+
+    glBindVertexArray(0);
     glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
 }
 
 void EarthRenderer::render(const Camera &camera, const SkyState &sky, double now, float frame_dt,

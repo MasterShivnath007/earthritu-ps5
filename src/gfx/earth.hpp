@@ -149,22 +149,39 @@ private:
     Mesh admin1_mesh_;
     int admin1_vertices_ = 0;
     Shader dash_shader_;
+    Shader wind2d_shader_;
+    GLuint wind_vao_ = 0;
+    GLuint wind_vbo_ = 0;
+    GLuint wind_ibo_ = 0;
     int border_vertices_ = 0;
     Mesh coastline_mesh_;
     int coastline_vertices_ = 0;
 
+    // Streaks live in screen space: CSS pixels on a 1080-tall design canvas,
+    // so their size and density never change with zoom or resolution.
+    static constexpr int kWindTrail = 8;
     struct Particle {
-        float lat;
-        float lon;
-        float prev_lat;
-        float prev_lon;
-        float age;
-        float life;
+        float x = 0, y = 0;         // CSS px, newest point
+        float age = 0, life = 1;
+        float gust = 1;
+        float phase = 0;
+        float speed = 0;
+        float alpha = 0;
+        float record = 0;
+        float trail[kWindTrail * 2] = {};  // newest first
+    };
+    struct WindVertex {
+        float x, y;      // CSS px
+        float nx, ny;    // unit normal, for the glow pass expansion
+        uint8_t r, g, b, a;
     };
     std::vector<Particle> particles_;
-    LineBatch wind_lines_;
-    Mesh wind_mesh_;
-    std::vector<float> wind_tri_data_;
+    std::vector<WindVertex> wind_vertices_;
+    std::vector<uint32_t> wind_indices_;
+    float wind_css_w_ = 0;
+    float wind_css_h_ = 0;
+    float wind_time_ = 0;
+    unsigned wind_seed_ = 0x9e3779b9u;
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_u_{};
     std::array<std::array<float, WeatherGrid::kCols>, WeatherGrid::kRows> wind_v_{};
     bool wind_valid_ = false;
