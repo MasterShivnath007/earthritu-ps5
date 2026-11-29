@@ -1768,9 +1768,15 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         // The tail is built in screen space every frame: step backwards along
         // the local flow, re-reading the direction as we go, so it bends with
         // the field and is exactly L px long at every zoom.
+        // Every slot starts at the head: if the trace stops early (limb, no
+        // ground, a degenerate projection) the remaining points collapse onto
+        // the head instead of reading uninitialised stack, which drew long
+        // random meteor lines across the map.
         float pts[kPts * 2];
-        pts[0] = hx;
-        pts[1] = hy;
+        for (int i = 0; i < kPts; ++i) {
+            pts[i * 2] = hx;
+            pts[i * 2 + 1] = hy;
+        }
         const float step_px = len / (kPts - 1);
         float dir_x = 0, dir_y = 0;
         bool have_dir = false;
@@ -1803,15 +1809,19 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
             pts[i * 2] = hx;
             pts[i * 2 + 1] = hy;
         }
-        // Remaining slots repeat the last point (zero-length, invisible).
+        // Points the trace did not reach stay on the last one that it did, so
+        // the ribbon ends in a point rather than a streak to nowhere.
         int built = 1;
-        while (built < kPts) {
-            ++built;
-            const int last = built - 1;
-            if (pts[last * 2] == 0.0f && pts[last * 2 + 1] == 0.0f) {
-                pts[last * 2] = pts[(last - 1) * 2];
-                pts[last * 2 + 1] = pts[(last - 1) * 2 + 1];
+        for (int i = 1; i < kPts; ++i) {
+            if (pts[i * 2] != pts[(i - 1) * 2] || pts[i * 2 + 1] != pts[(i - 1) * 2 + 1]) {
+                built = i + 1;
+            } else {
+                break;
             }
+        }
+        for (int i = built; i < kPts; ++i) {
+            pts[i * 2] = pts[(built - 1) * 2];
+            pts[i * 2 + 1] = pts[(built - 1) * 2 + 1];
         }
 
         constexpr int kHeadColor[3] = {0xF4, 0xFE, 0xFF};
