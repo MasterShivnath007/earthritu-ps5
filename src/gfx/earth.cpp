@@ -1256,7 +1256,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.
     if (layer == 0 && wind_visible_) {
         weather_shader_.set_float("uScrim", 1.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.70f);
+        weather_shader_.set_float("uScrimAlpha", 0.30f);  // 70 % transparency
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
