@@ -1418,9 +1418,9 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     const float t_in = std::clamp((std::log(24000000.0f) - log_h) /
                                       (std::log(24000000.0f) - std::log(1000000.0f)),
                                   0.0f, 1.0f);
-    const float density_scale = 1.30f - 0.20f * t_in;
+    const float density_scale = 1.60f - 0.50f * t_in;
     const int capacity = std::min(
-        kWindMax, static_cast<int>(std::lround(css_w * css_h / 3200.0f * 1.30f)));
+        kWindMax, static_cast<int>(std::lround(css_w * css_h / 3200.0f * 1.60f)));
     const int wanted = std::clamp(
         static_cast<int>(std::lround(css_w * css_h / 3200.0f * density_scale)), 16,
         std::max(16, capacity));
@@ -1507,10 +1507,9 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     // population toward the centre, which is the rectangle of stale streaks
     // that used to hang around after a quick zoom-out.
     const float proj_scale = camera.viewport_h / std::max(1e-4f, camera.tan_half_fov);
-    const bool zooming = wind_proj_scale_ > 1.0f &&
-                         std::fabs(proj_scale / wind_proj_scale_ - 1.0f) > 0.01f;
+    const float zoom_ratio = wind_proj_scale_ > 1.0f ? proj_scale / wind_proj_scale_ : 1.0f;
     const bool camera_moved =
-        wind_prev_valid_ && !zooming &&
+        wind_prev_valid_ &&
         (std::fabs(camera.eye.x - wind_prev_camera_.eye.x) > 0.5f ||
          std::fabs(camera.eye.y - wind_prev_camera_.eye.y) > 0.5f ||
          std::fabs(camera.eye.z - wind_prev_camera_.eye.z) > 0.5f ||
@@ -1539,6 +1538,60 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
             }
         }
     }
+    // A zoom step compresses the ground under a fixed population.  Rather than
+    // let the layer thin out (or contract into a screen-shaped block), the old
+    // streaks are retired to fade out where they are while a fresh population
+    // fades in over the whole viewport.  Steps are coalesced so a continuous
+    // gesture dissolves and re-forms instead of strobing.
+    const bool zoom_step =
+        wind_prev_valid_ && wind_proj_scale_ > 1.0f &&
+        std::fabs(zoom_ratio - 1.0f) > 0.02f && (wind_time_ - wind_last_fade_) > 0.22f;
+    if (zoom_step && wind_active_ > 0) {
+        for (int i = 0; i < wind_active_; ++i) {
+            Particle retired = particles_[static_cast<size_t>(i)];
+            retired.life = std::min(retired.life, retired.age + 0.35f);
+            wind_retiring_.push_back(retired);
+        }
+        wind_last_fade_ = wind_time_;
+        const int cols = std::max(1, static_cast<int>(std::ceil(std::sqrt(wind_active_))));
+        const int rows = (wind_active_ + cols - 1) / cols;
+        for (int i = 0; i < wind_active_; ++i) {
+            Particle &p = particles_[static_cast<size_t>(i)];
+            p.x = ((i % cols) + wind_unit(wind_seed_)) / cols * css_w;
+            p.y = ((i / cols) + wind_unit(wind_seed_)) / rows * css_h;
+            p.age = -0.05f - wind_unit(wind_seed_) * 0.10f;  // fade in from nothing
+            p.life = 1.5f + wind_unit(wind_seed_) * 2.5f;
+            p.gust = 0.9f + wind_unit(wind_seed_) * 0.2f;
+            p.phase = wind_unit(wind_seed_) * 6.2831853f;
+            p.record = 0;
+            p.alpha = 0;
+            for (int k = 0; k < kWindTrail; ++k) {
+                p.trail[k * 2] = p.x;
+                p.trail[k * 2 + 1] = p.y;
+            }
+        }
+    }
+
+    // Retired streaks keep drifting and fading where they were.
+    for (Particle &p : wind_retiring_) {
+        double lat = 0, lon = 0;
+        float u = 0, v = 0;
+        if (ground_latlon(camera, p.x, p.y, css_w, css_h, lat, lon)) {
+            weather_.wind_at(lat, lon, u, v);
+            const float su = u * p.gust;
+            const float sv = v * p.gust;
+            p.x += su * kWindPxPerMs * dt;
+            p.y += -sv * kWindPxPerMs * dt;
+        }
+        p.age += dt;
+        const float fade = std::max(0.0f, std::min(1.0f, (p.life - p.age) / 0.35f));
+        p.alpha = fade * 0.7f;
+    }
+    wind_retiring_.erase(
+        std::remove_if(wind_retiring_.begin(), wind_retiring_.end(),
+                       [](const Particle &p) { return p.age >= p.life || p.alpha <= 0.005f; }),
+        wind_retiring_.end());
+
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
     wind_proj_scale_ = proj_scale;
@@ -1588,7 +1641,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
             p.age += dt;
         }
 
-        const float fade_in = std::min(1.0f, p.age / 0.25f);
+        const float fade_in = std::clamp(p.age / 0.25f, 0.0f, 1.0f);
         const float fade_out = std::min(1.0f, (p.life - p.age) / 0.5f);
         const float fade = std::max(0.0f, std::min(fade_in, fade_out));
         const float bright = 0.55f + 0.45f * std::clamp(speed / 20.0f, 0.0f, 1.0f);
@@ -1675,13 +1728,13 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     constexpr int kHeadColor[3] = {0xF4, 0xFE, 0xFF};
     constexpr int kTailColor[3] = {0xBF, 0xEF, 0xFF};
 
-    for (const Particle &p : particles_) {
+    auto append_streak = [&](const Particle &p) {
         if (p.alpha <= 0.01f) {
             // Keep the vertex slots so one index buffer serves every frame.
             for (int k = 0; k < kVertsPerStreak; ++k) {
                 wind_vertices_.push_back(WindVertex{0, 0, 0, 0, 0, 0, 0, 0});
             }
-            continue;
+            return;
         }
         // Point 0 is the live position, not the last recorded one, and the end
         // of the trail is clipped to exactly the speed-scaled length.  Without
@@ -1769,7 +1822,12 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
                                                 static_cast<uint8_t>(kHeadColor[2]),
                                                 static_cast<uint8_t>(head_a * 0.55f)});
         }
-    }
+    };
+
+    for (const Particle &p : wind_retiring_) append_streak(p);
+    for (const Particle &p : particles_) append_streak(p);
+    const size_t streaks = std::min<size_t>(
+        kWindMax, wind_retiring_.size() + particles_.size());
 
     if (wind_vertices_.empty()) return;
     glBindVertexArray(wind_vao_);
@@ -1785,8 +1843,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
     wind2d_shader_.use();
     wind2d_shader_.set_vec2("uViewport", css_w, css_h);
 
-    const GLsizei index_count =
-        static_cast<GLsizei>(particles_.size() * static_cast<size_t>(kIdxPerStreak));
+    const GLsizei index_count = static_cast<GLsizei>(streaks * kIdxPerStreak);
     // Glow first, then the core.
     wind2d_shader_.set_float("uWidthAdd", kWindGlowWidth * 0.5f);
     wind2d_shader_.set_float("uAlphaScale", kWindGlowAlpha);
