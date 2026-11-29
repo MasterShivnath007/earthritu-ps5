@@ -185,8 +185,23 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_ui(), 12.0f, hex(0x8FB8CC, 0.85f), 0),
                  "MasterShivnath007 · PPSA99060 · open data and open source.", cx,
                  panel_top + 380);
+        // Version block: what is installed, on what, from what.
+        ui_.rounded_rect({cx, panel_top + 470, 640.0f, 1.0f}, 0.5f, hex(0xFFFFFF, 0.10f));
+        ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
+                 cx, panel_top + 486);
+        ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
+                 "EarthRitu 01.000.014 Final", cx, panel_top + 504);
+        ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
+                 "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
+                 panel_top + 538);
+        ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
+                 "Weather Open-Meteo / NOAA GFS · imagery Esri, EOX, Solar System Scope",
+                 cx, panel_top + 560);
+        ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
+                 "Settings, tile cache and forecast cache stay on this console.", cx,
+                 panel_top + 582);
         ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.75f), 0),
-                 "Thank you for flying with EarthRitu.", cx, panel_top + 520);
+                 "Thank you for flying with EarthRitu.", cx, panel_top + 626);
     }
 
     const float footer = h - 62;
@@ -205,7 +220,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.000.014 Beta4 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.000.014 Final · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -541,7 +556,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.000.014 Beta4 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.000.014 Final (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
