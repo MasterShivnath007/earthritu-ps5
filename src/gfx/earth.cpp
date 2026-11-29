@@ -1395,27 +1395,6 @@ constexpr float kWindLookTintHigh[3] = {0.498f, 0.914f, 1.0f};  // bright cyan
 constexpr float kWindMinSpeed = 0.3f;
 
 // 0 at calm, 1 at the top of the look range, shaped so light winds still read.
-// Relative luminance of the temperature colour under a streak, from a small
-// table over the ramp: used to decide how much dark edge and cool tint it needs.
-// No framebuffer read.
-float wind_ground_luminance(float celsius) {
-    struct Stop {
-        float c;
-        float l;
-    };
-    static const Stop stops[] = {{-30, 0.020f}, {-20, 0.055f}, {-10, 0.180f}, {0, 0.430f},
-                                 {10, 0.680f},  {18, 0.760f},  {24, 0.720f},  {30, 0.560f},
-                                 {36, 0.330f},  {44, 0.120f},  {50, 0.040f}};
-    if (celsius <= stops[0].c) return stops[0].l;
-    for (size_t i = 1; i < sizeof(stops) / sizeof(stops[0]); ++i) {
-        if (celsius <= stops[i].c) {
-            const float t = (celsius - stops[i - 1].c) / (stops[i].c - stops[i - 1].c);
-            return stops[i - 1].l + (stops[i].l - stops[i - 1].l) * t;
-        }
-    }
-    return stops[sizeof(stops) / sizeof(stops[0]) - 1].l;
-}
-
 float wind_shape(float speed_ms) {
     const float t = std::clamp((speed_ms - kWindLookMinSpeed) /
                                    (kWindLookMaxSpeed - kWindLookMinSpeed),
@@ -1723,6 +1702,29 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
         }
     }
 
+    if (std::getenv("NIMBUS_WIND_TEST")) {
+        static int style_tick = 0;
+        if ((style_tick++ % 60) == 0) {
+            // The resolved streak style.  It is built from constants only, so
+            // the values printed here are identical in every filter mode; the
+            // only thing that differs is the field underneath.
+            std::fprintf(stderr,
+                         "[style] mode=%s blend=alpha len=%.0f..%.0f px width=%.2f..%.2f "
+                         "alpha=%.2f..%.2f shadow=%.1fpx@%.2f tint=#%02X%02X%02X..#%02X%02X%02X\n",
+                         weather_layer_ == 0 ? "temperature"
+                                             : (weather_layer_ == 3 ? "wind" : "none"),
+                         kWindLookMinLength, kWindLookMaxLength, kWindLookMinWidth,
+                         kWindLookMaxWidth, kWindLookMinAlpha, kWindLookMaxAlpha,
+                         kWindShadowWidth, kWindShadowAlpha,
+                         static_cast<unsigned>(kWindLookTintLow[0] * 255.0f),
+                         static_cast<unsigned>(kWindLookTintLow[1] * 255.0f),
+                         static_cast<unsigned>(kWindLookTintLow[2] * 255.0f),
+                         static_cast<unsigned>(kWindLookTintHigh[0] * 255.0f),
+                         static_cast<unsigned>(kWindLookTintHigh[1] * 255.0f),
+                         static_cast<unsigned>(kWindLookTintHigh[2] * 255.0f));
+        }
+    }
+
     wind_prev_camera_ = camera;
     wind_prev_valid_ = true;
     wind_prev_height_ = now_height;
@@ -1809,15 +1811,8 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         float tint[3] = {wind_lerp(kWindLookTintLow[0], kWindLookTintHigh[0], t),
                          wind_lerp(kWindLookTintLow[1], kWindLookTintHigh[1], t),
                          wind_lerp(kWindLookTintLow[2], kWindLookTintHigh[2], t)};
-        if (weather_layer_ == 0 && weather_valid_) {
-            const float celsius = weather_.sample(p.lat, p.lon, weather_.temperature);
-            const float lum = wind_ground_luminance(celsius);
-            const float bright =
-                static_cast<float>(smoothstep(0.52, 0.72, lum));  // smooth, never a step
-            for (int c = 0; c < 3; ++c) {
-                tint[c] = wind_lerp(tint[c], kWindBrightTint[c], bright * 0.85f);
-            }
-        }
+        // The style is speed-only: it never looks at which filter is active.
+
         const float alpha_env = p.fade;
 
         auto collapse = [&]() {
