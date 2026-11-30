@@ -224,37 +224,28 @@ const float kCoastStrokeAlpha = 0.80;
 const float kCoastShadowPx = 5.0;      // neighbourhood radius, screen px
 const float kCoastShadowAlpha = 0.55;  // sea-in-view fraction scales it to ~0.3
 uniform float uCoastFade;              // faint at world view, full up close
+uniform sampler2D uCoastSdf;           // signed distance to the shore, cells
+uniform vec2 uCoastSdfSize;
+uniform float uCoastCellDeg;
 
 vec3 coast_stroke(vec3 color, float strength) {
-    vec2 px = fwidth(vUV);
-    float o = texture(uOceanMask, vUV).r;
-    float land_here = 1.0 - o;
+    if (textureSize(uCoastSdf, 0).x < 2) return color;
+    // Distance to the nearest shore, measured in screen pixels: the field is
+    // smooth, so the stroke and the shadow stay crisp and coast-shaped at
+    // every zoom, and both come from the one distance field.
+    float r = texture(uCoastSdf, vUV).r;
+    float cells = (r * 65535.0 - 32768.0) / 256.0;
+    float d_uv = cells * uCoastCellDeg / 360.0;
+    float uv_per_px = max(length(fwidth(vUV)), 1e-7);
+    float d_px = d_uv / uv_per_px;
 
-    // Shadow, land side only: how much sea lies in the neighbourhood.  At the
-    // coast on land it is about half, inland it is zero, at sea land_here is
-    // zero - so the band sits on the land and never halos the water.  It
-    // multiplies the heatmap colour instead of greying over it.
-    float sea_near = 0.0;
-    vec2 d1 = vec2(kCoastShadowPx, 0.0) * px;
-    vec2 d2 = vec2(0.0, kCoastShadowPx) * px;
-    vec2 d3 = vec2(kCoastShadowPx, kCoastShadowPx) * 0.7 * px;
-    sea_near += texture(uOceanMask, vUV + d1).r;
-    sea_near += texture(uOceanMask, vUV - d1).r;
-    sea_near += texture(uOceanMask, vUV + d2).r;
-    sea_near += texture(uOceanMask, vUV - d2).r;
-    sea_near += texture(uOceanMask, vUV + d3).r;
-    sea_near += texture(uOceanMask, vUV - d3).r;
-    sea_near += texture(uOceanMask, vUV + vec2(d3.x, -d3.y)).r;
-    sea_near += texture(uOceanMask, vUV + vec2(-d3.x, d3.y)).r;
-    sea_near /= 8.0;
-    float shadow = land_here * sea_near * kCoastShadowAlpha * uCoastFade * strength;
-    color *= 1.0 - shadow;
+    // Shadow: land side only, fading smoothly inland, multiplying the local
+    // colour.  Nothing at sea, nothing inland.
+    float shadow = d_px > 0.0 ? (1.0 - smoothstep(0.0, 9.0, d_px)) : 0.0;
+    color *= 1.0 - 0.32 * shadow * uCoastFade * strength;
 
-    // Stroke: the coast itself, thin and dark, over the shadow.
-    float ox = texture(uOceanMask, vUV + vec2(kCoastStrokePx, 0.0) * px).r;
-    float oy = texture(uOceanMask, vUV + vec2(0.0, kCoastStrokePx) * px).r;
-    float edge = clamp(abs(o - ox) + abs(o - oy), 0.0, 1.0);
-    float line = smoothstep(0.12, 0.88, edge);
+    // Stroke: the shore itself, thin, dark, antialiased by the distance.
+    float line = 1.0 - smoothstep(0.55, 1.45, abs(d_px));
     return mix(color, kCoastStrokeCol, line * kCoastStrokeAlpha * uCoastFade * strength);
 }
 

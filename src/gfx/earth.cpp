@@ -4,6 +4,8 @@
 
 #include <sys/stat.h>
 
+#include <fstream>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -315,6 +317,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     night_ = load_texture(asset_dir + "/earth_night.jpg", true, false);
     clouds_ = load_r8(asset_dir + "/earth_clouds.jpg");
     ocean_ = load_r8(asset_dir + "/earth_ocean.png");
+    load_coast_sdf();
     {
         // One table for the field and the legend: 256 x 1 RGBA, built from the
         // same stops the legend draws with.
@@ -691,6 +694,26 @@ void EarthRenderer::refresh_global_cloud(double now) {
     cloud_file_stamp_ = stamp;
     std::fprintf(stderr, "[cloud] frame loaded %dx%d\n", global_cloud_tex_.width,
                  global_cloud_tex_.height);
+}
+
+void EarthRenderer::load_coast_sdf() {
+    // Coast signed distance field, built offline from Natural Earth land
+    // polygons (public domain, naciscdn.org): distance to the nearest shore in
+    // grid cells, positive on land.  Stroke and shadow both read it, so they
+    // can never drift apart, and both are exact at every zoom.
+    const std::string path = asset_dir_ + "/coast_sdf.bin";
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return;
+    uint32_t w = 0, h = 0;
+    file.read(reinterpret_cast<char *>(&w), 4);
+    file.read(reinterpret_cast<char *>(&h), 4);
+    if (w == 0 || h == 0 || w > 16384 || h > 8192) return;
+    std::vector<uint16_t> field(static_cast<size_t>(w) * h);
+    file.read(reinterpret_cast<char *>(field.data()), field.size() * 2);
+    if (!file) return;
+    coast_sdf_tex_.create_r16(w, h, field.data(), false);
+    coast_sdf_tex_.set_filter(true, true);
+    std::fprintf(stderr, "[coast] sdf loaded %ux%u\n", w, h);
 }
 
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
@@ -1399,6 +1422,12 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uGisCloud", 0.0f);
     weather_shader_.set_float("uGisRain", 0.0f);
     weather_shader_.set_int("uCloudTex", 2);
+    weather_shader_.set_int("uCoastSdf", 12);
+    weather_shader_.set_vec2("uCoastSdfSize", static_cast<float>(coast_sdf_tex_.width),
+                             static_cast<float>(coast_sdf_tex_.height));
+    weather_shader_.set_float("uCoastCellDeg", 360.0f / std::max(1, coast_sdf_tex_.width));
+    glActiveTexture(GL_TEXTURE0 + 12);
+    glBindTexture(GL_TEXTURE_2D, coast_sdf_tex_.id);
     // The rain bar and its curve: the legend draws from the same table.
     weather_shader_.set_int("uRainLut", 8);
     weather_shader_.set_int("uSnowLut", 9);

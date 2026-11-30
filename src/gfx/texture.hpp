@@ -23,6 +23,7 @@ struct Texture2D {
 
     bool create_rgba(int w, int h, const void *pixels, bool mipmaps = true);
     bool create_r8(int w, int h, const void *pixels, bool mipmaps = false);
+    bool create_r16(int w, int h, const void *pixels, bool mipmaps = false);
     bool create_rg16(int w, int h, const void *pixels, bool mipmaps = false);
     void update_rgba(int w, int h, const void *pixels);
     void update_r8(int x, int y, int w, int h, const void *pixels);
