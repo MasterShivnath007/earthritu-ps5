@@ -490,6 +490,19 @@ void main() {
         // above is kept only for the sampling pattern, nothing is applied.
     }
 
+    // Bold coastline, on top of the field: land must read against water.  The
+    // stroke is measured in screen pixels (fwidth), so it stays a constant
+    // two-to-three pixel line at every zoom instead of scaling with the mask.
+    {
+        vec2 px = fwidth(vUV) * 1.6;
+        float o = texture(uOceanMask, vUV).r;
+        float ox = texture(uOceanMask, vUV + vec2(px.x, 0.0)).r;
+        float oy = texture(uOceanMask, vUV + vec2(0.0, px.y)).r;
+        float edge = clamp(abs(o - ox) + abs(o - oy), 0.0, 1.0);
+        float line = smoothstep(0.15, 0.85, edge);
+        color = mix(color, vec3(0.05, 0.08, 0.12), line * 0.85);
+    }
+
     // A fine grain keeps the large smooth fields from banding on a TV.
     float grain = fract(sin(dot(vUV * 1483.0 + uTime * 0.01, vec2(12.9898, 78.233))) * 43758.5453);
     color += (grain - 0.5) * 0.012;
