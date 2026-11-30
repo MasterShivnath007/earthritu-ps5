@@ -144,10 +144,18 @@ void main() {
         vec4 e = texture(uGisCloudTex, vUV);
         vec4 w = texture(uGisCloudTex2, vUV);
         vec4 h = texture(uGisCloudTex3, vUV);
-        float le = dot(e.rgb, vec3(0.299, 0.587, 0.114)) * step(0.02, e.a);
-        float lw = dot(w.rgb, vec3(0.299, 0.587, 0.114)) * step(0.02, w.a);
-        float lh = dot(h.rgb, vec3(0.299, 0.587, 0.114)) * step(0.02, h.a);
-        float lum = max(le, max(lw, lh));
+        // Weighted blend instead of a hard switch: where two discs overlap they
+        // now cross-fade, and their different calibrations average out, so the
+        // seams stop reading as slices.
+        float we = e.a;
+        float ww = w.a;
+        float wh = h.a;
+        float sum = we + ww + wh;
+        if (sum < 0.01) discard;
+        float le = dot(e.rgb, vec3(0.299, 0.587, 0.114));
+        float lw = dot(w.rgb, vec3(0.299, 0.587, 0.114));
+        float lh = dot(h.rgb, vec3(0.299, 0.587, 0.114));
+        float lum = (le * we + lw * ww + lh * wh) / sum;
         float a = smoothstep(0.34, 0.78, lum) * 0.85;
         if (a < 0.02) discard;
         vec3 c = mix(vec3(0.70, 0.74, 0.80), vec3(0.99, 0.995, 1.0), lum);
