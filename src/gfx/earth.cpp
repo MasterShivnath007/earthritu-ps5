@@ -1419,6 +1419,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glActiveTexture(GL_TEXTURE0 + 9);
     glBindTexture(GL_TEXTURE_2D, snow_lut_tex_.id);
     weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
+    // Coast weight: a whisper at world view, full strength from continental
+    // zoom down, so the coast never disappears at low zoom and never shouts.
+    const double fade_raw = 1.0 - clamp((camera.height - 1500000.0) / 4500000.0, 0.0, 1.0);
+    weather_shader_.set_float("uCoastFade", static_cast<float>(0.25 + 0.75 * fade_raw));
     weather_shader_.set_float("uContourAlpha", camera.height > 2000000.0 ? 0.10f : 0.36f);
     weather_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
     weather_shader_.set_float("uTime", static_cast<float>(sky.unix_time));

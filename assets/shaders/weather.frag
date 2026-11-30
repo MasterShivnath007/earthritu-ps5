@@ -214,16 +214,48 @@ float temp_hi_bicubic(vec2 uv, vec2 size) {
     return acc;
 }
 
-// Bold coastline on top of the field, so land reads against water at every
-// zoom.  Sized in screen pixels: constant width, never fat, never blurry.
+// ---------------------------------------------------------------------------
+// Coast rendering, one config block.  The coast is not a vector layer here:
+// it comes from the land/ocean mask, so stroke and shadow always line up and
+// both are sized in screen pixels - constant at every zoom.
+const float kCoastStrokePx = 1.4;      // half-width, screen px
+const vec3  kCoastStrokeCol = vec3(0.165, 0.129, 0.094);   // #2A2118
+const float kCoastStrokeAlpha = 0.80;
+const float kCoastShadowPx = 5.0;      // neighbourhood radius, screen px
+const float kCoastShadowAlpha = 0.55;  // sea-in-view fraction scales it to ~0.3
+uniform float uCoastFade;              // faint at world view, full up close
+
 vec3 coast_stroke(vec3 color, float strength) {
-    vec2 px = fwidth(vUV) * 2.2;
+    vec2 px = fwidth(vUV);
     float o = texture(uOceanMask, vUV).r;
-    float ox = texture(uOceanMask, vUV + vec2(px.x, 0.0)).r;
-    float oy = texture(uOceanMask, vUV + vec2(0.0, px.y)).r;
+    float land_here = 1.0 - o;
+
+    // Shadow, land side only: how much sea lies in the neighbourhood.  At the
+    // coast on land it is about half, inland it is zero, at sea land_here is
+    // zero - so the band sits on the land and never halos the water.  It
+    // multiplies the heatmap colour instead of greying over it.
+    float sea_near = 0.0;
+    vec2 d1 = vec2(kCoastShadowPx, 0.0) * px;
+    vec2 d2 = vec2(0.0, kCoastShadowPx) * px;
+    vec2 d3 = vec2(kCoastShadowPx, kCoastShadowPx) * 0.7 * px;
+    sea_near += texture(uOceanMask, vUV + d1).r;
+    sea_near += texture(uOceanMask, vUV - d1).r;
+    sea_near += texture(uOceanMask, vUV + d2).r;
+    sea_near += texture(uOceanMask, vUV - d2).r;
+    sea_near += texture(uOceanMask, vUV + d3).r;
+    sea_near += texture(uOceanMask, vUV - d3).r;
+    sea_near += texture(uOceanMask, vUV + vec2(d3.x, -d3.y)).r;
+    sea_near += texture(uOceanMask, vUV + vec2(-d3.x, d3.y)).r;
+    sea_near /= 8.0;
+    float shadow = land_here * sea_near * kCoastShadowAlpha * uCoastFade * strength;
+    color *= 1.0 - shadow;
+
+    // Stroke: the coast itself, thin and dark, over the shadow.
+    float ox = texture(uOceanMask, vUV + vec2(kCoastStrokePx, 0.0) * px).r;
+    float oy = texture(uOceanMask, vUV + vec2(0.0, kCoastStrokePx) * px).r;
     float edge = clamp(abs(o - ox) + abs(o - oy), 0.0, 1.0);
     float line = smoothstep(0.12, 0.88, edge);
-    return mix(color, vec3(0.03, 0.06, 0.09), line * strength);
+    return mix(color, kCoastStrokeCol, line * kCoastStrokeAlpha * uCoastFade * strength);
 }
 
 float rain_tex_bicubic(vec2 uv, vec2 size) {
@@ -342,7 +374,7 @@ void main() {
         float celsius = v * 150.0 - 90.0;
         float t = clamp((celsius - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
         if (uOpacity < 0.01) discard;
-        fragColor = vec4(coast_stroke(temp_color(t), 0.9), uOpacity);
+        fragColor = vec4(coast_stroke(temp_color(t), 1.0), uOpacity);
         return;
     }
     if (uRainLayer > 0.5) {
@@ -361,13 +393,13 @@ void main() {
         float a = mix(uRainAlphaDry, uRainAlphaWet, t * t * (3.0 - 2.0 * t));
         a *= smoothstep(0.0, 0.6, rate);
         if (a < 0.01) discard;
-        fragColor = vec4(coast_stroke(mix(rain_rgb, snow_rgb, snow), 0.9), a);
+        fragColor = vec4(coast_stroke(mix(rain_rgb, snow_rgb, snow), 1.0), a);
         return;
     }
     if (uGisRain > 0.5) {
         vec4 c = texture(uGisRainTex, vUV);
         if (c.a < 0.02) discard;
-        fragColor = vec4(coast_stroke(c.rgb, 0.9), c.a * 0.90);
+        fragColor = vec4(coast_stroke(c.rgb, 1.0), c.a * 0.90);
         return;
     }
     if (uCloudLayer > 0.5) {
@@ -502,7 +534,7 @@ void main() {
         // above is kept only for the sampling pattern, nothing is applied.
     }
 
-    color = coast_stroke(color, 0.9);
+    color = coast_stroke(color, 1.0);
 
     // A fine grain keeps the large smooth fields from banding on a TV.
     float grain = fract(sin(dot(vUV * 1483.0 + uTime * 0.01, vec2(12.9898, 78.233))) * 43758.5453);
