@@ -395,7 +395,9 @@ void main() {
                         0.0, 1.0);
         alpha = mix(uRainAlphaDry, uRainAlphaWet, t * t * (3.0 - 2.0 * t));
         // Feather the dry edge so cells fade out instead of ending on a step.
-        alpha *= smoothstep(0.0, 0.6, rate);
+        // Dry edge as it was before the refactor: drizzle below ~1 mm/h is
+        // dropped so the cells read instead of a wash of pale blue.
+        alpha *= smoothstep(0.6, 1.6, rate);
     } else if (uLayer == 2) {
         color = pressure_color(norm);
         // Isobars.  At planetary scale they whisper; close to the ground they

@@ -25,6 +25,10 @@ namespace {
 // read through it at every zoom.
 constexpr float kCloudMaxAlpha = 0.19f;
 
+// The rainfall screen is a heatmap: cloud haze on top of it turns the whole map
+// into a blue smudge and buries the cells.  Off here, on everywhere else.
+constexpr bool kCloudsOnRainScreen = false;
+
 // State/province outlines come as one polyline per region, so every shared
 // border is present twice and drew as two dots.  Quantise each segment and
 // keep only its first occurrence.
@@ -1420,7 +1424,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // reads as haze.  Observed rain brings its own field and skips it.
     if (layer == 1 && !observed_rain) {
         weather_shader_.set_float("uScrim", 1.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.30f);
+        weather_shader_.set_float("uScrimAlpha", 0.40f);
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
@@ -1430,7 +1434,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // them.  Each is turned into cloud opacity only where it has data, and
     // they are averaged by how much of this point each spacecraft can see, so
     // the field is continuous: no switch, no boundary, no missing region.
-    if (layer == 1 && global_cloud_tex_.id != 0) {
+    if (layer == 1 && kCloudsOnRainScreen && global_cloud_tex_.id != 0) {
         weather_shader_.set_int("uCloudTex", 2);
         weather_shader_.set_vec2("uCloudSize", static_cast<float>(global_cloud_tex_.width),
                                  static_cast<float>(global_cloud_tex_.height));
@@ -1439,7 +1443,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         glBindTexture(GL_TEXTURE_2D, global_cloud_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uCloudLayer", 0.0f);
-    } else if (layer == 1 && gis_cloud_tex_.id != 0) {
+    } else if (layer == 1 && kCloudsOnRainScreen && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
         weather_shader_.set_int("uGisCloudTex2", 4);
         weather_shader_.set_int("uGisCloudTex3", 5);
@@ -1463,6 +1467,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // Observed rain as a rate field, built by the worker: the shader turns it
     // into the legend colours, so observed and forecast rain share one scale.
     if (worker_rain) {
+        weather_shader_.set_float("uRainFullRate", 12.0f);
+        weather_shader_.set_float("uRainAlphaWet", 0.72f);
         weather_shader_.set_int("uRainTex", 10);
         weather_shader_.set_vec2("uRainSize", static_cast<float>(global_rain_tex_.width),
                                  static_cast<float>(global_rain_tex_.height));
@@ -1485,6 +1491,12 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // rain takes its pass.  With observed rain on screen this draws nothing, so
     // exactly one rain field is ever visible.
     if (layer != 1 || !observed_rain) {
+        if (layer == 1) {
+            // The model heatmap at the density it had in the build you liked.
+            weather_shader_.set_float("uRainFullRate", 5.0f);
+            // 0.90 x the old 0.75 layer opacity: the strength it had before.
+            weather_shader_.set_float("uRainAlphaWet", 0.66f);
+        }
         sphere_.draw();
         // The model field is drawn twice, as it always was: the second pass is
         // what gives it the saturated, colourful look.  Observed rain comes
@@ -1496,7 +1508,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.
     if (layer == 0 && wind_visible_) {
         weather_shader_.set_float("uScrim", 1.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.30f);  // 70 % transparency
+        weather_shader_.set_float("uScrimAlpha", 0.40f);  // 70 % transparency
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
