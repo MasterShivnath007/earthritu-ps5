@@ -163,23 +163,38 @@ void App::draw_top_bar() {
     TextStyle home = style(ui_.font_medium(), 12, kMuted, 2);
     home.max_width = 430;
     ui_.text(home, settings_.home_name + " · " + settings_.home_country, right - 430, 56);
-    char feed[64];
+    char feed[96];
+    // Name the layer the freshness refers to, so "updated 7m ago" answers the
+    // question "updated for what?".
+    const char *applied = settings_.weather_layer == 0   ? "TEMP"
+                          : settings_.weather_layer == 1 ? "RAIN"
+                          : settings_.weather_layer == 2 ? "PRESSURE"
+                                                         : nullptr;
     const auto &status = hub_.status();
     if (status.weather_live && status.weather_updated > 0) {
         const double minutes = (platform::monotonic_seconds() - status.weather_updated) / 60.0;
-        if (minutes < 1.0)
+        if (applied) {
+            if (minutes < 1.0)
+                std::snprintf(feed, sizeof(feed), "%s · DATA LIVE · JUST UPDATED", applied);
+            else
+                std::snprintf(feed, sizeof(feed), "%s · DATA LIVE · UPDATED %.0fm AGO", applied,
+                              std::min(999.0, minutes));
+        } else if (minutes < 1.0) {
             std::snprintf(feed, sizeof(feed), "DATA LIVE · JUST UPDATED");
-        else
+        } else {
             std::snprintf(feed, sizeof(feed), "DATA LIVE · UPDATED %.0fm AGO",
                           std::min(999.0, minutes));
+        }
     } else {
-        std::snprintf(feed, sizeof(feed), "DATA · SYNCING");
+        std::snprintf(feed, sizeof(feed), "%sDATA · SYNCING", applied ? "" : "");
     }
     // Same right edge and the same 430 px column as the clock and the home
     // line above, so all three share one margin.
-    TextStyle feed_style = style(ui_.font_ui(), 11.5f, kAccent, 2);
-    feed_style.max_width = 430;
-    ui_.text(feed_style, feed, right - 430, 84);
+    // Its own column: the line is longer than the clock's, and a narrow box
+    // wraps the last glyph onto a second line and clips it.
+    TextStyle feed_style = style(ui_.font_ui(), 14.0f, kAccent, 2);
+    feed_style.max_width = 620;
+    ui_.text(feed_style, feed, right - 620, 84);
 }
 
 void App::draw_screen_title(const std::string &eyebrow, const std::string &title,
