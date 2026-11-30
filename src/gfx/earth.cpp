@@ -4,8 +4,6 @@
 
 #include <sys/stat.h>
 
-#include <fstream>
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -701,16 +699,24 @@ void EarthRenderer::load_coast_sdf() {
     // polygons (public domain, naciscdn.org): distance to the nearest shore in
     // grid cells, positive on land.  Stroke and shadow both read it, so they
     // can never drift apart, and both are exact at every zoom.
+    // Plain stdio, not <fstream>: the PS5 libc++ does not carry the locale
+    // objects iostreams need, and linking them broke the console build.
     const std::string path = asset_dir_ + "/coast_sdf.bin";
-    std::ifstream file(path, std::ios::binary);
+    std::FILE *file = std::fopen(path.c_str(), "rb");
     if (!file) return;
     uint32_t w = 0, h = 0;
-    file.read(reinterpret_cast<char *>(&w), 4);
-    file.read(reinterpret_cast<char *>(&h), 4);
-    if (w == 0 || h == 0 || w > 16384 || h > 8192) return;
+    if (std::fread(&w, 4, 1, file) != 1 || std::fread(&h, 4, 1, file) != 1) {
+        std::fclose(file);
+        return;
+    }
+    if (w == 0 || h == 0 || w > 16384 || h > 8192) {
+        std::fclose(file);
+        return;
+    }
     std::vector<uint16_t> field(static_cast<size_t>(w) * h);
-    file.read(reinterpret_cast<char *>(field.data()), field.size() * 2);
-    if (!file) return;
+    const bool ok = std::fread(field.data(), 2, field.size(), file) == field.size();
+    std::fclose(file);
+    if (!ok) return;
     coast_sdf_tex_.create_r16(w, h, field.data(), false);
     coast_sdf_tex_.set_filter(true, true);
     std::fprintf(stderr, "[coast] sdf loaded %ux%u\n", w, h);
