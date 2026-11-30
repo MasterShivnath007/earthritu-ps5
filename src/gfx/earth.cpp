@@ -1,5 +1,7 @@
 #include "gfx/earth.hpp"
 
+#include <sys/stat.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -629,6 +631,25 @@ void EarthRenderer::set_cloud_image_iodc(std::vector<uint8_t> pixels, int width,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void EarthRenderer::refresh_global_cloud(double now) {
+    if (now < cloud_next_check_) return;
+    cloud_next_check_ = now + 60.0;
+    const std::string path = asset_dir_ + "/cloud.png";
+    struct stat st {};
+    if (stat(path.c_str(), &st) != 0) return;
+    const double stamp = static_cast<double>(st.st_mtime);
+    if (stamp == cloud_file_stamp_ && global_cloud_tex_.id != 0) return;
+    Texture2D texture = load_r8(path);
+    if (texture.id == 0) return;
+    // Trilinear with mipmaps: magnification stays smooth and minification does
+    // not sparkle, which is what removes the blocky pixels when zooming in.
+    texture.set_filter(true, true);
+    global_cloud_tex_ = std::move(texture);
+    cloud_file_stamp_ = stamp;
+    std::fprintf(stderr, "[cloud] frame loaded %dx%d\n", global_cloud_tex_.width,
+                 global_cloud_tex_.height);
 }
 
 void EarthRenderer::set_global_cloud(std::vector<uint8_t> pixels, int width, int height) {
@@ -1346,7 +1367,16 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // them.  Each is turned into cloud opacity only where it has data, and
     // they are averaged by how much of this point each spacecraft can see, so
     // the field is continuous: no switch, no boundary, no missing region.
-    if (layer == 1 && gis_cloud_tex_.id != 0) {
+    if (layer == 1 && global_cloud_tex_.id != 0) {
+        weather_shader_.set_int("uCloudTex", 2);
+        weather_shader_.set_vec2("uCloudSize", static_cast<float>(global_cloud_tex_.width),
+                                 static_cast<float>(global_cloud_tex_.height));
+        weather_shader_.set_float("uCloudLayer", 1.0f);
+        glActiveTexture(GL_TEXTURE0 + 2);
+        glBindTexture(GL_TEXTURE_2D, global_cloud_tex_.id);
+        sphere_.draw();
+        weather_shader_.set_float("uCloudLayer", 0.0f);
+    } else if (layer == 1 && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
         weather_shader_.set_int("uGisCloudTex2", 4);
         weather_shader_.set_int("uGisCloudTex3", 5);

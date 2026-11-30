@@ -16,6 +16,7 @@ uniform float uOpacity;
 uniform float uScrim;       // 1 = dark shade pass under the wind streaks
 uniform float uScrimAlpha;
 uniform sampler2D uCloudTex;
+uniform vec2 uCloudSize;  // source pixels, for the bicubic footprint
 uniform float uCloudLayer;
 uniform sampler2D uGisCloudTex;
 uniform sampler2D uGisCloudTex2;
@@ -212,12 +213,39 @@ void main() {
         return;
     }
     if (uCloudLayer > 0.5) {
-        // Cloud amount in R.  Density becomes opacity: thin cover is a faint
-        // veil, overcast is a bright sheet the map still reads through.
-        float amount = texture(uCloudTex, vUV).r;
-        if (amount < 0.03) discard;
-        float a = smoothstep(0.40, 0.96, amount) * 0.42;
-        vec3 c = mix(vec3(0.86, 0.90, 0.96), vec3(1.0), smoothstep(0.45, 1.0, amount));
+        // One global cloud-amount field, magnified with a Catmull-Rom bicubic so
+        // that close zoom shows a smooth gradient instead of square texels.
+        vec2 texel = 1.0 / uCloudSize;
+        vec2 pos = vUV * uCloudSize - 0.5;
+        vec2 f = fract(pos);
+        vec2 base = pos - f;
+
+        vec4 wx = vec4((-f.x * f.x * f.x + 2.0 * f.x * f.x - f.x) * 0.5,
+                       (3.0 * f.x * f.x * f.x - 5.0 * f.x * f.x + 2.0) * 0.5,
+                       (-3.0 * f.x * f.x * f.x + 4.0 * f.x * f.x + f.x) * 0.5,
+                       (f.x * f.x * f.x - f.x * f.x) * 0.5);
+        vec4 wy = vec4((-f.y * f.y * f.y + 2.0 * f.y * f.y - f.y) * 0.5,
+                       (3.0 * f.y * f.y * f.y - 5.0 * f.y * f.y + 2.0) * 0.5,
+                       (-3.0 * f.y * f.y * f.y + 4.0 * f.y * f.y + f.y) * 0.5,
+                       (f.y * f.y * f.y - f.y * f.y) * 0.5);
+
+        float rows = 0.0;
+        for (int j = 0; j < 4; ++j) {
+            float ty = (base.y + float(j) - 0.5) * texel.y;
+            vec4 tap = vec4(
+                texture(uCloudTex, vec2((base.x - 0.5) * texel.x, ty)).r,
+                texture(uCloudTex, vec2((base.x + 0.5) * texel.x, ty)).r,
+                texture(uCloudTex, vec2((base.x + 1.5) * texel.x, ty)).r,
+                texture(uCloudTex, vec2((base.x + 2.5) * texel.x, ty)).r);
+            rows += dot(tap, wx) * wy[j];
+        }
+        float amount = clamp(rows, 0.0, 1.0);
+        // Soft but clean edges: clear sky stays clear, thin cloud is a veil,
+        // overcast is a bright sheet the map still reads through.
+        float a = pow(amount, 1.8) * 0.75;
+        if (a < 0.02) discard;
+        vec3 c = mix(vec3(0.949, 0.957, 0.973), vec3(0.788, 0.804, 0.847),
+                     smoothstep(0.35, 0.95, amount));
         fragColor = vec4(c, a);
         return;
     }

@@ -52,6 +52,8 @@ public:
     void set_cloud_image_himawari(std::vector<uint8_t> pixels, int width, int height);
     void set_cloud_image_meteosat(std::vector<uint8_t> pixels, int width, int height);
     void set_global_cloud(std::vector<uint8_t> pixels, int width, int height);
+    // Hourly cloud frame published by the worker: one global field, no discs.
+    void refresh_global_cloud(double now);
     void set_cloud_image_iodc(std::vector<uint8_t> pixels, int width, int height);
     void set_wind_visible(bool visible) { wind_visible_ = visible; }
     void set_borders_visible(bool visible) { borders_visible_ = visible; }
@@ -137,6 +139,9 @@ private:
     Texture2D gis_cloud_himawari_tex_;
     Texture2D gis_cloud_meteosat_tex_;
     Texture2D gis_cloud_iodc_tex_;
+    Texture2D global_cloud_tex_;
+    double cloud_file_stamp_ = 0;
+    double cloud_next_check_ = 0;
     Texture2D empty_overlay_;
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
