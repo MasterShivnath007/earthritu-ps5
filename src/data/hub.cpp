@@ -782,6 +782,18 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::Geocode:
                 handle_geocode(result);
                 break;
+            case FetchKind::GisCloud:
+                if (gis_inflight_ > 0) --gis_inflight_;
+                if (result.ok && !result.pixels.empty()) {
+                    earth.set_cloud_image(std::move(result.pixels), result.width, result.height);
+                }
+                break;
+            case FetchKind::GisRain:
+                if (gis_inflight_ > 0) --gis_inflight_;
+                if (result.ok && !result.pixels.empty()) {
+                    earth.set_rain_image(std::move(result.pixels), result.width, result.height);
+                }
+                break;
             default:
                 break;
         }
@@ -1644,11 +1656,41 @@ void DataHub::handle_cyclones(FetchResult &result) {
     status_.cyclones_loading = cyclones_inflight_ > 0;
 }
 
+void DataHub::schedule_gis(double now, bool online) {
+    if (!online || gis_inflight_ > 0 || now < gis_next_) return;
+    gis_next_ = now + 900.0;
+    struct Job {
+        const char *layer;
+        const char *cache;
+        FetchKind kind;
+    };
+    static const Job jobs[] = {
+        {"GOES-East_ABI_GeoColor", "gis/clouds.png", FetchKind::GisCloud},
+        {"IMERG_Precipitation_Rate_30min", "gis/rain.png", FetchKind::GisRain},
+    };
+    for (const Job &job : jobs) {
+        FetchRequest request;
+        request.kind = job.kind;
+        request.decode_image = true;
+        request.url = std::string("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
+                                  "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=") +
+                     job.layer +
+                     "&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=1440&HEIGHT=720"
+                     "&FORMAT=image/png&TIME=default";
+        request.cache_key = job.cache;
+        request.max_cache_age = 600.0;
+        request.max_bytes = 8 * 1024 * 1024;
+        request.priority = 60;
+        if (net_.enqueue(std::move(request))) ++gis_inflight_;
+    }
+}
+
 void DataHub::update(double now, const Camera &camera, int screen, bool online,
                      gfx::EarthRenderer &earth) {
     last_frame_now_ = now;
     const double stage_start = platform::monotonic_seconds();
     net_.set_online(online);
+    schedule_gis(now, online);
     drain_network(now, earth);
     if (!weather_cache_loaded_) {
         weather_cache_loaded_ = true;

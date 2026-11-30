@@ -17,6 +17,10 @@ uniform float uScrim;       // 1 = dark shade pass under the wind streaks
 uniform float uScrimAlpha;
 uniform sampler2D uCloudTex;
 uniform float uCloudLayer;
+uniform sampler2D uGisCloudTex;
+uniform sampler2D uGisRainTex;
+uniform float uGisCloud;
+uniform float uGisRain;
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform vec3 uSunDir;
@@ -130,6 +134,18 @@ void main() {
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
+    if (uGisCloud > 0.5) {
+        vec4 c = texture(uGisCloudTex, vUV);
+        if (c.a < 0.02) discard;
+        fragColor = vec4(c.rgb, c.a * 0.92);
+        return;
+    }
+    if (uGisRain > 0.5) {
+        vec4 c = texture(uGisRainTex, vUV);
+        if (c.a < 0.02) discard;
+        fragColor = vec4(c.rgb, c.a * 0.90);
+        return;
+    }
     if (uCloudLayer > 0.5) {
         // Cloud amount in R: thick cloud bright and opaque, thin cloud faint,
         // clear sky transparent.

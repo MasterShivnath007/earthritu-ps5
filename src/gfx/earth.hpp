@@ -45,6 +45,8 @@ public:
     void set_weather_layer(int layer) { weather_layer_ = layer; }
     int weather_layer() const { return weather_layer_; }
     void set_weather_opacity(float opacity) { weather_opacity_ = opacity; }
+    void set_cloud_image(std::vector<uint8_t> pixels, int width, int height);
+    void set_rain_image(std::vector<uint8_t> pixels, int width, int height);
     void set_wind_visible(bool visible) { wind_visible_ = visible; }
     void set_borders_visible(bool visible) { borders_visible_ = visible; }
     void set_coastlines_visible(bool visible) { coastlines_visible_ = visible; }
@@ -123,6 +125,8 @@ private:
     Texture2D ocean_;
     Texture2D weather_tex_;
     Texture2D weather_cloud_tex_;
+    Texture2D gis_cloud_tex_;
+    Texture2D gis_rain_tex_;
     Texture2D empty_overlay_;
 
     std::unordered_map<uint64_t, TileSlot> tiles_;

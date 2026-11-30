@@ -25,6 +25,8 @@ enum class FetchKind : int {
     WeatherMet = 10,
     WeatherGfs = 11,
     WeatherGfsField = 12,
+    GisCloud = 13,
+    GisRain = 14,
 };
 
 struct FetchRequest {
