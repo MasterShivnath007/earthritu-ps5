@@ -773,6 +773,9 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::WeatherGfsCloud:
                 handle_gfs_cloud(result, earth);
                 break;
+            case FetchKind::WeatherGfsTemp:
+                handle_gfs_temp(result, earth);
+                break;
             case FetchKind::Flights:
                 handle_flights(result, false);
                 break;
@@ -972,6 +975,22 @@ std::string DataHub::gfs_cloud_url() const {
     return std::string(kGfsBase) + ".ascii?" + encode(query);
 }
 
+std::string DataHub::gfs_temp_url() const {
+    auto encode = [](const std::string &raw) {
+        std::string out;
+        out.reserve(raw.size() + 24);
+        for (char c : raw) {
+            if (c == '[') out += "%5B";
+            else if (c == ']') out += "%5D";
+            else out += c;
+        }
+        return out;
+    };
+    const std::string t = "[" + std::to_string(gfs_index_) + ":1:" + std::to_string(gfs_index_) + "]";
+    const std::string query = "Temperature_height_above_ground" + t + "[0:1:0][0:1:720][0:1:1439]";
+    return std::string(kGfsBase) + ".ascii?" + encode(query);
+}
+
 void DataHub::handle_gfs_das(FetchResult &result) {
     if (gfs_inflight_ > 0) --gfs_inflight_;
     const double now = platform::monotonic_seconds();
@@ -1110,6 +1129,31 @@ void DataHub::handle_gfs_field(FetchResult &result) {
     // layer is composed from the geostationary views instead (see schedule_gis).
     finish_grid(now);
     std::fprintf(stderr, "[weather] GFS field applied (t=%d)\n", gfs_index_);
+}
+
+void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
+    if (gfs_temp_inflight_ > 0) --gfs_temp_inflight_;
+    if (!result.ok) return;
+    std::string text(result.body.begin(), result.body.end());
+    std::vector<float> temp;
+    if (!parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp)) return;
+    constexpr int w = 1440;
+    constexpr int h = 720;
+    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4);
+    for (int y = 0; y < h; ++y) {
+        const int sy = std::min(720, y * 721 / 720);
+        for (int x = 0; x < w; ++x) {
+            // Kelvin -> Celsius, stored over -90..60 C: 0.59 C per step, which
+            // is finer than the legend can show.
+            const float c = temp[static_cast<size_t>(sy) * 1440 + x] - 273.15f;
+            const float v = std::clamp((c + 90.0f) / 150.0f, 0.0f, 1.0f);
+            const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
+            const size_t i = (static_cast<size_t>(y) * w + x) * 4;
+            rgba[i] = p8; rgba[i + 1] = p8; rgba[i + 2] = p8; rgba[i + 3] = 255;
+        }
+    }
+    earth.set_global_temp(std::move(rgba), w, h);
+    std::fprintf(stderr, "[weather] GFS temperature texture applied (0.25 deg)\n");
 }
 
 void DataHub::handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth) {

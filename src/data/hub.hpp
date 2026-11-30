@@ -151,9 +151,11 @@ private:
     void handle_gfs_das(FetchResult &result);
     void handle_gfs_field(FetchResult &result);
     void handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth);
+    void handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth);
     void schedule_gis(double now, bool online);
     std::string gfs_field_url() const;
     std::string gfs_cloud_url() const;
+    std::string gfs_temp_url() const;
     void start_lattice_fetch(double now);
     void start_met_fallback(double now);
     void assemble_met_grid(double now, bool force);
@@ -237,6 +239,7 @@ private:
     int gfs_stage_ = 0;  // 0 idle, 1 waiting for the .das, 2 waiting for the field
     int gfs_inflight_ = 0;
     int gfs_cloud_inflight_ = 0;
+    int gfs_temp_inflight_ = 0;
     double gfs_next_ = 0;
     double gis_next_ = 0;
     int gis_inflight_ = 0;

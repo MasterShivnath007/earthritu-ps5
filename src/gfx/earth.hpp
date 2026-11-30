@@ -52,6 +52,7 @@ public:
     void set_cloud_image_himawari(std::vector<uint8_t> pixels, int width, int height);
     void set_cloud_image_meteosat(std::vector<uint8_t> pixels, int width, int height);
     void set_global_cloud(std::vector<uint8_t> pixels, int width, int height);
+    void set_global_temp(std::vector<uint8_t> pixels, int width, int height);
     // Hourly cloud frame published by the worker: one global field, no discs.
     void refresh_global_cloud(double now);
     void refresh_global_rain(double now);
@@ -142,6 +143,7 @@ private:
     Texture2D gis_cloud_iodc_tex_;
     Texture2D global_cloud_tex_;
     Texture2D global_rain_tex_;
+    Texture2D global_temp_tex_;
     double rain_file_stamp_ = 0;
     double rain_next_check_ = 0;
     Texture2D rain_lut_tex_;

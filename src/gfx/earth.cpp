@@ -693,6 +693,17 @@ void EarthRenderer::refresh_global_cloud(double now) {
                  global_cloud_tex_.height);
 }
 
+void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (global_temp_tex_.width == 0) {
+        global_temp_tex_.create_r8(width, height, pixels.data(), false);
+    } else {
+        global_temp_tex_.update_rgba(width, height, pixels.data());
+    }
+    global_temp_tex_.set_filter(true, true);
+    std::fprintf(stderr, "[temp] field loaded %dx%d\n", width, height);
+}
+
 void EarthRenderer::set_global_cloud(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
     if (weather_cloud_tex_.width == 0) {
@@ -1494,7 +1505,19 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // The field itself: temperature and pressure draw once here, and the model
     // rain takes its pass.  With observed rain on screen this draws nothing, so
     // exactly one rain field is ever visible.
-    if (layer != 1 || !observed_rain) {
+    // Temperature at the model's own 0.25 degree resolution: four times the
+    // detail of the 1 degree grid, sampled bicubically, coloured after the
+    // interpolation.  Drawn instead of the coarse field, not on top of it.
+    if (layer == 0 && global_temp_tex_.id != 0) {
+        weather_shader_.set_int("uTempTex", 11);
+        weather_shader_.set_vec2("uTempSize", static_cast<float>(global_temp_tex_.width),
+                                 static_cast<float>(global_temp_tex_.height));
+        weather_shader_.set_float("uTempLayer", 1.0f);
+        glActiveTexture(GL_TEXTURE0 + 11);
+        glBindTexture(GL_TEXTURE_2D, global_temp_tex_.id);
+        sphere_.draw();
+        weather_shader_.set_float("uTempLayer", 0.0f);
+    } else if (layer != 1 || !observed_rain) {
         if (layer == 1) {
             // The model heatmap at the density it had in the build you liked.
             weather_shader_.set_float("uRainFullRate", 5.0f);

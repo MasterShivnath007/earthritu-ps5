@@ -33,6 +33,9 @@ uniform sampler2D uRainTex;
 uniform vec2 uRainSize;
 uniform float uRainLayer;
 uniform float uRainLogK;
+uniform sampler2D uTempTex;
+uniform vec2 uTempSize;
+uniform float uTempLayer;
 uniform sampler2D uGisCloudTex;
 uniform sampler2D uGisCloudTex2;
 uniform sampler2D uGisCloudTex3;
@@ -186,6 +189,31 @@ float rain_bicubic(vec2 uv, vec2 size) {
     return acc;
 }
 
+float temp_hi_bicubic(vec2 uv, vec2 size) {
+    vec2 texel = 1.0 / size;
+    vec2 pos = uv * size - 0.5;
+    vec2 f = fract(pos);
+    vec2 base = pos - f;
+    vec4 wx = vec4((-f.x * f.x * f.x + 2.0 * f.x * f.x - f.x) * 0.5,
+                   (3.0 * f.x * f.x * f.x - 5.0 * f.x * f.x + 2.0) * 0.5,
+                   (-3.0 * f.x * f.x * f.x + 4.0 * f.x * f.x + f.x) * 0.5,
+                   (f.x * f.x * f.x - f.x * f.x) * 0.5);
+    vec4 wy = vec4((-f.y * f.y * f.y + 2.0 * f.y * f.y - f.y) * 0.5,
+                   (3.0 * f.y * f.y * f.y - 5.0 * f.y * f.y + 2.0) * 0.5,
+                   (-3.0 * f.y * f.y * f.y + 4.0 * f.y * f.y + f.y) * 0.5,
+                   (f.y * f.y * f.y - f.y * f.y) * 0.5);
+    float acc = 0.0;
+    for (int j = 0; j < 4; ++j) {
+        float ty = (base.y + float(j) - 0.5) * texel.y;
+        vec4 tap = vec4(texture(uTempTex, vec2((base.x - 0.5) * texel.x, ty)).r,
+                        texture(uTempTex, vec2((base.x + 0.5) * texel.x, ty)).r,
+                        texture(uTempTex, vec2((base.x + 1.5) * texel.x, ty)).r,
+                        texture(uTempTex, vec2((base.x + 2.5) * texel.x, ty)).r);
+        acc += dot(tap, wx) * wy[j];
+    }
+    return acc;
+}
+
 float rain_tex_bicubic(vec2 uv, vec2 size) {
     vec2 texel = 1.0 / size;
     vec2 pos = uv * size - 0.5;
@@ -293,6 +321,16 @@ void main() {
         if (a < 0.02) discard;
         vec3 c = mix(vec3(0.93, 0.95, 0.98), vec3(1.0), cover);
         fragColor = vec4(c, a);
+        return;
+    }
+    if (uTempLayer > 0.5) {
+        // 0.25 degree field, bicubic, then colour: no coast blend, so there is
+        // no dark rim along the shore any more.
+        float v = clamp(temp_hi_bicubic(vUV, uTempSize), 0.0, 1.0);
+        float celsius = v * 150.0 - 90.0;
+        float t = clamp((celsius - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
+        if (uOpacity < 0.01) discard;
+        fragColor = vec4(temp_color(t), uOpacity);
         return;
     }
     if (uRainLayer > 0.5) {
