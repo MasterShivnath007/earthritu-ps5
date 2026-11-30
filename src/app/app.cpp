@@ -671,14 +671,21 @@ void App::handle_globe(const platform::Input &input, double dt) {
             filter_focus_ = (filter_focus_ + step) % rail_count;
         }
     }
-    // L1 / R1 switch the rain data.  The D-pad no longer changes it, so a
-    // missed stick press cannot silently swap the field under the user.
-    if (settings_.weather_layer == 1 &&
-        (input.pressed & (platform::BtnL1 | platform::BtnR1))) {
-        settings_.rain_source = 1 - settings_.rain_source;
+    // Each source has its own button, so there is no toggle to get lost in:
+    // L1 is the satellite (observed) rain, R2 the forecast.
+    if (settings_.weather_layer == 1 && (input.pressed & platform::BtnL1) &&
+        settings_.rain_source != 0) {
+        settings_.rain_source = 0;
         settings_dirty_ = true;
         apply_settings();
-        toast(settings_.rain_source == 0 ? "Rain: observed (satellite)" : "Rain: model forecast");
+        toast("Rain: satellite (observed)");
+    }
+    if (settings_.weather_layer == 1 && (input.pressed & platform::BtnR2) &&
+        settings_.rain_source != 1) {
+        settings_.rain_source = 1;
+        settings_dirty_ = true;
+        apply_settings();
+        toast("Rain: model forecast");
     }
     if (!map_locked && settings_.weather_layer != 1 &&
         (input.pressed & (platform::BtnLeft | platform::BtnRight))) {

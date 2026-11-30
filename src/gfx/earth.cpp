@@ -25,9 +25,13 @@ namespace {
 // read through it at every zoom.
 constexpr float kCloudMaxAlpha = 0.19f;
 
-// The rainfall screen is a heatmap: cloud haze on top of it turns the whole map
-// into a blue smudge and buries the cells.  Off here, on everywhere else.
-constexpr bool kCloudsOnRainScreen = false;
+// Clouds are drawn on the rainfall screen from the worker's amount frame, at
+// the low cap.  The five-view satellite fallback stays off there: that is what
+// painted grey-white over the whole map.
+constexpr bool kCloudsOnRainScreen = true;
+
+// The GIBS five-view fallback never draws over the rainfall heatmap.
+constexpr bool kCloudFallbackOnRainScreen = false;
 
 // State/province outlines come as one polyline per region, so every shared
 // border is present twice and drew as two dots.  Quantise each segment and
@@ -1443,7 +1447,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         glBindTexture(GL_TEXTURE_2D, global_cloud_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uCloudLayer", 0.0f);
-    } else if (layer == 1 && kCloudsOnRainScreen && gis_cloud_tex_.id != 0) {
+    } else if (layer == 1 && kCloudFallbackOnRainScreen && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
         weather_shader_.set_int("uGisCloudTex2", 4);
         weather_shader_.set_int("uGisCloudTex3", 5);
