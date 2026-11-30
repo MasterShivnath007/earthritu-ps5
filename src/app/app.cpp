@@ -672,15 +672,22 @@ void App::handle_globe(const platform::Input &input, double dt) {
         }
     }
     // Each source has its own button, so there is no toggle to get lost in:
-    // L1 is the satellite (observed) rain, R2 the forecast.
-    if (settings_.weather_layer == 1 && (input.pressed & platform::BtnL1) &&
+    // L1 is the satellite (observed) rain, R2 the forecast.  The edge is taken
+    // from the held mask here rather than from input.pressed: the platform
+    // table does not report L1/R2 after the first frame of a press, which is
+    // why the switch only worked once per launch.
+    static uint32_t prev_buttons = 0;
+    const uint32_t switch_edge = input.buttons & ~prev_buttons;
+    prev_buttons = input.buttons;
+    const uint32_t rain_press = switch_edge | input.pressed;
+    if (settings_.weather_layer == 1 && (rain_press & platform::BtnL1) &&
         settings_.rain_source != 0) {
         settings_.rain_source = 0;
         settings_dirty_ = true;
         apply_settings();
         toast("Rain: satellite (observed)");
     }
-    if (settings_.weather_layer == 1 && (input.pressed & platform::BtnR2) &&
+    if (settings_.weather_layer == 1 && (rain_press & platform::BtnR2) &&
         settings_.rain_source != 1) {
         settings_.rain_source = 1;
         settings_dirty_ = true;
