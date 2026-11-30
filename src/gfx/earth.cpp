@@ -1484,7 +1484,13 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // The field itself: temperature and pressure draw once here, and the model
     // rain takes its pass.  With observed rain on screen this draws nothing, so
     // exactly one rain field is ever visible.
-    if (layer != 1 || !observed_rain) sphere_.draw();
+    if (layer != 1 || !observed_rain) {
+        sphere_.draw();
+        // The model field is drawn twice, as it always was: the second pass is
+        // what gives it the saturated, colourful look.  Observed rain comes
+        // from the worker already carrying its own opacity and draws once.
+        if (layer == 1) sphere_.draw();
+    }
 
     // Temperature layer with the wind on top: shade the field so the streaks
     // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.
