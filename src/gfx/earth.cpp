@@ -601,6 +601,26 @@ void EarthRenderer::set_rain_image(std::vector<uint8_t> pixels, int width, int h
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+void EarthRenderer::set_cloud_image_west(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (gis_cloud_west_tex_.width == 0) gis_cloud_west_tex_.create_rgba(width, height, pixels.data(), false);
+    else gis_cloud_west_tex_.update_rgba(width, height, pixels.data());
+    glBindTexture(GL_TEXTURE_2D, gis_cloud_west_tex_.id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void EarthRenderer::set_cloud_image_himawari(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (gis_cloud_himawari_tex_.width == 0) gis_cloud_himawari_tex_.create_rgba(width, height, pixels.data(), false);
+    else gis_cloud_himawari_tex_.update_rgba(width, height, pixels.data());
+    glBindTexture(GL_TEXTURE_2D, gis_cloud_himawari_tex_.id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void EarthRenderer::update_weather(const WeatherGrid &grid) {
     weather_ = grid;
     weather_valid_ = grid.valid;
@@ -1292,8 +1312,14 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     if (layer == 1 && rain_source_ == 0 && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
         weather_shader_.set_float("uGisCloud", 1.0f);
+        weather_shader_.set_int("uGisCloudTex2", 4);
+        weather_shader_.set_int("uGisCloudTex3", 5);
         glActiveTexture(GL_TEXTURE0 + 2);
         glBindTexture(GL_TEXTURE_2D, gis_cloud_tex_.id);
+        glActiveTexture(GL_TEXTURE0 + 4);
+        glBindTexture(GL_TEXTURE_2D, gis_cloud_west_tex_.id);
+        glActiveTexture(GL_TEXTURE0 + 5);
+        glBindTexture(GL_TEXTURE_2D, gis_cloud_himawari_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uGisCloud", 0.0f);
     }

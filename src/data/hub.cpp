@@ -789,6 +789,21 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
                     status_.gis_updated = now;
                 }
                 break;
+            case FetchKind::GisCloudWest:
+                if (gis_inflight_ > 0) --gis_inflight_;
+                if (result.ok && !result.pixels.empty()) {
+                    earth.set_cloud_image_west(std::move(result.pixels), result.width, result.height);
+                    status_.gis_updated = now;
+                }
+                break;
+            case FetchKind::GisCloudHimawari:
+                if (gis_inflight_ > 0) --gis_inflight_;
+                if (result.ok && !result.pixels.empty()) {
+                    earth.set_cloud_image_himawari(std::move(result.pixels), result.width,
+                                                   result.height);
+                    status_.gis_updated = now;
+                }
+                break;
             case FetchKind::GisRain:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
@@ -1668,6 +1683,8 @@ void DataHub::schedule_gis(double now, bool online) {
     };
     static const Job jobs[] = {
         {"GOES-East_ABI_GeoColor", "gis/clouds.png", FetchKind::GisCloud},
+        {"GOES-West_ABI_Band13_Clean_Infrared", "gis/clouds_west.png", FetchKind::GisCloudWest},
+        {"Himawari_AHI_Band13_Clean_Infrared", "gis/clouds_himawari.png", FetchKind::GisCloudHimawari},
         {"IMERG_Precipitation_Rate_30min", "gis/rain.png", FetchKind::GisRain},
     };
     for (const Job &job : jobs) {

@@ -18,6 +18,8 @@ uniform float uScrimAlpha;
 uniform sampler2D uCloudTex;
 uniform float uCloudLayer;
 uniform sampler2D uGisCloudTex;
+uniform sampler2D uGisCloudTex2;
+uniform sampler2D uGisCloudTex3;
 uniform sampler2D uGisRainTex;
 uniform float uGisCloud;
 uniform float uGisRain;
@@ -135,9 +137,21 @@ void main() {
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
     if (uGisCloud > 0.5) {
-        vec4 c = texture(uGisCloudTex, vUV);
-        if (c.a < 0.02) discard;
-        fragColor = vec4(c.rgb, c.a * 0.92);
+        // Clean infrared from three geostationary discs: cold cloud tops are
+        // bright, the warm surface is dark.  Keep the coldest reading of the
+        // discs that cover this texel and turn it into a cloud mask, so the
+        // whole planet is covered and the map shows through clear sky.
+        vec4 e = texture(uGisCloudTex, vUV);
+        vec4 w = texture(uGisCloudTex2, vUV);
+        vec4 h = texture(uGisCloudTex3, vUV);
+        float le = dot(e.rgb, vec3(0.299, 0.587, 0.114)) * step(0.02, e.a);
+        float lw = dot(w.rgb, vec3(0.299, 0.587, 0.114)) * step(0.02, w.a);
+        float lh = dot(h.rgb, vec3(0.299, 0.587, 0.114)) * step(0.02, h.a);
+        float lum = max(le, max(lw, lh));
+        float a = smoothstep(0.34, 0.78, lum) * 0.85;
+        if (a < 0.02) discard;
+        vec3 c = mix(vec3(0.70, 0.74, 0.80), vec3(0.99, 0.995, 1.0), lum);
+        fragColor = vec4(c, a);
         return;
     }
     if (uGisRain > 0.5) {
