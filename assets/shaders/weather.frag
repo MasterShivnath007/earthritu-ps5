@@ -214,6 +214,18 @@ float temp_hi_bicubic(vec2 uv, vec2 size) {
     return acc;
 }
 
+// Bold coastline on top of the field, so land reads against water at every
+// zoom.  Sized in screen pixels: constant width, never fat, never blurry.
+vec3 coast_stroke(vec3 color, float strength) {
+    vec2 px = fwidth(vUV) * 2.2;
+    float o = texture(uOceanMask, vUV).r;
+    float ox = texture(uOceanMask, vUV + vec2(px.x, 0.0)).r;
+    float oy = texture(uOceanMask, vUV + vec2(0.0, px.y)).r;
+    float edge = clamp(abs(o - ox) + abs(o - oy), 0.0, 1.0);
+    float line = smoothstep(0.12, 0.88, edge);
+    return mix(color, vec3(0.03, 0.06, 0.09), line * strength);
+}
+
 float rain_tex_bicubic(vec2 uv, vec2 size) {
     vec2 texel = 1.0 / size;
     vec2 pos = uv * size - 0.5;
@@ -330,7 +342,7 @@ void main() {
         float celsius = v * 150.0 - 90.0;
         float t = clamp((celsius - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
         if (uOpacity < 0.01) discard;
-        fragColor = vec4(temp_color(t), uOpacity);
+        fragColor = vec4(coast_stroke(temp_color(t), 0.9), uOpacity);
         return;
     }
     if (uRainLayer > 0.5) {
@@ -349,13 +361,13 @@ void main() {
         float a = mix(uRainAlphaDry, uRainAlphaWet, t * t * (3.0 - 2.0 * t));
         a *= smoothstep(0.0, 0.6, rate);
         if (a < 0.01) discard;
-        fragColor = vec4(mix(rain_rgb, snow_rgb, snow), a);
+        fragColor = vec4(coast_stroke(mix(rain_rgb, snow_rgb, snow), 0.9), a);
         return;
     }
     if (uGisRain > 0.5) {
         vec4 c = texture(uGisRainTex, vUV);
         if (c.a < 0.02) discard;
-        fragColor = vec4(c.rgb, c.a * 0.90);
+        fragColor = vec4(coast_stroke(c.rgb, 0.9), c.a * 0.90);
         return;
     }
     if (uCloudLayer > 0.5) {
@@ -490,18 +502,7 @@ void main() {
         // above is kept only for the sampling pattern, nothing is applied.
     }
 
-    // Bold coastline, on top of the field: land must read against water.  The
-    // stroke is measured in screen pixels (fwidth), so it stays a constant
-    // two-to-three pixel line at every zoom instead of scaling with the mask.
-    {
-        vec2 px = fwidth(vUV) * 1.6;
-        float o = texture(uOceanMask, vUV).r;
-        float ox = texture(uOceanMask, vUV + vec2(px.x, 0.0)).r;
-        float oy = texture(uOceanMask, vUV + vec2(0.0, px.y)).r;
-        float edge = clamp(abs(o - ox) + abs(o - oy), 0.0, 1.0);
-        float line = smoothstep(0.15, 0.85, edge);
-        color = mix(color, vec3(0.05, 0.08, 0.12), line * 0.85);
-    }
+    color = coast_stroke(color, 0.9);
 
     // A fine grain keeps the large smooth fields from banding on a TV.
     float grain = fract(sin(dot(vUV * 1483.0 + uTime * 0.01, vec2(12.9898, 78.233))) * 43758.5453);
