@@ -9,8 +9,10 @@ PY=${NIMBUS_CLOUD_PYTHON:-cloud/venv/bin/python}
 
 while true; do
     "$PY" cloud/worker.py --once --size 4096 2048 --out cloud/out --keep cloud/cache \
+        && "$PY" cloud/rain_worker.py --size 4096 2048 --out cloud/out --keep cloud/cache \
         && "$PY" cloud/tests.py > cloud/out/tests.json 2>&1 \
-        && "$PY" cloud/publish.py || true
+        && "$PY" cloud/publish.py --frame cloud/out/cloud.png \
+        && "$PY" cloud/publish.py --frame cloud/out/rain.png --manifest cloud/out/rain_manifest.json || true
     # GMGSI publishes hourly, a few minutes past the hour.
     sleep 600
 done

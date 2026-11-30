@@ -23,7 +23,7 @@ namespace {
 
 // Tunable: the brightest the cloud layer may get, so borders and place names
 // read through it at every zoom.
-constexpr float kCloudMaxAlpha = 0.55f;
+constexpr float kCloudMaxAlpha = 0.38f;
 
 // State/province outlines come as one polyline per region, so every shared
 // border is present twice and drew as two dots.  Quantise each segment and
@@ -647,6 +647,23 @@ void EarthRenderer::set_cloud_image_iodc(std::vector<uint8_t> pixels, int width,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void EarthRenderer::refresh_global_rain(double now) {
+    if (now < rain_next_check_) return;
+    rain_next_check_ = now + 60.0;
+    const std::string path = asset_dir_ + "/rain.png";
+    struct stat st {};
+    if (stat(path.c_str(), &st) != 0) return;
+    const double stamp = static_cast<double>(st.st_mtime);
+    if (stamp == rain_file_stamp_ && global_rain_tex_.id != 0) return;
+    Texture2D texture = load_r8(path);
+    if (texture.id == 0) return;
+    texture.set_filter(true, true);
+    global_rain_tex_ = std::move(texture);
+    rain_file_stamp_ = stamp;
+    std::fprintf(stderr, "[rain] frame loaded %dx%d\n", global_rain_tex_.width,
+                 global_rain_tex_.height);
 }
 
 void EarthRenderer::refresh_global_cloud(double now) {
@@ -1390,7 +1407,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
-    const bool use_observed = layer == 1 && rain_source_ == 0 && gis_rain_tex_.id != 0;
+    const bool use_observed = layer == 1 && rain_source_ == 0 && gis_rain_tex_.id != 0 &&
+                              global_rain_tex_.id == 0;
 
     // Flat shade under the rainfall layer so the map does not compete with the
     // cloud and the cells.  Without it, white cloud over bright imagery just
@@ -1437,9 +1455,19 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_float("uGisCloud", 0.0f);
     }
 
-    // Observed rain from NASA GIBS (IMERG) sits on top of the clouds; the model
-    // field is skipped entirely on that path so the two never mix.
-    if (use_observed) {
+    // Observed rain as a rate field, built by the worker: the shader turns it
+    // into the legend colours, so observed and forecast rain share one scale.
+    if (layer == 1 && rain_source_ == 0 && global_rain_tex_.id != 0) {
+        weather_shader_.set_int("uRainTex", 10);
+        weather_shader_.set_vec2("uRainSize", static_cast<float>(global_rain_tex_.width),
+                                 static_cast<float>(global_rain_tex_.height));
+        weather_shader_.set_float("uRainLogK", 3.931826f);   // ln(51)
+        weather_shader_.set_float("uRainLayer", 1.0f);
+        glActiveTexture(GL_TEXTURE0 + 10);
+        glBindTexture(GL_TEXTURE_2D, global_rain_tex_.id);
+        sphere_.draw();
+        weather_shader_.set_float("uRainLayer", 0.0f);
+    } else if (use_observed) {
         weather_shader_.set_int("uGisRainTex", 3);
         weather_shader_.set_float("uGisRain", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 3);

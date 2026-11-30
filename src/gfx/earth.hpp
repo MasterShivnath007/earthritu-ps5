@@ -54,6 +54,7 @@ public:
     void set_global_cloud(std::vector<uint8_t> pixels, int width, int height);
     // Hourly cloud frame published by the worker: one global field, no discs.
     void refresh_global_cloud(double now);
+    void refresh_global_rain(double now);
     void set_cloud_image_iodc(std::vector<uint8_t> pixels, int width, int height);
     void set_wind_visible(bool visible) { wind_visible_ = visible; }
     void set_borders_visible(bool visible) { borders_visible_ = visible; }
@@ -140,6 +141,9 @@ private:
     Texture2D gis_cloud_meteosat_tex_;
     Texture2D gis_cloud_iodc_tex_;
     Texture2D global_cloud_tex_;
+    Texture2D global_rain_tex_;
+    double rain_file_stamp_ = 0;
+    double rain_next_check_ = 0;
     Texture2D rain_lut_tex_;
     Texture2D snow_lut_tex_;
     double cloud_file_stamp_ = 0;

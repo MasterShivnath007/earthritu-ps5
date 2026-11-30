@@ -29,6 +29,10 @@ uniform float uRainAlphaDry;
 uniform float uRainAlphaWet;
 uniform float uRainMaxRate;     // top of the stored range
 uniform vec2 uDataSize;
+uniform sampler2D uRainTex;
+uniform vec2 uRainSize;
+uniform float uRainLayer;
+uniform float uRainLogK;
 uniform sampler2D uGisCloudTex;
 uniform sampler2D uGisCloudTex2;
 uniform sampler2D uGisCloudTex3;
@@ -182,6 +186,31 @@ float rain_bicubic(vec2 uv, vec2 size) {
     return acc;
 }
 
+float rain_tex_bicubic(vec2 uv, vec2 size) {
+    vec2 texel = 1.0 / size;
+    vec2 pos = uv * size - 0.5;
+    vec2 f = fract(pos);
+    vec2 base = pos - f;
+    vec4 wx = vec4((-f.x * f.x * f.x + 2.0 * f.x * f.x - f.x) * 0.5,
+                   (3.0 * f.x * f.x * f.x - 5.0 * f.x * f.x + 2.0) * 0.5,
+                   (-3.0 * f.x * f.x * f.x + 4.0 * f.x * f.x + f.x) * 0.5,
+                   (f.x * f.x * f.x - f.x * f.x) * 0.5);
+    vec4 wy = vec4((-f.y * f.y * f.y + 2.0 * f.y * f.y - f.y) * 0.5,
+                   (3.0 * f.y * f.y * f.y - 5.0 * f.y * f.y + 2.0) * 0.5,
+                   (-3.0 * f.y * f.y * f.y + 4.0 * f.y * f.y + f.y) * 0.5,
+                   (f.y * f.y * f.y - f.y * f.y) * 0.5);
+    float acc = 0.0;
+    for (int j = 0; j < 4; ++j) {
+        float ty = (base.y + float(j) - 0.5) * texel.y;
+        vec4 tap = vec4(texture(uRainTex, vec2((base.x - 0.5) * texel.x, ty)).r,
+                        texture(uRainTex, vec2((base.x + 0.5) * texel.x, ty)).r,
+                        texture(uRainTex, vec2((base.x + 1.5) * texel.x, ty)).r,
+                        texture(uRainTex, vec2((base.x + 2.5) * texel.x, ty)).r);
+        acc += dot(tap, wx) * wy[j];
+    }
+    return acc;
+}
+
 // mm/h -> position on the legend bar.  The ticks and their positions are the
 // same numbers the legend is drawn from, so the two can never drift apart.
 float rain_fraction(float rate) {
@@ -266,6 +295,25 @@ void main() {
         fragColor = vec4(c, a);
         return;
     }
+    if (uRainLayer > 0.5) {
+        // Rate field from the worker: decode the log encoding, interpolate the
+        // rate bicubically, then colour it.  The legend and the map share the
+        // table, so they cannot disagree.
+        float v = clamp(rain_tex_bicubic(vUV, uRainSize), 0.0, 1.0);
+        float rate = exp(v * uRainLogK) - 1.0;
+        float at = rain_fraction(rate);
+        vec3 rain_rgb = texture(uRainLut, vec2(at, 0.5)).rgb;
+        vec3 snow_rgb = texture(uSnowLut, vec2(at, 0.5)).rgb;
+        float temp_c = mix(-60.0, 60.0, texture(uData, vUV).r);
+        float snow = 1.0 - smoothstep(-0.5, 0.5, temp_c);   // heuristic: 2 m temperature
+        float t = clamp((rate - uRainDryRate) / max(0.0001, uRainFullRate - uRainDryRate),
+                        0.0, 1.0);
+        float a = mix(uRainAlphaDry, uRainAlphaWet, t * t * (3.0 - 2.0 * t));
+        a *= smoothstep(0.0, 0.6, rate);
+        if (a < 0.01) discard;
+        fragColor = vec4(mix(rain_rgb, snow_rgb, snow), a);
+        return;
+    }
     if (uGisRain > 0.5) {
         vec4 c = texture(uGisRainTex, vUV);
         if (c.a < 0.02) discard;
@@ -302,7 +350,8 @@ void main() {
         float amount = clamp(rows, 0.0, 1.0);
         // Soft but clean edges: clear sky stays clear, thin cloud is a veil,
         // overcast is a bright sheet the map still reads through.
-        float a = smoothstep(0.22, 0.95, amount) * uCloudMaxAlpha;
+        float veil = textureLod(uCloudTex, vUV, 4.0).r * 0.06;
+        float a = min(uCloudMaxAlpha, smoothstep(0.30, 0.95, amount) * uCloudMaxAlpha + veil);
         if (a < 0.02) discard;
         vec3 c = mix(vec3(0.949, 0.957, 0.973), vec3(0.788, 0.804, 0.847),
                      smoothstep(0.35, 0.95, amount));

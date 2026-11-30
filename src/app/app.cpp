@@ -273,6 +273,7 @@ void App::apply_settings() {
     earth_.set_weather_layer(settings_.weather_layer);
     earth_.set_rain_source(settings_.rain_source);
     earth_.refresh_global_cloud(platform::monotonic_seconds());
+    earth_.refresh_global_rain(platform::monotonic_seconds());
     earth_.set_wind_visible(settings_.wind_layer);
     earth_.set_borders_visible(settings_.borders);
     earth_.set_clouds_visible(settings_.clouds);
@@ -283,6 +284,7 @@ void App::update(const platform::Input &input, double dt) {
     // The worker publishes a new cloud frame every hour; pick it up when it
     // changes without touching anything else.
     earth_.refresh_global_cloud(platform::monotonic_seconds());
+    earth_.refresh_global_rain(platform::monotonic_seconds());
     if (search_keyboard_open_) {
         std::string text;
         const platform::KeyboardState state = platform::keyboard_poll(text);
