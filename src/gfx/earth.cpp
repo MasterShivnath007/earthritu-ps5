@@ -23,7 +23,7 @@ namespace {
 
 // Tunable: the brightest the cloud layer may get, so borders and place names
 // read through it at every zoom.
-constexpr float kCloudMaxAlpha = 0.38f;
+constexpr float kCloudMaxAlpha = 0.19f;
 
 // State/province outlines come as one polyline per region, so every shared
 // border is present twice and drew as two dots.  Quantise each segment and
@@ -1407,13 +1407,18 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
-    const bool use_observed = layer == 1 && rain_source_ == 0 && gis_rain_tex_.id != 0 &&
-                              global_rain_tex_.id == 0;
+    // Observed rain can arrive two ways: the worker's rate frame, or NASA's
+    // image when no frame has been published yet.  Either one means the model
+    // field must stay off entirely - drawing both was the double plot.
+    const bool worker_rain = layer == 1 && rain_source_ == 0 && global_rain_tex_.id != 0;
+    const bool gis_observed = layer == 1 && rain_source_ == 0 && !worker_rain &&
+                              gis_rain_tex_.id != 0;
+    const bool observed_rain = worker_rain || gis_observed;
 
     // Flat shade under the rainfall layer so the map does not compete with the
     // cloud and the cells.  Without it, white cloud over bright imagery just
-    // reads as haze.
-    if (layer == 1) {
+    // reads as haze.  Observed rain brings its own field and skips it.
+    if (layer == 1 && !observed_rain) {
         weather_shader_.set_float("uScrim", 1.0f);
         weather_shader_.set_float("uScrimAlpha", 0.30f);
         sphere_.draw();
@@ -1457,7 +1462,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
 
     // Observed rain as a rate field, built by the worker: the shader turns it
     // into the legend colours, so observed and forecast rain share one scale.
-    if (layer == 1 && rain_source_ == 0 && global_rain_tex_.id != 0) {
+    if (worker_rain) {
         weather_shader_.set_int("uRainTex", 10);
         weather_shader_.set_vec2("uRainSize", static_cast<float>(global_rain_tex_.width),
                                  static_cast<float>(global_rain_tex_.height));
@@ -1467,7 +1472,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         glBindTexture(GL_TEXTURE_2D, global_rain_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uRainLayer", 0.0f);
-    } else if (use_observed) {
+    } else if (gis_observed) {
         weather_shader_.set_int("uGisRainTex", 3);
         weather_shader_.set_float("uGisRain", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 3);
@@ -1476,10 +1481,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_float("uGisRain", 0.0f);
     }
 
-    // The field itself: temperature and pressure draw once here; the model rain
-    // has already laid its first pass under the clouds and takes this second
-    // pass for density.  Observed rain replaces both, so it draws nothing here.
-    if (layer != 1 || !use_observed) sphere_.draw();
+    // The field itself: temperature and pressure draw once here, and the model
+    // rain takes its pass.  With observed rain on screen this draws nothing, so
+    // exactly one rain field is ever visible.
+    if (layer != 1 || !observed_rain) sphere_.draw();
 
     // Temperature layer with the wind on top: shade the field so the streaks
     // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.

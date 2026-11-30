@@ -350,7 +350,7 @@ void main() {
         float amount = clamp(rows, 0.0, 1.0);
         // Soft but clean edges: clear sky stays clear, thin cloud is a veil,
         // overcast is a bright sheet the map still reads through.
-        float veil = textureLod(uCloudTex, vUV, 4.0).r * 0.06;
+        float veil = textureLod(uCloudTex, vUV, 4.0).r * 0.03;
         float a = min(uCloudMaxAlpha, smoothstep(0.30, 0.95, amount) * uCloudMaxAlpha + veil);
         if (a < 0.02) discard;
         vec3 c = mix(vec3(0.949, 0.957, 0.973), vec3(0.788, 0.804, 0.847),
