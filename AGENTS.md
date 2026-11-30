@@ -37,6 +37,28 @@ Frozen behaviour, do not "improve" it:
 
 Restore: `git checkout frozen-2026-11-26 && bash ps5/fast.sh`, then upload `param.json`.
 
+## Frozen — 01.000.015 Final (2026-11-30)
+
+Rainfall screen as approved: one cloud field from the five geostationary views,
+observed/model rain switchable with the D-pad, `Rain · Updated 45m ago` data
+line, rain in the house mm/h scale. Tags `v-01.000.015` / `stable-015`,
+release `releases/PPSA99060-01.000.015.zip`.
+
+## 0.16 — cloud rebuilt on GMGSI (in progress)
+
+The 0.15 cloud is a shader composite of five discs; 0.16 replaces it with one
+field built off-console from NOAA GMGSI (`cloud/worker.py`), published to
+`assets/cloud.png` over FTP (`cloud/publish.py`), refreshed by
+`cloud/run_hourly.sh`. The client samples it with Catmull-Rom bicubic and draws
+it under the rain. Keep the five-view shader path as the fallback when no frame
+is present.
+
+- GMGSI stores "0-255 Brightness Temperature" bytes, **not kelvin** despite the
+  units attribute: `K = 180 + count * 0.5`.
+- The source lon grid starts at 180 and wraps; sort it before resampling.
+- Polar caps are held from the last covered row (smooth fill) until the ECMWF
+  fill lands.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
