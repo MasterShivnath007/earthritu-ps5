@@ -168,8 +168,7 @@ void App::draw_top_bar() {
     // question "updated for what?".
     const bool rain_observed = settings_.weather_layer == 1 && settings_.rain_source == 0;
     const char *applied = settings_.weather_layer == 0   ? "Temperature"
-                          : settings_.weather_layer == 1
-                              ? (rain_observed ? "Rain · Observed" : "Rain · Model")
+                          : settings_.weather_layer == 1 ? "Rain"
                           : settings_.weather_layer == 2 ? "Pressure"
                                                          : nullptr;
     const auto &status = hub_.status();
