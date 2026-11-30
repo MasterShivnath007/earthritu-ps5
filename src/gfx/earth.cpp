@@ -1629,8 +1629,11 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
             // Dashes stay a constant size on screen as the camera moves.
             const float period = static_cast<float>(clamp(8.0e-8 * camera.height, 0.006, 2.0));
             dash_shader_.set_float("uPeriod", period);
-            const float dash_px = pale ? 0.75f : 0.0f;
-            const float dash_alpha = (pale ? 1.0f : 0.75f) * inner_fade;
+            // Border weight: two offset passes either side of the centre line,
+            // so this is half the drawn width.  Countries are the heavier of
+            // the two, states the lighter.
+            const float dash_px = pale ? 1.4f : 0.95f;
+            const float dash_alpha = (pale ? 1.0f : 0.95f) * inner_fade;
             const float dash_offsets[3][2] = {{0.0f, 0.0f}, {dash_px, 0.0f}, {-dash_px, 0.0f}};
             const int dash_passes = pale ? 3 : 1;
             for (int pass = 0; pass < dash_passes; ++pass) {

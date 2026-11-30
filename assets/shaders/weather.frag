@@ -485,9 +485,9 @@ void main() {
         widest += 1.0 - texture(uOceanMask, vUV + vec2(0.0, 9.0) * texel).r;
         widest += 1.0 - texture(uOceanMask, vUV - vec2(0.0, 9.0) * texel).r;
         widest /= 4.0;
-        float shore = (1.0 - land_here) *
-                      clamp(1.2 * near_land + 0.8 * far_land + 0.6 * widest, 0.0, 1.0);
-        color *= 1.0 - 0.50 * shore;
+        // The coast shadow is gone: it put a dark ring along every shore and
+        // hid the data exactly where the land shape matters most.  The block
+        // above is kept only for the sampling pattern, nothing is applied.
     }
 
     // A fine grain keeps the large smooth fields from banding on a TV.
