@@ -50,6 +50,9 @@ public:
     void set_rain_image(std::vector<uint8_t> pixels, int width, int height);
     void set_cloud_image_west(std::vector<uint8_t> pixels, int width, int height);
     void set_cloud_image_himawari(std::vector<uint8_t> pixels, int width, int height);
+    void set_cloud_image_meteosat(std::vector<uint8_t> pixels, int width, int height);
+    void set_global_cloud(std::vector<uint8_t> pixels, int width, int height);
+    void set_cloud_image_iodc(std::vector<uint8_t> pixels, int width, int height);
     void set_wind_visible(bool visible) { wind_visible_ = visible; }
     void set_borders_visible(bool visible) { borders_visible_ = visible; }
     void set_coastlines_visible(bool visible) { coastlines_visible_ = visible; }
@@ -132,6 +135,8 @@ private:
     Texture2D gis_rain_tex_;
     Texture2D gis_cloud_west_tex_;
     Texture2D gis_cloud_himawari_tex_;
+    Texture2D gis_cloud_meteosat_tex_;
+    Texture2D gis_cloud_iodc_tex_;
     Texture2D empty_overlay_;
 
     std::unordered_map<uint64_t, TileSlot> tiles_;

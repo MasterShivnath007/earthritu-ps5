@@ -770,6 +770,9 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::WeatherGfsField:
                 handle_gfs_field(result);
                 break;
+            case FetchKind::WeatherGfsCloud:
+                handle_gfs_cloud(result, earth);
+                break;
             case FetchKind::Flights:
                 handle_flights(result, false);
                 break;
@@ -793,6 +796,22 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
                     earth.set_cloud_image_west(std::move(result.pixels), result.width, result.height);
+                    status_.gis_updated = now;
+                }
+                break;
+            case FetchKind::GisCloudIodc:
+                if (gis_inflight_ > 0) --gis_inflight_;
+                if (result.ok && !result.pixels.empty()) {
+                    earth.set_cloud_image_iodc(std::move(result.pixels), result.width,
+                                               result.height);
+                    status_.gis_updated = now;
+                }
+                break;
+            case FetchKind::GisCloudMeteosat:
+                if (gis_inflight_ > 0) --gis_inflight_;
+                if (result.ok && !result.pixels.empty()) {
+                    earth.set_cloud_image_meteosat(std::move(result.pixels), result.width,
+                                                   result.height);
                     status_.gis_updated = now;
                 }
                 break;
@@ -931,6 +950,28 @@ std::string DataHub::gfs_field_url() const {
     return std::string(kGfsBase) + ".ascii?" + encode(query);
 }
 
+std::string DataHub::gfs_cloud_url() const {
+    // The cloud field at the model's own 0.25 degree resolution: four times the
+    // detail of the 1 degree grid the rest of the weather uses, which is what
+    // makes the cloud layer read as cloud rather than as a smooth veil.
+    auto encode = [](const std::string &raw) {
+        std::string out;
+        out.reserve(raw.size() + 24);
+        for (char c : raw) {
+            if (c == '[') out += "%5B";
+            else if (c == ']') out += "%5D";
+            else out += c;
+        }
+        return out;
+    };
+    const std::string tc = "[" + std::to_string(gfs_cloud_index_) + ":1:" +
+                           std::to_string(gfs_cloud_index_) + "]";
+    const std::string query =
+        "Total_cloud_cover_entire_atmosphere_Mixed_intervals_Average" + tc +
+        "[0:1:720][0:1:1439]";
+    return std::string(kGfsBase) + ".ascii?" + encode(query);
+}
+
 void DataHub::handle_gfs_das(FetchResult &result) {
     if (gfs_inflight_ > 0) --gfs_inflight_;
     const double now = platform::monotonic_seconds();
@@ -1064,8 +1105,40 @@ void DataHub::handle_gfs_field(FetchResult &result) {
     text.shrink_to_fit();
     gfs_stage_ = 0;
     gfs_next_ = now + 1800.0;
+    // The cloud layer does not use this field: GFS total cloud sits at or near
+    // 100 % over most of the planet, so drawn directly it is a white lid.  The
+    // layer is composed from the geostationary views instead (see schedule_gis).
     finish_grid(now);
     std::fprintf(stderr, "[weather] GFS field applied (t=%d)\n", gfs_index_);
+}
+
+void DataHub::handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth) {
+    if (gfs_cloud_inflight_ > 0) --gfs_cloud_inflight_;
+    if (!result.ok) return;
+    std::string text(result.body.begin(), result.body.end());
+    std::vector<float> cloud;
+    if (!parse_opendap_grid(text, "Total_cloud_cover_entire_atmosphere_Mixed_intervals_Average",
+                            721, 1440, cloud))
+        return;
+    // One global field at 0.25 degrees, straight into the cloud texture the
+    // renderer draws.  It is the same field for every point on the planet, so
+    // there is nothing to stitch and no region that is left out.
+    constexpr int w = 1440;
+    constexpr int h = 720;
+    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4);
+    for (int y = 0; y < h; ++y) {
+        const int sy = std::min(720, y * 721 / 720);
+        for (int x = 0; x < w; ++x) {
+            float v = cloud[static_cast<size_t>(sy) * 1440 + x] / 100.0f;
+            v = std::clamp(v, 0.0f, 1.0f);
+            const uint8_t p = static_cast<uint8_t>(v * 255.0f);
+            const size_t i = (static_cast<size_t>(y) * w + x) * 4;
+            rgba[i + 0] = rgba[i + 1] = rgba[i + 2] = p;
+            rgba[i + 3] = 255;
+        }
+    }
+    earth.set_global_cloud(std::move(rgba), w, h);
+    std::fprintf(stderr, "[weather] GFS cloud texture applied (0.25 deg)\n");
 }
 
 void DataHub::start_lattice_fetch(double now) {
@@ -1682,20 +1755,32 @@ void DataHub::schedule_gis(double now, bool online) {
         FetchKind kind;
     };
     static const Job jobs[] = {
-        {"GOES-East_ABI_GeoColor", "gis/clouds.png", FetchKind::GisCloud},
+        {"GOES-East_ABI_Band13_Clean_Infrared", "gis/clouds.png", FetchKind::GisCloud},
         {"GOES-West_ABI_Band13_Clean_Infrared", "gis/clouds_west.png", FetchKind::GisCloudWest},
         {"Himawari_AHI_Band13_Clean_Infrared", "gis/clouds_himawari.png", FetchKind::GisCloudHimawari},
+        {"msg_fes:ir108", "gis/clouds_meteosat.png", FetchKind::GisCloudMeteosat},
+        {"msg_iodc:ir108", "gis/clouds_iodc.png", FetchKind::GisCloudIodc},
         {"IMERG_Precipitation_Rate_30min", "gis/rain.png", FetchKind::GisRain},
     };
     for (const Job &job : jobs) {
         FetchRequest request;
         request.kind = job.kind;
         request.decode_image = true;
-        request.url = std::string("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
-                                  "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=") +
-                     job.layer +
-                     "&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=1440&HEIGHT=720"
-                     "&FORMAT=image/png&TIME=default";
+        // Meteosat covers Europe, Africa and the Indian Ocean - the slot the
+        // NASA GIBS discs cannot see - and comes from EUMETSAT's open view service.
+        if (job.kind == FetchKind::GisCloudMeteosat || job.kind == FetchKind::GisCloudIodc) {
+            request.url = std::string("https://view.eumetsat.int/geoserver/wms"
+                                      "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=") +
+                          job.layer +
+                          "&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=2048&HEIGHT=1024"
+                          "&FORMAT=image/png";
+        } else {
+            request.url = std::string("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
+                                      "?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=") +
+                          job.layer +
+                          "&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=2048&HEIGHT=1024"
+                          "&FORMAT=image/png&TIME=default";
+        }
         request.cache_key = job.cache;
         request.max_cache_age = 600.0;
         request.max_bytes = 8 * 1024 * 1024;

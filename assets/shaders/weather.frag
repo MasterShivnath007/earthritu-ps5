@@ -20,6 +20,8 @@ uniform float uCloudLayer;
 uniform sampler2D uGisCloudTex;
 uniform sampler2D uGisCloudTex2;
 uniform sampler2D uGisCloudTex3;
+uniform sampler2D uGisCloudTex4;
+uniform sampler2D uGisCloudTex5;
 uniform sampler2D uGisRainTex;
 uniform float uGisCloud;
 uniform float uGisRain;
@@ -130,6 +132,17 @@ vec3 pressure_color(float t) {
                vec3(0.80, 0.74, 0.46), smoothstep(0.5, 1.0, t));
 }
 
+// Cloud from the NASA enhanced infrared product: the surface is neutral grey,
+// cloud tops are brighter and tinted.  Colour is the key - grey stays clear.
+float gibs_cloud(vec4 c) {
+    float mx = max(max(c.r, c.g), c.b);
+    float mn = min(min(c.r, c.g), c.b);
+    float sat = mx > 0.001 ? (mx - mn) / mx : 0.0;
+    float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+    return clamp(clamp((sat - 0.18) / 0.15, 0.0, 1.0) +
+                 clamp((lum - 0.72) / 0.20, 0.0, 1.0) * 0.9, 0.0, 1.0);
+}
+
 void main() {
     vec4 data = texture(uData, vUV);
     float raw = uLayer == 0 ? data.r : (uLayer == 1 ? data.g : (uLayer == 2 ? data.b : data.a));
@@ -137,28 +150,58 @@ void main() {
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
     if (uGisCloud > 0.5) {
-        // Clean infrared from three geostationary discs: cold cloud tops are
-        // bright, the warm surface is dark.  Keep the coldest reading of the
-        // discs that cover this texel and turn it into a cloud mask, so the
-        // whole planet is covered and the map shows through clear sky.
+        // Five geostationary views cover the planet between them.  None is a
+        // picture we can draw - infrared is a grey map of the whole scene, and
+        // the views disagree on grey level - so each is first turned into
+        // cloud opacity and the five are averaged by how much of this point
+        // each spacecraft can actually see.  Every weight fades to zero before
+        // its own limb, so the field is continuous and nothing is left out.
         vec4 e = texture(uGisCloudTex, vUV);
         vec4 w = texture(uGisCloudTex2, vUV);
         vec4 h = texture(uGisCloudTex3, vUV);
-        // Weighted blend instead of a hard switch: where two discs overlap they
-        // now cross-fade, and their different calibrations average out, so the
-        // seams stop reading as slices.
-        float we = e.a;
-        float ww = w.a;
-        float wh = h.a;
-        float sum = we + ww + wh;
-        if (sum < 0.01) discard;
-        float le = dot(e.rgb, vec3(0.299, 0.587, 0.114));
-        float lw = dot(w.rgb, vec3(0.299, 0.587, 0.114));
-        float lh = dot(h.rgb, vec3(0.299, 0.587, 0.114));
-        float lum = (le * we + lw * ww + lh * wh) / sum;
-        float a = smoothstep(0.34, 0.78, lum) * 0.85;
+        vec4 m = texture(uGisCloudTex4, vUV);
+        vec4 i = texture(uGisCloudTex5, vUV);
+
+        // The NASA views are the enhanced infrared product: the surface is
+        // neutral grey, cloud tops are tinted.  Meteosat and Meteosat IODC are
+        // plain grey, where cloud is simply the cold, bright end.
+        float ae = gibs_cloud(e);
+        float aw = gibs_cloud(w);
+        float ah = gibs_cloud(h);
+        float am = smoothstep(0.55, 0.85, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
+        float ai = smoothstep(0.55, 0.85, dot(i.rgb, vec3(0.299, 0.587, 0.114)));
+
+        float lat = radians((0.5 - vUV.y) * 180.0);
+        float lon = radians((vUV.x - 0.5) * 360.0);
+        float ce = cos(lat) * cos(lon - radians(-75.2));
+        float cw = cos(lat) * cos(lon - radians(-137.0));
+        float ch = cos(lat) * cos(lon - radians(140.7));
+        float cm = cos(lat) * cos(lon - radians(0.0));
+        float ci = cos(lat) * cos(lon - radians(45.5));
+        // Only good geometry counts: the last quarter of each view is stretched
+        // enough that the surface reads as cloud, so it is faded out early.
+        float we = smoothstep(0.20, 0.55, ce);
+        float ww = smoothstep(0.20, 0.55, cw);
+        float wh = smoothstep(0.20, 0.55, ch);
+        float wm = smoothstep(0.20, 0.55, cm);
+        float wi = smoothstep(0.20, 0.55, ci);
+        float sum = we + ww + wh + wm + wi;
+        if (sum < 0.01) {
+            // Polar caps see no geostationary satellite at all: take the
+            // nearest view rather than leave a hole.
+            float best = max(max(ce, cw), max(max(ch, cm), ci));
+            we = ce == best ? 1.0 : 0.0;
+            ww = cw == best ? 1.0 : 0.0;
+            wh = ch == best ? 1.0 : 0.0;
+            wm = cm == best ? 1.0 : 0.0;
+            wi = ci == best ? 1.0 : 0.0;
+            sum = 1.0;
+        }
+
+        float cover = (ae * we + aw * ww + ah * wh + am * wm + ai * wi) / sum;
+        float a = smoothstep(0.10, 0.68, cover) * 0.95;
         if (a < 0.02) discard;
-        vec3 c = mix(vec3(0.70, 0.74, 0.80), vec3(0.99, 0.995, 1.0), lum);
+        vec3 c = mix(vec3(0.93, 0.95, 0.98), vec3(1.0), cover);
         fragColor = vec4(c, a);
         return;
     }
@@ -169,12 +212,12 @@ void main() {
         return;
     }
     if (uCloudLayer > 0.5) {
-        // Cloud amount in R: thick cloud bright and opaque, thin cloud faint,
-        // clear sky transparent.
+        // Cloud amount in R.  Density becomes opacity: thin cover is a faint
+        // veil, overcast is a bright sheet the map still reads through.
         float amount = texture(uCloudTex, vUV).r;
-        if (amount < 0.02) discard;
-        float a = pow(amount, 0.75) * 0.85;
-        vec3 c = mix(vec3(0.58, 0.62, 0.68), vec3(0.97, 0.98, 1.0), amount);
+        if (amount < 0.03) discard;
+        float a = smoothstep(0.40, 0.96, amount) * 0.42;
+        vec3 c = mix(vec3(0.86, 0.90, 0.96), vec3(1.0), smoothstep(0.45, 1.0, amount));
         fragColor = vec4(c, a);
         return;
     }

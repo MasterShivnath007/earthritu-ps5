@@ -621,6 +621,39 @@ void EarthRenderer::set_cloud_image_himawari(std::vector<uint8_t> pixels, int wi
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+void EarthRenderer::set_cloud_image_iodc(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (gis_cloud_iodc_tex_.width == 0) gis_cloud_iodc_tex_.create_rgba(width, height, pixels.data(), false);
+    else gis_cloud_iodc_tex_.update_rgba(width, height, pixels.data());
+    glBindTexture(GL_TEXTURE_2D, gis_cloud_iodc_tex_.id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void EarthRenderer::set_global_cloud(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (weather_cloud_tex_.width == 0) {
+        weather_cloud_tex_.create_rgba(width, height, pixels.data(), false);
+    } else {
+        weather_cloud_tex_.update_rgba(width, height, pixels.data());
+    }
+    glBindTexture(GL_TEXTURE_2D, weather_cloud_tex_.id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void EarthRenderer::set_cloud_image_meteosat(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (gis_cloud_meteosat_tex_.width == 0) gis_cloud_meteosat_tex_.create_rgba(width, height, pixels.data(), false);
+    else gis_cloud_meteosat_tex_.update_rgba(width, height, pixels.data());
+    glBindTexture(GL_TEXTURE_2D, gis_cloud_meteosat_tex_.id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void EarthRenderer::update_weather(const WeatherGrid &grid) {
     weather_ = grid;
     weather_valid_ = grid.valid;
@@ -635,19 +668,9 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // Clouds live in their own texture: the four channels of the field texture
-    // are already taken (temperature, rain, pressure, wind speed).
-    std::vector<uint8_t> cloud_pixels;
-    grid.build_cloud_texture(cloud_pixels, 720, 360);
-    if (weather_cloud_tex_.width == 0) {
-        weather_cloud_tex_.create_rgba(720, 360, cloud_pixels.data(), true);
-    } else {
-        weather_cloud_tex_.update_rgba(720, 360, cloud_pixels.data());
-    }
-    glBindTexture(GL_TEXTURE_2D, weather_cloud_tex_.id);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    // The cloud texture is not built from this one-degree grid: it comes from
+    // the same GFS field at the model's native 0.25 degrees (set_global_cloud),
+    // so the layer keeps its detail when the camera moves in.
 }
 
 void EarthRenderer::update_wind(const WeatherGrid &grid) {
@@ -1306,23 +1329,46 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
-    // Satellite imagery from NASA GIBS: the real cloud disc, then the observed
-    // rain cells, both drawn under the wind streaks.
     const bool use_observed = layer == 1 && rain_source_ == 0 && gis_rain_tex_.id != 0;
-    if (layer == 1 && rain_source_ == 0 && gis_cloud_tex_.id != 0) {
+
+    // Flat shade under the rainfall layer so the map does not compete with the
+    // cloud and the cells.  Without it, white cloud over bright imagery just
+    // reads as haze.
+    if (layer == 1) {
+        weather_shader_.set_float("uScrim", 1.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.30f);
+        sphere_.draw();
+        weather_shader_.set_float("uScrim", 0.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.0f);
+    }
+
+    // Cloud, from the five geostationary views that cover the planet between
+    // them.  Each is turned into cloud opacity only where it has data, and
+    // they are averaged by how much of this point each spacecraft can see, so
+    // the field is continuous: no switch, no boundary, no missing region.
+    if (layer == 1 && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
-        weather_shader_.set_float("uGisCloud", 1.0f);
         weather_shader_.set_int("uGisCloudTex2", 4);
         weather_shader_.set_int("uGisCloudTex3", 5);
+        weather_shader_.set_int("uGisCloudTex4", 6);
+        weather_shader_.set_int("uGisCloudTex5", 7);
+        weather_shader_.set_float("uGisCloud", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 2);
         glBindTexture(GL_TEXTURE_2D, gis_cloud_tex_.id);
         glActiveTexture(GL_TEXTURE0 + 4);
         glBindTexture(GL_TEXTURE_2D, gis_cloud_west_tex_.id);
         glActiveTexture(GL_TEXTURE0 + 5);
         glBindTexture(GL_TEXTURE_2D, gis_cloud_himawari_tex_.id);
+        glActiveTexture(GL_TEXTURE0 + 6);
+        glBindTexture(GL_TEXTURE_2D, gis_cloud_meteosat_tex_.id);
+        glActiveTexture(GL_TEXTURE0 + 7);
+        glBindTexture(GL_TEXTURE_2D, gis_cloud_iodc_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uGisCloud", 0.0f);
     }
+
+    // Observed rain from NASA GIBS (IMERG) sits on top of the clouds; the model
+    // field is skipped entirely on that path so the two never mix.
     if (use_observed) {
         weather_shader_.set_int("uGisRainTex", 3);
         weather_shader_.set_float("uGisRain", 1.0f);
@@ -1332,22 +1378,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_float("uGisRain", 0.0f);
     }
 
-    // Once the observed imagery is in, the model field must not paint on top of
-    // it: that was the blue/violet wash over Europe while IMERG's greens and
-    // reds sat underneath.
-    const bool observed_rain = use_observed;
-    if (!observed_rain && layer == 1) {
-        weather_shader_.set_float("uScrim", 1.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.40f);
-        if (!observed_rain) sphere_.draw();
-        weather_shader_.set_float("uScrim", 0.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.0f);
-    weather_shader_.set_float("uCloudLayer", 0.0f);
-    weather_shader_.set_float("uGisCloud", 0.0f);
-    weather_shader_.set_float("uGisRain", 0.0f);
-    weather_shader_.set_int("uCloudTex", 2);
-    }
-    sphere_.draw();
+    // The field itself: temperature and pressure draw once here; the model rain
+    // has already laid its first pass under the clouds and takes this second
+    // pass for density.  Observed rain replaces both, so it draws nothing here.
+    if (layer != 1 || !use_observed) sphere_.draw();
 
     // Temperature layer with the wind on top: shade the field so the streaks
     // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.
