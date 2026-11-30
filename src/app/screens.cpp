@@ -167,10 +167,10 @@ void App::draw_top_bar() {
     // Name the layer the freshness refers to, so "updated 7m ago" answers the
     // question "updated for what?".
     const bool rain_observed = settings_.weather_layer == 1 && settings_.rain_source == 0;
-    const char *applied = settings_.weather_layer == 0   ? "TEMP"
+    const char *applied = settings_.weather_layer == 0   ? "Temperature"
                           : settings_.weather_layer == 1
-                              ? (rain_observed ? "RAIN · OBSERVED" : "RAIN · MODEL")
-                          : settings_.weather_layer == 2 ? "PRESSURE"
+                              ? (rain_observed ? "Rain · Observed" : "Rain · Model")
+                          : settings_.weather_layer == 2 ? "Pressure"
                                                          : nullptr;
     const auto &status = hub_.status();
     // The age is that of the source actually on screen.
@@ -179,14 +179,14 @@ void App::draw_top_bar() {
         const double minutes = (platform::monotonic_seconds() - stamp) / 60.0;
         if (applied) {
             if (minutes < 1.0)
-                std::snprintf(feed, sizeof(feed), "%s · DATA LIVE · JUST UPDATED", applied);
+                std::snprintf(feed, sizeof(feed), "%s · Just updated", applied);
             else
-                std::snprintf(feed, sizeof(feed), "%s · DATA LIVE · UPDATED %.0fm AGO", applied,
+                std::snprintf(feed, sizeof(feed), "%s · Updated %.0fm ago", applied,
                               std::min(999.0, minutes));
         } else if (minutes < 1.0) {
-            std::snprintf(feed, sizeof(feed), "DATA LIVE · JUST UPDATED");
+            std::snprintf(feed, sizeof(feed), "Just updated");
         } else {
-            std::snprintf(feed, sizeof(feed), "DATA LIVE · UPDATED %.0fm AGO",
+            std::snprintf(feed, sizeof(feed), "Updated %.0fm ago",
                           std::min(999.0, minutes));
         }
     } else {

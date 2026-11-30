@@ -1305,15 +1305,6 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         sphere_.draw();
         weather_shader_.set_float("uGisRain", 0.0f);
     }
-    // Model clouds remain as the fallback until the imagery has arrived.
-    if (layer == 1 && !use_observed && weather_cloud_tex_.id != 0) {
-        weather_shader_.set_int("uCloudTex", 2);
-        weather_shader_.set_float("uCloudLayer", 1.0f);
-        glActiveTexture(GL_TEXTURE0 + 2);
-        glBindTexture(GL_TEXTURE_2D, weather_cloud_tex_.id);
-        sphere_.draw();
-        weather_shader_.set_float("uCloudLayer", 0.0f);
-    }
 
     // Once the observed imagery is in, the model field must not paint on top of
     // it: that was the blue/violet wash over Europe while IMERG's greens and
