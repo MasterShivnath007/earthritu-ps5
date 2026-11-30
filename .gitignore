@@ -24,3 +24,6 @@ tilepack/
 # Built console packages kept for restore
 releases/
 assets/cloud.png
+cloud/venv/
+cloud/cache/
+cloud/out/

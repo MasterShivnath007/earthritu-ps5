@@ -5,7 +5,7 @@
 #   nohup bash cloud/run_hourly.sh > cloud/worker.log 2>&1 &
 set -uo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." || exit 1
-PY=${NIMBUS_CLOUD_PYTHON:-/tmp/gmgsi_venv/bin/python}
+PY=${NIMBUS_CLOUD_PYTHON:-cloud/venv/bin/python}
 
 while true; do
     "$PY" cloud/worker.py --once --size 4096 2048 --out cloud/out --keep cloud/cache \
