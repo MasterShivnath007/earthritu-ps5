@@ -1314,12 +1314,14 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_float("uCloudLayer", 0.0f);
     }
 
-    // Rainfall sits on a shaded ground: 60 % transparency of a dark tint
-    // between the map and the rate field, so the blues and reds read.
-    if (layer == 1) {
+    // Once the observed imagery is in, the model field must not paint on top of
+    // it: that was the blue/violet wash over Europe while IMERG's greens and
+    // reds sat underneath.
+    const bool observed_rain = layer == 1 && gis_rain_tex_.id != 0;
+    if (!observed_rain && layer == 1) {
         weather_shader_.set_float("uScrim", 1.0f);
         weather_shader_.set_float("uScrimAlpha", 0.40f);
-        sphere_.draw();
+        if (!observed_rain) sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
     weather_shader_.set_float("uCloudLayer", 0.0f);
