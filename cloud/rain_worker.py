@@ -81,19 +81,33 @@ def to_equirect(a: np.ndarray, lat: np.ndarray, lon: np.ndarray, width: int,
                 height: int) -> tuple[np.ndarray, np.ndarray]:
     out_lat = 90.0 - (np.arange(height) + 0.5) * (180.0 / height)
     out_lon = (np.arange(width) + 0.5) * (360.0 / width)
+
+    # Heavy cores are a few kilometres wide; a plain bilinear downsample to the
+    # output grid averages them into the drizzle around them and the map ends up
+    # one colour.  Reduce with a block maximum first so a 50 mm/h cell survives
+    # as a 50 mm/h pixel, then interpolate smoothly.
+    by = max(1, int(round(len(lat) / (height * 1.4))))
+    bx = max(1, int(round(len(lon) / (width * 1.4))))
+    rows, cols = a.shape[0] // by, a.shape[1] // bx
+    if rows > 8 and cols > 8:
+        a = np.nan_to_num(a, nan=0.0)[:rows * by, :cols * bx]
+        a = a.reshape(rows, by, cols, bx).max(axis=(1, 3))
+        lat = np.linspace(lat[0], lat[-1], rows)
+        lon = np.linspace(lon[0], lon[-1], cols)
+
     fy = (out_lat - lat[0]) / (lat[-1] - lat[0]) * (len(lat) - 1)
     fy = np.clip(fy, 0, len(lat) - 1)
     fx = ((out_lon + 180.0) % 360.0) / 360.0 * len(lon)
     fx = np.mod(fx, len(lon))
+
     y0 = np.floor(fy).astype(int)
     x0 = np.floor(fx).astype(int)
     y1 = np.clip(y0 + 1, 0, len(lat) - 1)
     x1 = (x0 + 1) % len(lon)
     ty = (fy - y0)[:, None]
     tx = (fx - x0)[None, :]
-    src = np.nan_to_num(a, nan=0.0)
-    top = src[np.ix_(y0, x0)] * (1 - tx) + src[np.ix_(y0, x1)] * tx
-    bot = src[np.ix_(y1, x0)] * (1 - tx) + src[np.ix_(y1, x1)] * tx
+    top = a[np.ix_(y0, x0)] * (1 - tx) + a[np.ix_(y0, x1)] * tx
+    bot = a[np.ix_(y1, x0)] * (1 - tx) + a[np.ix_(y1, x1)] * tx
     out = top * (1 - ty) + bot * ty
     covered = np.zeros((height, width), dtype=np.float32)
     covered[(out_lat <= lat[0]) & (out_lat >= lat[-1]), :] = 1.0

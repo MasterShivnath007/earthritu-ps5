@@ -671,8 +671,10 @@ void App::handle_globe(const platform::Input &input, double dt) {
             filter_focus_ = (filter_focus_ + step) % rail_count;
         }
     }
+    // L1 / R1 switch the rain data.  The D-pad no longer changes it, so a
+    // missed stick press cannot silently swap the field under the user.
     if (settings_.weather_layer == 1 &&
-        (input.pressed & (platform::BtnLeft | platform::BtnRight))) {
+        (input.pressed & (platform::BtnL1 | platform::BtnR1))) {
         settings_.rain_source = 1 - settings_.rain_source;
         settings_dirty_ = true;
         apply_settings();
