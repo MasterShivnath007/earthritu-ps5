@@ -103,6 +103,7 @@ struct DataStatus {
     std::string cyclones_error;
     int weather_chunks = 0;
     double last_network_error = 0;
+    double gis_updated = 0;
 };
 
 class DataHub {

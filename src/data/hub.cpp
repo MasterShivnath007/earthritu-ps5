@@ -786,12 +786,14 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
                     earth.set_cloud_image(std::move(result.pixels), result.width, result.height);
+                    status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisRain:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
                     earth.set_rain_image(std::move(result.pixels), result.width, result.height);
+                    status_.gis_updated = now;
                 }
                 break;
             default:

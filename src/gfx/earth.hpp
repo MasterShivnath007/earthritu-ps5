@@ -45,6 +45,7 @@ public:
     void set_weather_layer(int layer) { weather_layer_ = layer; }
     int weather_layer() const { return weather_layer_; }
     void set_weather_opacity(float opacity) { weather_opacity_ = opacity; }
+    void set_rain_source(int source) { rain_source_ = source; }
     void set_cloud_image(std::vector<uint8_t> pixels, int width, int height);
     void set_rain_image(std::vector<uint8_t> pixels, int width, int height);
     void set_wind_visible(bool visible) { wind_visible_ = visible; }
@@ -202,6 +203,7 @@ private:
     WeatherGrid weather_{};
     bool weather_valid_ = false;
     int weather_layer_ = 0;
+    int rain_source_ = 0;  // 0 observed imagery, 1 model field
     float weather_opacity_ = 0.78f;
     bool wind_visible_ = true;
     bool borders_visible_ = true;

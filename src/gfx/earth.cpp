@@ -1288,7 +1288,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
     // Satellite imagery from NASA GIBS: the real cloud disc, then the observed
     // rain cells, both drawn under the wind streaks.
-    if (layer == 1 && gis_cloud_tex_.id != 0) {
+    const bool use_observed = layer == 1 && rain_source_ == 0 && gis_rain_tex_.id != 0;
+    if (layer == 1 && rain_source_ == 0 && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
         weather_shader_.set_float("uGisCloud", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 2);
@@ -1296,7 +1297,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         sphere_.draw();
         weather_shader_.set_float("uGisCloud", 0.0f);
     }
-    if (layer == 1 && gis_rain_tex_.id != 0) {
+    if (use_observed) {
         weather_shader_.set_int("uGisRainTex", 3);
         weather_shader_.set_float("uGisRain", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 3);
@@ -1305,7 +1306,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_float("uGisRain", 0.0f);
     }
     // Model clouds remain as the fallback until the imagery has arrived.
-    if (layer == 1 && gis_cloud_tex_.id == 0 && weather_cloud_tex_.id != 0) {
+    if (layer == 1 && !use_observed && weather_cloud_tex_.id != 0) {
         weather_shader_.set_int("uCloudTex", 2);
         weather_shader_.set_float("uCloudLayer", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 2);
@@ -1317,7 +1318,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // Once the observed imagery is in, the model field must not paint on top of
     // it: that was the blue/violet wash over Europe while IMERG's greens and
     // reds sat underneath.
-    const bool observed_rain = layer == 1 && gis_rain_tex_.id != 0;
+    const bool observed_rain = use_observed;
     if (!observed_rain && layer == 1) {
         weather_shader_.set_float("uScrim", 1.0f);
         weather_shader_.set_float("uScrimAlpha", 0.40f);

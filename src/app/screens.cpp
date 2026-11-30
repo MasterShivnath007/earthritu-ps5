@@ -166,13 +166,17 @@ void App::draw_top_bar() {
     char feed[96];
     // Name the layer the freshness refers to, so "updated 7m ago" answers the
     // question "updated for what?".
+    const bool rain_observed = settings_.weather_layer == 1 && settings_.rain_source == 0;
     const char *applied = settings_.weather_layer == 0   ? "TEMP"
-                          : settings_.weather_layer == 1 ? "RAIN"
+                          : settings_.weather_layer == 1
+                              ? (rain_observed ? "RAIN · OBSERVED" : "RAIN · MODEL")
                           : settings_.weather_layer == 2 ? "PRESSURE"
                                                          : nullptr;
     const auto &status = hub_.status();
-    if (status.weather_live && status.weather_updated > 0) {
-        const double minutes = (platform::monotonic_seconds() - status.weather_updated) / 60.0;
+    // The age is that of the source actually on screen.
+    const double stamp = rain_observed ? status.gis_updated : status.weather_updated;
+    if (stamp > 0) {
+        const double minutes = (platform::monotonic_seconds() - stamp) / 60.0;
         if (applied) {
             if (minutes < 1.0)
                 std::snprintf(feed, sizeof(feed), "%s · DATA LIVE · JUST UPDATED", applied);

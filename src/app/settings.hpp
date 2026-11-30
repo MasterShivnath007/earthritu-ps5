@@ -18,6 +18,8 @@ struct Settings {
     int map_style = 3;          // fixed: globe / terrain only for now
     int basemap = 0;            // 0 Esri imagery, 1 Esri terrain (the only two offered)
     int weather_layer = -1;     // 0 temperature, 1 humidity, 2 pressure, -1 none
+    // Rainfall screen source: 0 = observed (NASA GIBS IMERG + GOES), 1 = model (GFS).
+    int rain_source = 0;
     bool wind_layer = true;
     bool borders = true;
     bool clouds = true;

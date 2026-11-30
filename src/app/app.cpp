@@ -271,6 +271,7 @@ void App::apply_settings() {
     hub_.set_online(online_);
     earth_.set_style(static_cast<gfx::MapStyle>(settings_.map_style));
     earth_.set_weather_layer(settings_.weather_layer);
+    earth_.set_rain_source(settings_.rain_source);
     earth_.set_wind_visible(settings_.wind_layer);
     earth_.set_borders_visible(settings_.borders);
     earth_.set_clouds_visible(settings_.clouds);
@@ -664,7 +665,15 @@ void App::handle_globe(const platform::Input &input, double dt) {
             filter_focus_ = (filter_focus_ + step) % rail_count;
         }
     }
-    if (!map_locked && (input.pressed & (platform::BtnLeft | platform::BtnRight))) {
+    if (settings_.weather_layer == 1 &&
+        (input.pressed & (platform::BtnLeft | platform::BtnRight))) {
+        settings_.rain_source = 1 - settings_.rain_source;
+        settings_dirty_ = true;
+        apply_settings();
+        toast(settings_.rain_source == 0 ? "Rain: observed (satellite)" : "Rain: model forecast");
+    }
+    if (!map_locked && settings_.weather_layer != 1 &&
+        (input.pressed & (platform::BtnLeft | platform::BtnRight))) {
         settings_.basemap = (settings_.basemap + 1) % 2;
         settings_dirty_ = true;
         apply_settings();
