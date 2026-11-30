@@ -1,5 +1,7 @@
 #include "gfx/earth.hpp"
 
+#include "gfx/rain_scale.hpp"
+
 #include <sys/stat.h>
 
 #include <algorithm>
@@ -18,6 +20,11 @@
 namespace nimbus::gfx {
 
 namespace {
+
+// Tunable: the brightest the cloud layer may get, so borders and place names
+// read through it at every zoom.
+constexpr float kCloudMaxAlpha = 0.55f;
+
 // State/province outlines come as one polyline per region, so every shared
 // border is present twice and drew as two dots.  Quantise each segment and
 // keep only its first occurrence.
@@ -300,6 +307,15 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     night_ = load_texture(asset_dir + "/earth_night.jpg", true, false);
     clouds_ = load_r8(asset_dir + "/earth_clouds.jpg");
     ocean_ = load_r8(asset_dir + "/earth_ocean.png");
+    {
+        // One table for the field and the legend: 256 x 1 RGBA, built from the
+        // same stops the legend draws with.
+        std::array<uint8_t, RainScale::kLutSize * 4> lut{};
+        RainScale::build_lut(lut);
+        rain_lut_tex_.create_rgba(RainScale::kLutSize, 1, lut.data(), false);
+        RainScale::build_snow_lut(lut);
+        snow_lut_tex_.create_rgba(RainScale::kLutSize, 1, lut.data(), false);
+    }
     if (!day_.id || !night_.id || !clouds_.id || !ocean_.id) {
         std::fprintf(stderr, "[earth] missing core texture\n");
         return false;
@@ -689,6 +705,10 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // Mipmaps: the field is magnified for a continent and minified for the
+    // globe, and without the chain the far view shimmers.
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     // The cloud texture is not built from this one-degree grid: it comes from
     // the same GFS field at the model's native 0.25 degrees (set_global_cloud),
     // so the layer keeps its detail when the camera moves in.
@@ -1311,6 +1331,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
                                           asset_dir_ + "/shaders/weather.frag"))
         return;
     const double offset = clamp(camera.height * 0.0018, 3000.0, 12000.0);
+    weather_offset_m_ = static_cast<float>(offset);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_FALSE);
@@ -1342,6 +1363,25 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uGisCloud", 0.0f);
     weather_shader_.set_float("uGisRain", 0.0f);
     weather_shader_.set_int("uCloudTex", 2);
+    // The rain bar and its curve: the legend draws from the same table.
+    weather_shader_.set_int("uRainLut", 8);
+    weather_shader_.set_int("uSnowLut", 9);
+    weather_shader_.set_vec4("uRainTicks", RainScale::kTicks[0], RainScale::kTicks[1],
+                             RainScale::kTicks[2], RainScale::kTicks[3]);
+    weather_shader_.set_vec4("uRainFracs", RainScale::kTickAt[0], RainScale::kTickAt[1],
+                             RainScale::kTickAt[2], RainScale::kTickAt[3]);
+    weather_shader_.set_float("uRainDryRate", RainScale::kRainDryRate);
+    weather_shader_.set_float("uRainFullRate", RainScale::kRainFullRate);
+    weather_shader_.set_float("uRainAlphaDry", RainScale::kRainAlphaDry);
+    weather_shader_.set_float("uRainAlphaWet", RainScale::kRainAlphaWet);
+    weather_shader_.set_float("uRainMaxRate", 40.0f);
+    weather_shader_.set_float("uCloudMaxAlpha", kCloudMaxAlpha);
+    weather_shader_.set_vec2("uDataSize", static_cast<float>(weather_tex_.width),
+                             static_cast<float>(weather_tex_.height));
+    glActiveTexture(GL_TEXTURE0 + 8);
+    glBindTexture(GL_TEXTURE_2D, rain_lut_tex_.id);
+    glActiveTexture(GL_TEXTURE0 + 9);
+    glBindTexture(GL_TEXTURE_2D, snow_lut_tex_.id);
     weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
     weather_shader_.set_float("uContourAlpha", camera.height > 2000000.0 ? 0.10f : 0.36f);
     weather_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
@@ -1425,6 +1465,25 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uGisCloud", 0.0f);
     weather_shader_.set_float("uGisRain", 0.0f);
     weather_shader_.set_int("uCloudTex", 2);
+    // The rain bar and its curve: the legend draws from the same table.
+    weather_shader_.set_int("uRainLut", 8);
+    weather_shader_.set_int("uSnowLut", 9);
+    weather_shader_.set_vec4("uRainTicks", RainScale::kTicks[0], RainScale::kTicks[1],
+                             RainScale::kTicks[2], RainScale::kTicks[3]);
+    weather_shader_.set_vec4("uRainFracs", RainScale::kTickAt[0], RainScale::kTickAt[1],
+                             RainScale::kTickAt[2], RainScale::kTickAt[3]);
+    weather_shader_.set_float("uRainDryRate", RainScale::kRainDryRate);
+    weather_shader_.set_float("uRainFullRate", RainScale::kRainFullRate);
+    weather_shader_.set_float("uRainAlphaDry", RainScale::kRainAlphaDry);
+    weather_shader_.set_float("uRainAlphaWet", RainScale::kRainAlphaWet);
+    weather_shader_.set_float("uRainMaxRate", 40.0f);
+    weather_shader_.set_float("uCloudMaxAlpha", kCloudMaxAlpha);
+    weather_shader_.set_vec2("uDataSize", static_cast<float>(weather_tex_.width),
+                             static_cast<float>(weather_tex_.height));
+    glActiveTexture(GL_TEXTURE0 + 8);
+    glBindTexture(GL_TEXTURE_2D, rain_lut_tex_.id);
+    glActiveTexture(GL_TEXTURE0 + 9);
+    glBindTexture(GL_TEXTURE_2D, snow_lut_tex_.id);
     }
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
@@ -1477,7 +1536,12 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
             dash_shader_.use();
             dash_shader_.set_mat4("uViewProj", camera.view_proj.m);
             dash_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
-            dash_shader_.set_float("uRadius", static_cast<float>(kEarthRadius * 1.0018));
+            // Borders sit above the weather shell, not inside it: the cloud
+            // layer is lifted up to 12 km and a line at 11.5 km simply vanished
+            // under it at continental zoom.
+            const double line_radius =
+                kEarthRadius + std::max(11600.0, static_cast<double>(weather_offset_m_) + 900.0);
+            dash_shader_.set_float("uRadius", static_cast<float>(line_radius));
             const bool pale = basemap_ == 1;
             // On the pale terrain map a one-pixel dot disappears; the state
             // line gets a darker ink and two extra passes to carry it.

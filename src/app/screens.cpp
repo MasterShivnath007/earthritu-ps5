@@ -7,6 +7,7 @@
 
 #include "app/astro.hpp"
 #include "gfx/math.hpp"
+#include "gfx/rain_scale.hpp"
 
 namespace nimbus {
 
@@ -252,16 +253,9 @@ void App::draw_map_style_pill() {
 }
 
 gfx::Color rain_colour(float rate) {
-    // Same ramp as the shader, so legend and field always agree.
-    gfx::Color c = gfx::hex(0x85C6F9);
-    c = mix(c, gfx::hex(0x68ACF4), smoothstep(0.1f, 0.5f, rate));
-    c = mix(c, gfx::hex(0x4D6BDF), smoothstep(0.5f, 1.5f, rate));
-    c = mix(c, gfx::hex(0x895ABA), smoothstep(1.5f, 3.0f, rate));
-    c = mix(c, gfx::hex(0xB75BA1), smoothstep(3.0f, 5.0f, rate));
-    c = mix(c, gfx::hex(0xDB5A86), smoothstep(5.0f, 8.0f, rate));
-    c = mix(c, gfx::hex(0xEC7262), smoothstep(8.0f, 12.0f, rate));
-    c = mix(c, gfx::hex(0xF8B44C), smoothstep(12.0f, 20.0f, rate));
-    return mix(c, gfx::hex(0xF9ED33), smoothstep(20.0f, 35.0f, rate));
+    // Same table the shader samples: the legend cannot drift from the map.
+    const RainScale::Rgb c = RainScale::rain_rgb(rate);
+    return gfx::Color{c.r, c.g, c.b, 1.0f};
 }
 
 void App::draw_rain_legend() {
@@ -273,16 +267,22 @@ void App::draw_rain_legend() {
     const float y = h - 100.0f;
     ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
     ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0), "mm/h", x, y - 22);
-    const int segments = 40;
+    // The bar is the legend itself: every segment takes its colour from the
+    // same stops, and every tick sits at the position its rate maps to.
+    const int segments = 64;
     const float seg_w = bar_w / segments;
     for (int i = 0; i < segments; ++i) {
-        const float t0 = 35.0f * i / segments;
-        const float t1 = 35.0f * (i + 1) / segments;
-        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7}, rain_colour(t0), rain_colour(t1));
+        const float at0 = static_cast<float>(i) / segments;
+        const float at1 = static_cast<float>(i + 1) / segments;
+        float r0, g0, b0, r1, g1, b1;
+        RainScale::colour_at(at0, r0, g0, b0);
+        RainScale::colour_at(at1, r1, g1, b1);
+        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7},
+                          gfx::Color{r0, g0, b0, 1.0f}, gfx::Color{r1, g1, b1, 1.0f});
     }
     const float ticks[5] = {0.0f, 1.0f, 5.0f, 12.0f, 35.0f};
     for (float v : ticks) {
-        const float px = x + (v / 35.0f) * bar_w;
+        const float px = x + RainScale::fraction(v) * bar_w;
         char buf[8];
         std::snprintf(buf, sizeof(buf), "%.0f", v);
         const float tw = ui_.text_width(ui_.font_ui(), 8.5f, buf);

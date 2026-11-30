@@ -140,6 +140,8 @@ private:
     Texture2D gis_cloud_meteosat_tex_;
     Texture2D gis_cloud_iodc_tex_;
     Texture2D global_cloud_tex_;
+    Texture2D rain_lut_tex_;
+    Texture2D snow_lut_tex_;
     double cloud_file_stamp_ = 0;
     double cloud_next_check_ = 0;
     Texture2D empty_overlay_;
@@ -218,6 +220,7 @@ private:
     bool weather_valid_ = false;
     int weather_layer_ = 0;
     int rain_source_ = 0;  // 0 observed imagery, 1 model field
+    float weather_offset_m_ = 0.0f;  // shell radius above the ground, metres
     float weather_opacity_ = 0.78f;
     bool wind_visible_ = true;
     bool borders_visible_ = true;

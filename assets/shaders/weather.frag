@@ -18,6 +18,17 @@ uniform float uScrimAlpha;
 uniform sampler2D uCloudTex;
 uniform vec2 uCloudSize;  // source pixels, for the bicubic footprint
 uniform float uCloudLayer;
+uniform float uCloudMaxAlpha;   // cap: borders and names must stay readable
+uniform sampler2D uRainLut;     // 256 x 1, the legend bar
+uniform sampler2D uSnowLut;
+uniform vec4 uRainTicks;        // mm/h at the legend ticks
+uniform vec4 uRainFracs;        // where those ticks sit on the bar
+uniform float uRainDryRate;
+uniform float uRainFullRate;
+uniform float uRainAlphaDry;
+uniform float uRainAlphaWet;
+uniform float uRainMaxRate;     // top of the stored range
+uniform vec2 uDataSize;
 uniform sampler2D uGisCloudTex;
 uniform sampler2D uGisCloudTex2;
 uniform sampler2D uGisCloudTex3;
@@ -144,9 +155,58 @@ float gibs_cloud(vec4 c) {
                  clamp((lum - 0.72) / 0.20, 0.0, 1.0) * 0.9, 0.0, 1.0);
 }
 
+// Catmull-Rom bicubic fetch of the rain channel.  Magnification then has a
+// continuous derivative, so a 1 degree field stops looking like squares.
+float rain_bicubic(vec2 uv, vec2 size) {
+    vec2 texel = 1.0 / size;
+    vec2 pos = uv * size - 0.5;
+    vec2 f = fract(pos);
+    vec2 base = pos - f;
+    vec4 wx = vec4((-f.x * f.x * f.x + 2.0 * f.x * f.x - f.x) * 0.5,
+                   (3.0 * f.x * f.x * f.x - 5.0 * f.x * f.x + 2.0) * 0.5,
+                   (-3.0 * f.x * f.x * f.x + 4.0 * f.x * f.x + f.x) * 0.5,
+                   (f.x * f.x * f.x - f.x * f.x) * 0.5);
+    vec4 wy = vec4((-f.y * f.y * f.y + 2.0 * f.y * f.y - f.y) * 0.5,
+                   (3.0 * f.y * f.y * f.y - 5.0 * f.y * f.y + 2.0) * 0.5,
+                   (-3.0 * f.y * f.y * f.y + 4.0 * f.y * f.y + f.y) * 0.5,
+                   (f.y * f.y * f.y - f.y * f.y) * 0.5);
+    float acc = 0.0;
+    for (int j = 0; j < 4; ++j) {
+        float ty = (base.y + float(j) - 0.5) * texel.y;
+        vec4 tap = vec4(texture(uData, vec2((base.x - 0.5) * texel.x, ty)).g,
+                        texture(uData, vec2((base.x + 0.5) * texel.x, ty)).g,
+                        texture(uData, vec2((base.x + 1.5) * texel.x, ty)).g,
+                        texture(uData, vec2((base.x + 2.5) * texel.x, ty)).g);
+        acc += dot(tap, wx) * wy[j];
+    }
+    return acc;
+}
+
+// mm/h -> position on the legend bar.  The ticks and their positions are the
+// same numbers the legend is drawn from, so the two can never drift apart.
+float rain_fraction(float rate) {
+    if (rate <= uRainTicks.x) return uRainFracs.x;
+    float at = uRainFracs.w;
+    for (int i = 1; i < 4; ++i) {
+        float lo = i == 1 ? uRainTicks.x : (i == 2 ? uRainTicks.y : uRainTicks.z);
+        float hi = i == 1 ? uRainTicks.y : (i == 2 ? uRainTicks.z : uRainTicks.w);
+        float flo = i == 1 ? uRainFracs.x : (i == 2 ? uRainFracs.y : uRainFracs.z);
+        float fhi = i == 1 ? uRainFracs.y : (i == 2 ? uRainFracs.z : uRainFracs.w);
+        if (rate <= hi) {
+            return mix(flo, fhi, (rate - lo) / max(0.0001, hi - lo));
+        }
+    }
+    return at;
+}
+
 void main() {
     vec4 data = texture(uData, vUV);
     float raw = uLayer == 0 ? data.r : (uLayer == 1 ? data.g : (uLayer == 2 ? data.b : data.a));
+    if (uLayer == 1) {
+        // Bicubic only where it is needed: the rain rate, at the zoom levels
+        // where the field is magnified.
+        raw = clamp(rain_bicubic(vUV, uDataSize), 0.0, 1.0);
+    }
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
@@ -242,7 +302,7 @@ void main() {
         float amount = clamp(rows, 0.0, 1.0);
         // Soft but clean edges: clear sky stays clear, thin cloud is a veil,
         // overcast is a bright sheet the map still reads through.
-        float a = pow(amount, 1.8) * 0.75;
+        float a = smoothstep(0.22, 0.95, amount) * uCloudMaxAlpha;
         if (a < 0.02) discard;
         vec3 c = mix(vec3(0.949, 0.957, 0.973), vec3(0.788, 0.804, 0.847),
                      smoothstep(0.35, 0.95, amount));
@@ -272,13 +332,21 @@ void main() {
     } else if (uLayer == 0) {
         color = temp_color(norm);
     } else if (uLayer == 1) {
-        float rate = raw * 20.0;                          // mm/h, stored in G
-        float temp_c = mix(-60.0, 60.0, data.r);          // the field's temperature
-        float snow = smoothstep(2.0, -2.0, temp_c);       // below freezing: snow
-        color = mix(rain_color(rate), snow_color(rate), snow);
-        // Soft edge at the dry boundary, then opacity ramps with intensity.
-        float edge = smoothstep(0.7, 1.6, rate);
-        alpha = uOpacity * mix(0.35, 0.90, smoothstep(0.2, 5.0, rate)) * edge;
+        // Interpolate the rate first, then colour it: never interpolate colours.
+        float rate = clamp(raw, 0.0, 1.0) * uRainMaxRate;
+        float at = rain_fraction(rate);
+        float temp_c = mix(-60.0, 60.0, data.r);
+        // Phase: a 1 K blend around freezing rather than a hard line.  This is a
+        // heuristic - the model's 2 m temperature stands in for the wet bulb.
+        float snow = 1.0 - smoothstep(-0.5, 0.5, temp_c);
+        vec3 rain_rgb = texture(uRainLut, vec2(at, 0.5)).rgb;
+        vec3 snow_rgb = texture(uSnowLut, vec2(at, 0.5)).rgb;
+        color = mix(rain_rgb, snow_rgb, snow);
+        float t = clamp((rate - uRainDryRate) / max(0.0001, uRainFullRate - uRainDryRate),
+                        0.0, 1.0);
+        alpha = mix(uRainAlphaDry, uRainAlphaWet, t * t * (3.0 - 2.0 * t));
+        // Feather the dry edge so cells fade out instead of ending on a step.
+        alpha *= smoothstep(0.0, 0.6, rate);
     } else if (uLayer == 2) {
         color = pressure_color(norm);
         // Isobars.  At planetary scale they whisper; close to the ground they

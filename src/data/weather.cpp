@@ -172,13 +172,15 @@ void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int heigh
                 continue;
             }
             const float t = sample(lat, lon, temperature);
+            // Stored over 40 mm/h, the top of the legend, so the heavy end of
+            // the scale is not clipped at 20 and the colours stay on the bar.
             const float rain = sample(lat, lon, precipitation);
             const float p = sample(lat, lon, pressure);
             const float wu = sample(lat, lon, wind_u);
             const float wv = sample(lat, lon, wind_v);
             const float speed = std::sqrt(wu * wu + wv * wv);
             rgba[index + 0] = static_cast<uint8_t>(clamp((t - kTempLo) / (kTempHi - kTempLo), 0.0, 1.0) * 255);
-            rgba[index + 1] = static_cast<uint8_t>(clamp(rain / 20.0, 0.0, 1.0) * 255);
+            rgba[index + 1] = static_cast<uint8_t>(clamp(rain / 40.0, 0.0, 1.0) * 255);
             rgba[index + 2] = static_cast<uint8_t>(clamp((p - kPressureLo) / (kPressureHi - kPressureLo), 0.0, 1.0) * 255);
             // Alpha carries the wind speed: the temperature, rain and pressure
             // layers leave it alone, the wind layer reads it.
