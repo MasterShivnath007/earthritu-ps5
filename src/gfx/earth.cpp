@@ -1730,7 +1730,7 @@ constexpr float kWindHeadWidth = 3.2f;
 constexpr float kWindTailWidth = 0.6f;
 constexpr float kWindHeadAlpha = 0.9f;
 constexpr float kWindGlowWidth = 6.0f;
-constexpr float kWindGlowAlpha = 0.25f;
+constexpr float kWindGlowAlpha = 0.08f;      // whisper of glow, not a halo
 // ---------------------------------------------------------------- streak look
 // All sizes are CSS pixels on the 1080-tall design canvas, so they look the
 // same on a 1080p panel and on a 4K one.  Wind speeds are m/s (km/h in the
@@ -1740,21 +1740,21 @@ constexpr float kWindGlowAlpha = 0.25f;
 // gain ~50 levels.  The readable contrast therefore comes from a dark edge, and
 // from a cool hue that complements the yellow.
 constexpr float kWindShadowWidth = 2.6f;    // px of dark edge around the core
-constexpr float kWindShadowAlpha = 0.80f;
+constexpr float kWindShadowAlpha = 0.0f;     // rim off: it made each streak a comma
 constexpr float kWindBrightTint[3] = {0.84f, 0.96f, 1.0f};  // cool white on yellow
 constexpr float kWindLookMinSpeed = 0.3f;    // 1 km/h   - below this: a dot
 constexpr float kWindLookMaxSpeed = 16.7f;   // 60 km/h  - saturated look
-constexpr float kWindLookMinLength = 5.0f;   // px at minSpeed
-constexpr float kWindLookMaxLength = 28.0f;  // px at maxSpeed
-constexpr float kWindLookLengthExponent = 0.85f;
-constexpr float kWindLookMinWidth = 0.7f;    // head width, px
-constexpr float kWindLookMaxWidth = 2.1f;
-constexpr float kWindLookMinAlpha = 0.45f;   // head alpha
+constexpr float kWindLookMinLength = 10.0f;  // px at minSpeed (Apple-style: longer, thinner)
+constexpr float kWindLookMaxLength = 90.0f;  // px at maxSpeed
+constexpr float kWindLookLengthExponent = 0.90f;
+constexpr float kWindLookMinWidth = 0.9f;    // head width, px
+constexpr float kWindLookMaxWidth = 2.0f;
+constexpr float kWindLookMinAlpha = 0.35f;   // head alpha: calm stays faint
 constexpr float kWindLookMaxAlpha = 0.95f;
 constexpr float kWindLookTailWidth = 0.30f;  // tail width as a fraction of head
 constexpr float kWindLookTrailSeconds = 2.0f;  // time the tail represents
 constexpr float kWindLookTintLow[3] = {0.918f, 0.965f, 1.0f};   // pale white
-constexpr float kWindLookTintHigh[3] = {0.498f, 0.914f, 1.0f};  // bright cyan
+constexpr float kWindLookTintHigh[3] = {0.84f, 0.95f, 1.0f};    // near white: speed shows in length
 constexpr float kWindMinSpeed = 0.3f;
 
 // 0 at calm, 1 at the top of the look range, shaped so light winds still read.
