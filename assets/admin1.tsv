@@ -774,7 +774,7 @@ Lampung	Indonesia	-4.8401	105.1035	2.685
 Janub Sina'	Egypt	28.8245	33.9018	2.682
 Misiones	Argentina	-26.8390	-54.4080	2.673
 Hessen	Germany	50.5255	9.0309	2.668
-F.A.T.A.	Pakistan	33.0028	69.9817	2.651
+FATA	Pakistan	33.0028	69.9817	2.651
 Maryland	United States of America	38.8324	-76.7397	2.650
 Dayr Az Zawr	Syria	35.3079	40.2571	2.643
 Guanajuato	Mexico	20.8899	-101.2737	2.641
@@ -3632,7 +3632,7 @@ Pivka	Slovenia	45.6879	14.2291	0.026
 Taipei City	Taiwan	25.0932	121.5582	0.026
 Litija	Slovenia	46.0510	14.9849	0.026
 Cesu	Latvia	57.2406	25.4094	0.026
-UNDOF	Syria	33.0921	35.8568	0.026
+Undof	Syria	33.0921	35.8568	0.026
 Medway	United Kingdom	51.4008	0.5351	0.025
 Gaborone	Botswana	-24.6024	25.9364	0.025
 Tbilisi	Georgia	41.7119	44.7840	0.025
@@ -4098,7 +4098,7 @@ Southend-on-Sea	United Kingdom	51.5555	0.7143	0.006
 Race-Fram	Slovenia	46.4449	15.6688	0.006
 Baguio	Philippines	16.3954	120.6116	0.006
 Shirvan	Azerbaijan	39.9452	48.9152	0.006
-Guantanamo Bay USNB	US Naval Base Guantanamo Bay	19.9347	-75.2037	0.006
+Guantanamo Bay Usnb	US Naval Base Guantanamo Bay	19.9347	-75.2037	0.006
 Tuen Mun	Hong Kong S.A.R.	22.3933	113.9749	0.006
 Sha Tin	Hong Kong S.A.R.	22.3865	114.2051	0.006
 Rarotonga	Cook Islands	-21.2215	-159.7868	0.006

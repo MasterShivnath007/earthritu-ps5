@@ -310,7 +310,7 @@ Conakry	Guinea	Conakry	GN	9.533469	-13.682181	1494000	1
 Bursa	Turkey	Bursa	TR	40.201933	29.068052	1492000	1
 Virginia Beach	United States of America	Virginia	US	36.85516	-75.980265	1491000	0
 León	Mexico	Guanajuato	MX	21.151933	-101.701976	1488000	0
-Nasik	India	Maharashtra	IN	20.002365	73.778036	1473000	0
+Nashik	India	Maharashtra	IN	20.002365	73.778036	1473000	0
 San Antonio	United States of America	Texas	US	29.489279	-98.509251	1473000	0
 Fushun	China	Liaoning	CN	41.867335	123.868054	1470000	1
 Changde	China	Hunan	CN	29.031943	111.6781	1469000	0
@@ -619,7 +619,7 @@ Cardiff	United Kingdom	Cardiff	GB	51.499995	-3.225008	861400	1
 Kigali	Rwanda	Kigali City	RW	-1.951644	30.058586	860000	1
 Tampico	Mexico	Tamaulipas	MX	22.30002	-97.870006	859419	0
 Jiaozuo	China	Henan	CN	35.251951	113.218058	857000	0
-Jullundur	India	Punjab	IN	31.336867	75.567074	855000	0
+Jalandhar	India	Punjab	IN	31.336867	75.567074	855000	0
 Padang	Indonesia	Sumatera Barat	ID	-0.958061	100.358068	855000	1
 Valparaíso	Chile	Valparaíso	CL	-33.045819	-71.62296	854000	1
 Zhenjiang	China	Jiangsu	CN	32.221929	119.428066	854000	0
@@ -1112,7 +1112,7 @@ Guangyuan	China	Sichuan	CN	32.429996	105.870013	437435	0
 Khomeini Shahr	Iran	Esfahan	IR	32.700419	51.469974	437138	0
 Garoua	Cameroon	Nord	CM	9.300012	13.390025	436899	1
 Bukavu	Congo (Kinshasa)	Sud-Kivu	CD	-2.50999	28.840038	436779	1
-Tuticorin	India	Tamil Nadu	IN	8.81999	78.130001	436094	0
+Thoothukudi	India	Tamil Nadu	IN	8.81999	78.130001	436094	0
 Nagasaki	Japan	Nagasaki	JP	32.764988	129.885033	435455	1
 Pohang	South Korea	Daegu	KR	36.020862	129.371524	435266	0
 Kaliningrad	Russia	Kaliningrad	RU	54.700006	20.497343	434954	1
@@ -2231,7 +2231,7 @@ Puerto Cabello	Venezuela	Carabobo	VE	10.470432	-68.17001	174000	0
 Saida	Lebanon	South Lebanon	LB	33.563028	35.368787	173894	1
 Obihiro	Japan	Hokkaido	JP	42.930414	143.17001	173890	0
 Bida	Nigeria	Niger	NG	9.080413	6.01001	173849	0
-Simla	India	Himachal Pradesh	IN	31.100026	77.166597	173503	1
+Shimla	India	Himachal Pradesh	IN	31.100026	77.166597	173503	1
 Stavanger	Norway	Rogaland	NO	58.970004	5.680004	173132	1
 Esmeraldas	Ecuador	Esmeraldas	EC	0.93042	-79.66998	173101	1
 Bata	Equatorial Guinea	Litoral	GQ	1.870001	9.769987	173046	1
