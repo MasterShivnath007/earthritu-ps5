@@ -1480,7 +1480,16 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glActiveTexture(GL_TEXTURE0 + 9);
     glBindTexture(GL_TEXTURE_2D, snow_lut_tex_.id);
     // Isobars every 4 hPa at every zoom; the width is handled in the shader.
-    weather_shader_.set_float("uContourStep", 4.0f);
+    // Isobar interval by zoom: pulling out groups the lines into the big
+    // systems instead of drawing every 4 hPa of a noisy field.
+    const double iso_h = camera.height;
+    const float iso_step_global = iso_h > 8000000.0 ? 32.0f
+                                : iso_h > 4000000.0 ? 20.0f
+                                : iso_h > 2000000.0 ? 12.0f
+                                : iso_h > 800000.0  ? 8.0f
+                                : iso_h > 250000.0  ? 4.0f
+                                                    : 2.0f;
+    weather_shader_.set_float("uContourStep", iso_step_global);
     weather_shader_.set_int("uPressureLut", 13);
     glActiveTexture(GL_TEXTURE0 + 13);
     glBindTexture(GL_TEXTURE_2D, pressure_lut_tex_.id);
@@ -1598,12 +1607,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         }
         // Contour interval follows the zoom: 12 hPa from orbit, 8 continental,
         // 4 close in and 2 at city scale, so the lines thin out as you pull back.
-        const double ch = camera.height;
-        const float iso_step = ch > 5000000.0 ? 12.0f
-                             : ch > 1500000.0 ? 8.0f
-                             : ch > 400000.0  ? 4.0f
-                                              : 2.0f;
-        weather_shader_.set_float("uContourStep", iso_step);
+        weather_shader_.set_float("uContourStep", iso_step_global);
         weather_shader_.set_float("uOpacity", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 14);
         glBindTexture(GL_TEXTURE_2D, global_pressure_tex_.id);
