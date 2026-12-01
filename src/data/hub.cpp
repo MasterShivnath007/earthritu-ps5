@@ -946,7 +946,9 @@ std::string DataHub::gfs_field_url() const {
     const std::string g = "[0:4:720][0:4:1436]";  // 1 degree: 181 x 360 samples
     std::string query;
     query += "Temperature_height_above_ground" + t + "[0:1:0]" + g + ",";
-    query += "Pressure_surface" + t + g + ",";
+    // Mean sea-level pressure, not surface pressure: surface pressure over the
+    // Tibetan plateau is ~560 hPa and produced the holes and the nonsense.
+    query += "Pressure_reduced_to_MSL_msl" + t + g + ",";
     query += "Precipitation_rate_surface" + t + g + ",";
     query += "u-component_of_wind_height_above_ground" + t + "[0:1:0]" + g + ",";
     query += "v-component_of_wind_height_above_ground" + t + "[0:1:0]" + g + ",";
@@ -1095,7 +1097,8 @@ void DataHub::handle_gfs_field(FetchResult &result) {
     std::vector<float> temperature, pressure, precipitation, wind_u, wind_v, cloud;
     const bool ok = parse_opendap_grid(text, "Temperature_height_above_ground", rows, cols,
                                        temperature) &&
-                    parse_opendap_grid(text, "Pressure_surface", rows, cols, pressure) &&
+                    parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", rows, cols,
+                                       pressure) &&
                     parse_opendap_grid(text, "Precipitation_rate_surface", rows, cols,
                                        precipitation) &&
                     parse_opendap_grid(text, "u-component_of_wind_height_above_ground", rows, cols,
