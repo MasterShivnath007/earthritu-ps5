@@ -167,17 +167,19 @@ void WeatherGrid::build_texture(std::vector<uint8_t> &rgba, int width, int heigh
         for (int x = 0; x < width; ++x) {
             const double lon = -180.0 + (x + 0.5) / width * 360.0;
             const size_t index = (static_cast<size_t>(y) * width + x) * 4;
-            if (!covers(lat, lon)) {
-                rgba[index + 0] = rgba[index + 1] = rgba[index + 2] = rgba[index + 3] = 0;
-                continue;
-            }
-            const float t = sample(lat, lon, temperature);
+            // Outside the sample region (the top and bottom half-cell, and the
+            // seam) the field is held at its nearest valid row rather than
+            // written as zero: a zero texel was discarded by the shader, which
+            // left bands and caps with no colour at all.
+            const double clat = clamp(lat, lat0, lat0 + dlat * (kRows - 1));
+            const double clon = wraps_longitude() ? lon : clamp(lon, lon0, lon0 + dlon * (kCols - 1));
+            const float t = sample(clat, clon, temperature);
             // Stored over 40 mm/h, the top of the legend, so the heavy end of
             // the scale is not clipped at 20 and the colours stay on the bar.
-            const float rain = sample(lat, lon, precipitation);
-            const float p = sample(lat, lon, pressure);
-            const float wu = sample(lat, lon, wind_u);
-            const float wv = sample(lat, lon, wind_v);
+            const float rain = sample(clat, clon, precipitation);
+            const float p = sample(clat, clon, pressure);
+            const float wu = sample(clat, clon, wind_u);
+            const float wv = sample(clat, clon, wind_v);
             const float speed = std::sqrt(wu * wu + wv * wv);
             rgba[index + 0] = static_cast<uint8_t>(clamp((t - kTempLo) / (kTempHi - kTempLo), 0.0, 1.0) * 255);
             rgba[index + 1] = static_cast<uint8_t>(clamp(rain / 40.0, 0.0, 1.0) * 255);

@@ -489,6 +489,9 @@ void main() {
         fragColor = vec4(0.016, 0.035, 0.063, uScrimAlpha);
         return;
     }
+    // The pressure layer paints every pixel of the sphere: a missing sample must
+    // read as the neutral pressure, not as a hole.
+    if (uLayer == 2) raw = max(raw, 0.001);
     if (raw <= 0.001 && uLayer != 3) discard;
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
