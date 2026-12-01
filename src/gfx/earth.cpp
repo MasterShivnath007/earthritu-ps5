@@ -1757,7 +1757,7 @@ constexpr float kWindLookTintLow[3] = {0.918f, 0.965f, 1.0f};   // pale white
 constexpr float kWindLookTintHigh[3] = {0.84f, 0.95f, 1.0f};    // near white: speed shows in length
 // A streak must arrive and leave over a visible amount of time, not between two
 // frames: the old ramp was 0.12 s and read as a blink.
-constexpr float kWindFadeInSec = 0.55f;
+constexpr float kWindFadeInSec = 0.25f;   // head only: the growth is the birth animation
 constexpr float kWindFadeOutSec = 0.85f;
 constexpr float kWindMinSpeed = 0.3f;
 
@@ -2183,7 +2183,17 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         // Movement speed stays the real wind (see update_particles); the look
         // is a separate, shaped function of the same speed.
         const float t = wind_shape(speed);
-        const float len = wind_lerp(kWindLookMinLength, kWindLookMaxLength, t);
+        float len = wind_lerp(kWindLookMinLength, kWindLookMaxLength, t);
+        // Birth: the head appears at the spawn point and the body is laid down
+        // behind it at the speed the streak actually travels, so a newborn
+        // draws itself forward instead of appearing at full length.  Calm air
+        // gets a small floor so a zero-speed streak still grows out of its dot.
+        {
+            const float age = static_cast<float>(p.age > 0.0 ? p.age : 0.0);
+            const float speed_ms = static_cast<float>(p.speed > 0.0 ? p.speed : 0.0);
+            const float speed_px = speed_ms * kWindPxPerMs;   // px/s
+            len = std::min(len, std::max(speed_px, 40.0f) * age);
+        }
         const float head_width = wind_lerp(kWindLookMinWidth, kWindLookMaxWidth, t);
         const float head_alpha = wind_lerp(kWindLookMinAlpha, kWindLookMaxAlpha, t);
         float tint[3] = {wind_lerp(kWindLookTintLow[0], kWindLookTintHigh[0], t),
