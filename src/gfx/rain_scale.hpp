@@ -144,4 +144,55 @@ struct RainScale {
     }
 };
 
+
+// Pressure: one ramp for the map and the legend, 970-1045 hPa.
+struct PressureScale {
+    static constexpr int kStops = 6;
+    struct Stop {
+        float hpa;
+        uint32_t rgb;
+    };
+    static constexpr Stop kData[kStops] = {{970.0f, 0x2C3E8F}, {985.0f, 0x3F6FB5},
+                                           {1000.0f, 0x6FB3C4}, {1015.0f, 0xF2EFE4},
+                                           {1030.0f, 0xE8834F}, {1045.0f, 0xA62B24}};
+    static constexpr int kLutSize = 256;
+    static constexpr float kLow = 970.0f;
+    static constexpr float kSpan = 75.0f;
+
+    static float fraction(float hpa) {
+        const float t = (hpa - kLow) / kSpan;
+        return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    }
+
+    static void colour_at(float at, float &r, float &g, float &b) {
+        at = at < 0.0f ? 0.0f : (at > 1.0f ? 1.0f : at);
+        const float hpa = kLow + at * kSpan;
+        for (int i = 1; i < kStops; ++i) {
+            if (hpa <= kData[i].hpa) {
+                const float span = kData[i].hpa - kData[i - 1].hpa;
+                const float t = span > 0 ? (hpa - kData[i - 1].hpa) / span : 0.0f;
+                float r0, g0, b0, r1, g1, b1;
+                RainScale::rgb_of(kData[i - 1].rgb, r0, g0, b0);
+                RainScale::rgb_of(kData[i].rgb, r1, g1, b1);
+                r = r0 + (r1 - r0) * t;
+                g = g0 + (g1 - g0) * t;
+                b = b0 + (b1 - b0) * t;
+                return;
+            }
+        }
+        RainScale::rgb_of(kData[kStops - 1].rgb, r, g, b);
+    }
+
+    static void build_lut(std::array<uint8_t, kLutSize * 4> &out) {
+        for (int i = 0; i < kLutSize; ++i) {
+            float r, g, b;
+            colour_at(static_cast<float>(i) / (kLutSize - 1), r, g, b);
+            out[i * 4 + 0] = static_cast<uint8_t>(r * 255.0f + 0.5f);
+            out[i * 4 + 1] = static_cast<uint8_t>(g * 255.0f + 0.5f);
+            out[i * 4 + 2] = static_cast<uint8_t>(b * 255.0f + 0.5f);
+            out[i * 4 + 3] = 255;
+        }
+    }
+};
+
 }  // namespace nimbus

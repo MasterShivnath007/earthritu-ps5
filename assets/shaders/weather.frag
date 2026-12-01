@@ -46,6 +46,7 @@ uniform float uGisCloud;
 uniform float uGisRain;
 uniform float uContourStep;
 uniform float uContourAlpha;
+uniform sampler2D uPressureLut;
 uniform vec3 uSunDir;
 uniform float uTime;
 
@@ -477,12 +478,20 @@ void main() {
         // dropped so the cells read instead of a wash of pale blue.
         alpha *= smoothstep(0.6, 1.6, rate);
     } else if (uLayer == 2) {
-        color = pressure_color(norm);
+        // One ramp for map and legend: 970..1045 hPa through a 256-entry table.
+        float pt = clamp((value - 970.0) / 75.0, 0.0, 1.0);
+        color = texture(uPressureLut, vec2(pt, 0.5)).rgb;
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
-        float d = abs(fract((value - lo) / uContourStep + 0.5) - 0.5) * uContourStep;
-        float line = 1.0 - smoothstep(0.10, 0.34, d);
-        color = mix(color, vec3(0.92, 0.97, 1.0), line * 0.62);
+        // Isobars: constant screen width, antialiased by distance to the line,
+        // with a dark under-stroke so white survives the pale 1015 hPa band.
+        float step_hpa = max(uContourStep, 0.5);
+        float d = abs(fract((value - lo) / step_hpa + 0.5) - 0.5) * step_hpa;
+        float w = max(fwidth(value) * 1.1, 0.02);
+        float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
+        float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
+        color = mix(color, vec3(0.05, 0.06, 0.08), halo * 0.18);
+        color = mix(color, vec3(1.0), line * uContourAlpha);
         alpha += line * uContourAlpha;
     }
 
