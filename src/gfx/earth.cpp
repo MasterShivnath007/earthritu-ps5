@@ -733,6 +733,17 @@ void EarthRenderer::load_coast_sdf() {
     std::fprintf(stderr, "[coast] sdf loaded %ux%u\n", w, h);
 }
 
+void EarthRenderer::set_global_pressure(std::vector<uint8_t> pixels, int width, int height) {
+    if (width <= 0 || height <= 0) return;
+    if (global_pressure_tex_.width == 0) {
+        global_pressure_tex_.create_r8(width, height, pixels.data(), false);
+    } else {
+        global_pressure_tex_.update_rgba(width, height, pixels.data());
+    }
+    global_pressure_tex_.set_filter(true, true);
+    std::fprintf(stderr, "[pressure] field loaded %dx%d\n", width, height);
+}
+
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
     if (global_temp_tex_.width == 0) {
@@ -1562,7 +1573,18 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // Temperature at the model's own 0.25 degree resolution: four times the
     // detail of the 1 degree grid, sampled bicubically, coloured after the
     // interpolation.  Drawn instead of the coarse field, not on top of it.
-    if (layer == 0 && global_temp_tex_.id != 0) {
+    if (layer == 2 && global_pressure_tex_.id != 0) {
+        weather_shader_.set_int("uPressureTex", 14);
+        weather_shader_.set_vec2("uPressureSize", static_cast<float>(global_pressure_tex_.width),
+                                 static_cast<float>(global_pressure_tex_.height));
+        weather_shader_.set_float("uPressureLayer", 1.0f);
+        weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
+        weather_shader_.set_float("uOpacity", 0.90f);
+        glActiveTexture(GL_TEXTURE0 + 14);
+        glBindTexture(GL_TEXTURE_2D, global_pressure_tex_.id);
+        sphere_.draw();
+        weather_shader_.set_float("uPressureLayer", 0.0f);
+    } else if (layer == 0 && global_temp_tex_.id != 0) {
         weather_shader_.set_int("uTempTex", 11);
         weather_shader_.set_vec2("uTempSize", static_cast<float>(global_temp_tex_.width),
                                  static_cast<float>(global_temp_tex_.height));

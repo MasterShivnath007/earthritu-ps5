@@ -27,6 +27,7 @@ enum class FetchKind : int {
     WeatherGfsField = 12,
     WeatherGfsCloud = 18,
     WeatherGfsTemp = 20,
+    WeatherGfsPressure = 21,
     GisCloudIodc = 19,
     GisCloud = 13,
     GisRain = 14,

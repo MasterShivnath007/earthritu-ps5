@@ -47,6 +47,9 @@ uniform float uGisRain;
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform sampler2D uPressureLut;
+uniform sampler2D uPressureTex;
+uniform vec2 uPressureSize;
+uniform float uPressureLayer;
 uniform vec3 uSunDir;
 uniform float uTime;
 
@@ -185,6 +188,31 @@ float rain_bicubic(vec2 uv, vec2 size) {
                         texture(uData, vec2((base.x + 0.5) * texel.x, ty)).g,
                         texture(uData, vec2((base.x + 1.5) * texel.x, ty)).g,
                         texture(uData, vec2((base.x + 2.5) * texel.x, ty)).g);
+        acc += dot(tap, wx) * wy[j];
+    }
+    return acc;
+}
+
+float pressure_bicubic(vec2 uv, vec2 size) {
+    vec2 texel = 1.0 / size;
+    vec2 pos = uv * size - 0.5;
+    vec2 f = fract(pos);
+    vec2 base = pos - f;
+    vec4 wx = vec4((-f.x * f.x * f.x + 2.0 * f.x * f.x - f.x) * 0.5,
+                   (3.0 * f.x * f.x * f.x - 5.0 * f.x * f.x + 2.0) * 0.5,
+                   (-3.0 * f.x * f.x * f.x + 4.0 * f.x * f.x + f.x) * 0.5,
+                   (f.x * f.x * f.x - f.x * f.x) * 0.5);
+    vec4 wy = vec4((-f.y * f.y * f.y + 2.0 * f.y * f.y - f.y) * 0.5,
+                   (3.0 * f.y * f.y * f.y - 5.0 * f.y * f.y + 2.0) * 0.5,
+                   (-3.0 * f.y * f.y * f.y + 4.0 * f.y * f.y + f.y) * 0.5,
+                   (f.y * f.y * f.y - f.y * f.y) * 0.5);
+    float acc = 0.0;
+    for (int j = 0; j < 4; ++j) {
+        float ty = (base.y + float(j) - 0.5) * texel.y;
+        vec4 tap = vec4(texture(uPressureTex, vec2((base.x - 0.5) * texel.x, ty)).r,
+                        texture(uPressureTex, vec2((base.x + 0.5) * texel.x, ty)).r,
+                        texture(uPressureTex, vec2((base.x + 1.5) * texel.x, ty)).r,
+                        texture(uPressureTex, vec2((base.x + 2.5) * texel.x, ty)).r);
         acc += dot(tap, wx) * wy[j];
     }
     return acc;
@@ -362,6 +390,23 @@ void main() {
         if (a < 0.02) discard;
         vec3 c = mix(vec3(0.93, 0.95, 0.98), vec3(1.0), cover);
         fragColor = vec4(c, a);
+        return;
+    }
+    if (uPressureLayer > 0.5) {
+        float v = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
+        float hpa = 880.0 + v * 180.0;
+        vec3 col = texture(uPressureLut, vec2(clamp((hpa - 970.0) / 75.0, 0.0, 1.0), 0.5)).rgb;
+        float step_hpa = max(uContourStep, 0.5);
+        float d = abs(fract((hpa - 970.0) / step_hpa + 0.5) - 0.5) * step_hpa;
+        // Pressure changes slowly across a pixel, so fwidth alone gives a
+        // sub-pixel line that breaks into dots: clamp the width to a fraction
+        // of the contour interval so the isobar stays continuous.
+        float w = max(fwidth(hpa) * 1.3, 0.22 * step_hpa);
+        float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
+        float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
+        col = mix(col, vec3(0.05, 0.06, 0.08), halo * 0.18);
+        col = mix(col, vec3(1.0), line * uContourAlpha);
+        fragColor = vec4(coast_fx(col, 1.0), uOpacity);
         return;
     }
     if (uTempLayer > 0.5) {
