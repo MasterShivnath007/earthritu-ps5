@@ -571,93 +571,92 @@ void App::draw_pressure_overlay() {
 
     // --- centres: a local max/min over a +-6 cell window, 3 hPa off the ring.
     struct Centre { float lat, lon, value; bool high; };
-    Centre centres[16];
-    int centre_count = 0;
-    // Block extremes: a synoptic high or low spans 15-30 degrees, so a local
-    // neighbourhood test finds nothing inside it.  Scan 20x20 blocks and take
-    // the strongest maximum and minimum of each.
-    const int block = camera_.height < 1500000.0 ? 6 : (camera_.height < 4000000.0 ? 12 : 20);
-    for (int r0 = 0; r0 + block < WeatherGrid::kRows; r0 += block) {
-        for (int c0 = 0; c0 < WeatherGrid::kCols; c0 += block) {
-            float maxv = -1e9f, minv = 1e9f;
-            int maxr = r0, maxc = c0, minr = r0, minc = c0;
-            for (int r = r0; r < r0 + block; r += 2) {
-                for (int c = 0; c < block; c += 2) {
-                    const int cc = (c0 + c) % WeatherGrid::kCols;
-                    const float v = g.pressure[r][cc];
-                    if (v > maxv) { maxv = v; maxr = r; maxc = cc; }
-                    if (v < minv) { minv = v; minr = r; minc = cc; }
+    // Centres are true local extrema, not block maxima: a block maximum can sit
+    // on the flank of a ridge, outside the innermost contour, which is why some
+    // H/L marks were not inside a closed contour at all.  Computed once per data
+    // update and cached - the field only changes every 15 minutes.
+    static std::vector<Centre> cached_centres;
+    static double cached_centres_stamp = -1.0;
+    const double centres_stamp = hub_.status().weather_updated;
+    if (centres_stamp != cached_centres_stamp) {
+        cached_centres_stamp = centres_stamp;
+        cached_centres.clear();
+        const int radius = 6;                 // cells: the ring that must be lower
+        for (int row = radius; row < WeatherGrid::kRows - radius; row += 2) {
+            for (int col = 0; col < WeatherGrid::kCols; col += 2) {
+                const float v = g.pressure[row][col];
+                if (v < 800.0f || v > 1100.0f) continue;
+                bool high = true, low = true;
+                for (int dr = -radius; dr <= radius && (high || low); dr += 2) {
+                    for (int dc = -radius; dc <= radius; dc += 2) {
+                        if (dr == 0 && dc == 0) continue;
+                        const int cc = (col + dc + WeatherGrid::kCols) % WeatherGrid::kCols;
+                        const float o = g.pressure[row + dr][cc];
+                        if (o > v) high = false;
+                        if (o < v) low = false;
+                    }
                 }
+                if (!high && !low) continue;
+                const float lat = static_cast<float>(g.lat0 + g.dlat * row);
+                const float lon = static_cast<float>(g.lon0 + g.dlon * col);
+                // Two cells on a plateau describe one system: keep them apart.
+                bool near = false;
+                for (const auto &c : cached_centres)
+                    if (std::fabs(c.lat - lat) < 6.0f && std::fabs(c.lon - lon) < 6.0f) near = true;
+                if (near) continue;
+                cached_centres.push_back({lat, lon, v, high});
             }
-            auto add = [&](int rr, int cc, float value, bool high) {
-                if (centre_count >= 16) return;
-                const auto la = static_cast<float>(g.lat0 + g.dlat * rr);
-                const auto lo2 = static_cast<float>(g.lon0 + g.dlon * cc);
-                const Vec3 pt = latlon_to_unit(la, lo2) * static_cast<float>(kEarthRadius);
-                float px = 0, py = 0;
-                if (!camera_.visible(pt) || !camera_.project(pt, px, py)) return;
-                if (px < 140 || py < 130 || px > vw - 140 || py > vh - 150) return;
-                centres[centre_count++] = {la, lo2, value, high};
-            };
-            if (maxv - 1013.0f >= 3.0f) add(maxr, maxc, maxv, true);
-            if (1013.0f - minv >= 3.0f) add(minr, minc, minv, false);
         }
+        std::fprintf(stderr, "[pressure] centres rebuilt: %zu\n", cached_centres.size());
     }
-    // Strongest first, keep them apart on screen.
-    std::sort(centres, centres + centre_count, [](const Centre &a, const Centre &b) {
+    // Project every cached centre, keep the ones on screen, strongest first.
+    struct ScreenCentre { float sx, sy, value; bool high; };
+    static std::vector<ScreenCentre> on_screen;
+    on_screen.clear();
+    for (const auto &c : cached_centres) {
+        const Vec3 point = latlon_to_unit(c.lat, c.lon) * static_cast<float>(kEarthRadius);
+        float px = 0, py = 0;
+        if (!camera_.visible(point) || !camera_.project(point, px, py)) continue;
+        if (px < 150 || py < 130 || px > vw - 150 || py > vh - 150) continue;
+        on_screen.push_back({px, py, c.value, c.high});
+    }
+    std::sort(on_screen.begin(), on_screen.end(), [](const ScreenCentre &a, const ScreenCentre &b) {
         return std::fabs(a.value - 1013.0f) > std::fabs(b.value - 1013.0f);
     });
-    // Kept between frames: a fresh allocation every frame showed up as a hitch.
-    static std::vector<std::pair<float, float>> placed;
+    std::vector<std::pair<float, float>> placed;
     placed.clear();
     int drawn = 0, rej_vis = 0, rej_bounds = 0, rej_close = 0;
-    for (int i = 0; i < centre_count && drawn < 6; ++i) {
-        const Vec3 point = latlon_to_unit(centres[i].lat, centres[i].lon) *
-                           static_cast<float>(kEarthRadius);
-        float sx = 0, sy = 0;
-        if (!camera_.visible(point) || !camera_.project(point, sx, sy)) { ++rej_vis; continue; }
-        if (sx < 140 || sy < 130 || sx > vw - 140 || sy > vh - 150) { ++rej_bounds; continue; }
+    for (const auto &c : on_screen) {
+        if (drawn >= 10) break;
+        const float sx = c.sx, sy = c.sy;
         bool too_close = false;
         for (const auto &p : placed)
-            if (std::fabs(p.first - sx) < 210 && std::fabs(p.second - sy) < 170) too_close = true;
+            if (std::fabs(p.first - sx) < 190 && std::fabs(p.second - sy) < 150) too_close = true;
         if (too_close) { ++rej_close; continue; }
         placed.emplace_back(sx, sy);
-        // Two markers carrying the same pressure within a few degrees are the
-        // same system found twice: keep the first.
-        bool duplicate = false;
-        for (int j = 0; j < i; ++j) {
-            if (std::fabs(centres[j].value - centres[i].value) < 0.5f &&
-                std::fabs(centres[j].lat - centres[i].lat) < 8.0f &&
-                std::fabs(centres[j].lon - centres[i].lon) < 8.0f)
-                duplicate = true;
-        }
-        if (duplicate) continue;
-        const char *letter = centres[i].high ? "H" : "L";
+        const char *letter = c.high ? "H" : "L";
         char value[8];
-        std::snprintf(value, sizeof(value), "%.0f", centres[i].value);
-        const float w = ui_.text_width(ui_.font_display_bold(), 22.0f, letter);
-        // Letter above the point, value directly under it: no overlap with the
-        // city names, and the pair reads as one badge.
-        ui_.text_shadowed(style(ui_.font_display_bold(), 22.0f, hex(0xFFFFFF, 0.95f), 0),
-                          letter, sx - w * 0.5f, sy - 34.0f, hex(0x000000, 0.70f));
-        const float vw2 = ui_.text_width(ui_.font_ui(), 11.0f, value);
-        ui_.text_shadowed(style(ui_.font_ui(), 11.0f, hex(0xFFFFFF, 0.92f), 0), value,
-                          sx - vw2 * 0.5f, sy - 12.0f, hex(0x000000, 0.65f));
+        std::snprintf(value, sizeof(value), "%.0f", c.value);
+        const float w = ui_.text_width(ui_.font_display_bold(), 26.0f, letter);
+        ui_.text_shadowed(style(ui_.font_display_bold(), 26.0f, hex(0xFFFFFF, 0.96f), 0),
+                          letter, sx - w * 0.5f, sy - 42.0f, hex(0x000000, 0.70f));
+        const float vw2 = ui_.text_width(ui_.font_ui(), 13.5f, value);
+        ui_.text_shadowed(style(ui_.font_ui(), 13.5f, hex(0xFFFFFF, 0.95f), 0), value,
+                          sx - vw2 * 0.5f, sy - 14.0f, hex(0x000000, 0.65f));
         ++drawn;
     }
-
-    // --- value labels where a major isobar passes near a grid point.
+    // The isobar interval this overlay labels at: the same count-based rule the
+    // shader uses, snapped to the readable set.
     const float lo = g.pressure_min;
     const float hi = g.pressure_max;
     const float span = std::max(6.0f, hi - lo);
-    const int target = 10;
-    static const float kSteps[] = {1.0f, 2.0f, 4.0f, 5.0f, 8.0f, 10.0f, 20.0f, 32.0f};
+    static const float kSteps[] = {0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f,
+                                   8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
     float interval = 32.0f;
     for (float step : kSteps) {
-        if (step >= span / target) { interval = step; break; }
+        if (step >= span / 10.0f) { interval = step; break; }
     }
-    static std::vector<std::pair<float, float>> label_spots;
-    label_spots.clear();
+
     // One label per isobar, at its southernmost crossing.  The set is
     // recomputed only when the data or the interval changes, so the labels are
     // pinned to the ground while navigating instead of re-chosen every frame -
@@ -712,6 +711,8 @@ void App::draw_pressure_overlay() {
                      label_pts.size(), interval, band, sector, row_south, row_north);
 
     }
+    static std::vector<std::pair<float, float>> label_spots;
+    label_spots.clear();
     int labels = 0;
     for (const LabelPt &pt : label_pts) {
         if (labels >= 8) break;
