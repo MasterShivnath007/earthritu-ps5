@@ -1454,6 +1454,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uGisCloud", 0.0f);
     weather_shader_.set_float("uGisRain", 0.0f);
     weather_shader_.set_int("uCloudTex", 2);
+    {
+        static const bool pressure_debug = std::getenv("NIMBUS_PRESSURE_DEBUG") != nullptr;
+        weather_shader_.set_float("uPressureDebug", pressure_debug ? 1.0f : 0.0f);
+    }
     weather_shader_.set_int("uCoastSdf", 12);
     weather_shader_.set_vec2("uCoastSdfSize", static_cast<float>(coast_sdf_tex_.width),
                              static_cast<float>(coast_sdf_tex_.height));
@@ -1616,7 +1620,11 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         // 80 % transparent dark screen: it takes the basemap down so the fill
         // colours and the isobars read at a glance.
         weather_shader_.set_float("uScrim", 1.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.20f);
+        // 55 % dark under the field: over the pale terrain basemap a near-white
+        // 1013 hPa band was indistinguishable from the map, which read as an
+        // uncovered region.  With the base taken down, every filled pixel is
+        // visibly different from the unfiltered map.
+        weather_shader_.set_float("uScrimAlpha", 0.45f);
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
@@ -1639,10 +1647,6 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         glBindTexture(GL_TEXTURE_2D, global_pressure_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uPressureLayer", 0.0f);
-    {
-        static const bool pressure_debug = std::getenv("NIMBUS_PRESSURE_DEBUG") != nullptr;
-        weather_shader_.set_float("uPressureDebug", pressure_debug ? 1.0f : 0.0f);
-    }
     } else if (layer == 0 && global_temp_tex_.id != 0) {
         weather_shader_.set_int("uTempTex", 11);
         weather_shader_.set_vec2("uTempSize", static_cast<float>(global_temp_tex_.width),
