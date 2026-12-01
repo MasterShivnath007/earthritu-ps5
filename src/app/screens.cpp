@@ -237,8 +237,9 @@ void App::draw_map_style_pill() {
         });
     }
 
-    // Map switch: hidden while the temperature layer owns the terrain map.
-    if (settings_.weather_layer != 0 && settings_.weather_layer != 1) {
+    // Map switch: hidden while a filter owns the terrain map (temperature,
+    // rain, pressure).  The pressure filter was still showing it.
+    if (settings_.weather_layer < 0 || settings_.weather_layer > 2) {
         const Rect layer(44.0f, h - 280.0f, 120.0f, 120.0f);
         const bool focused_map = filter_nav_ && filter_focus_ == 4;
         const char *other = settings_.basemap == 1 ? "Satellite" : "Terrain";

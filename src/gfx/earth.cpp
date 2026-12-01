@@ -1585,8 +1585,15 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_vec2("uPressureSize", static_cast<float>(global_pressure_tex_.width),
                                  static_cast<float>(global_pressure_tex_.height));
         weather_shader_.set_float("uPressureLayer", 1.0f);
-        weather_shader_.set_float("uContourStep", camera.height > 2000000.0 ? 8.0f : 4.0f);
-        weather_shader_.set_float("uOpacity", 0.90f);
+        // Contour interval follows the zoom: 12 hPa from orbit, 8 continental,
+        // 4 close in and 2 at city scale, so the lines thin out as you pull back.
+        const double ch = camera.height;
+        const float iso_step = ch > 5000000.0 ? 12.0f
+                             : ch > 1500000.0 ? 8.0f
+                             : ch > 400000.0  ? 4.0f
+                                              : 2.0f;
+        weather_shader_.set_float("uContourStep", iso_step);
+        weather_shader_.set_float("uOpacity", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 14);
         glBindTexture(GL_TEXTURE_2D, global_pressure_tex_.id);
         sphere_.draw();

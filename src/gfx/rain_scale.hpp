@@ -147,14 +147,17 @@ struct RainScale {
 
 // Pressure: one ramp for the map and the legend, 970-1045 hPa.
 struct PressureScale {
-    static constexpr int kStops = 6;
+    static constexpr int kStops = 8;
     struct Stop {
         float hpa;
         uint32_t rgb;
     };
-    static constexpr Stop kData[kStops] = {{970.0f, 0x2C3E8F}, {985.0f, 0x3F6FB5},
-                                           {1000.0f, 0x6FB3C4}, {1015.0f, 0xF2EFE4},
-                                           {1030.0f, 0xE8834F}, {1045.0f, 0xA62B24}};
+    // The land band sits between 1005 and 1030 hPa; that is where the reference
+    // shows beige through orange, so the stops there are close together.
+    static constexpr Stop kData[kStops] = {{970.0f, 0x2C3E8F}, {990.0f, 0x4F86B8},
+                                           {1005.0f, 0xC9DCD8}, {1012.0f, 0xE8DCC4},
+                                           {1018.0f, 0xE3B183}, {1025.0f, 0xD9784B},
+                                           {1035.0f, 0xB03A26}, {1045.0f, 0x7E1F1B}};
     static constexpr int kLutSize = 256;
     static constexpr float kLow = 970.0f;
     static constexpr float kSpan = 75.0f;

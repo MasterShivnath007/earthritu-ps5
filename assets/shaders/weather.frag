@@ -406,7 +406,7 @@ void main() {
         float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
         col = mix(col, vec3(0.05, 0.06, 0.08), halo * 0.18);
         col = mix(col, vec3(1.0), line * uContourAlpha);
-        fragColor = vec4(coast_fx(col, 1.0), uOpacity);
+        fragColor = vec4(coast_fx(col, 1.0), 1.0);
         return;
     }
     if (uTempLayer > 0.5) {
