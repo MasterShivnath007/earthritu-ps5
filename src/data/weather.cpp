@@ -133,6 +133,15 @@ void WeatherGrid::expand_lattice(const WeatherLattice &lattice) {
     expand(lattice.temperature, temperature);
     expand(lattice.humidity, humidity);
     expand(lattice.pressure, pressure);
+    // Sanity guard: a source that reports surface pressure instead of sea level
+    // (Tibet reads ~650 hPa) would draw a 704 hPa "low" over the plateau and
+    // leave the rest of the map out of range.  Anything outside the physical
+    // MSLP band is replaced by the standard atmosphere.
+    for (auto &row : pressure) {
+        for (float &v : row) {
+            if (!(v > 870.0f && v < 1085.0f)) v = 1013.0f;
+        }
+    }
     expand(lattice.cloud, cloud);
     expand(lattice.wind_u, wind_u);
     expand(lattice.wind_v, wind_v);

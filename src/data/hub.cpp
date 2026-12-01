@@ -683,7 +683,7 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         std::snprintf(url, sizeof(url),
                       "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
                       "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,"
-                      "precipitation,weather_code,cloud_cover,surface_pressure,wind_speed_10m,"
+                      "precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,"
                       "wind_direction_10m,wind_gusts_10m"
                       "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m"
                       "&forecast_hours=12&daily=sunrise,sunset&timezone=auto&wind_speed_unit=ms",
@@ -1008,7 +1008,7 @@ std::string DataHub::gfs_pressure_url() const {
         return out;
     };
     const std::string t = "[" + std::to_string(gfs_index_) + ":1:" + std::to_string(gfs_index_) + "]";
-    const std::string query = "Pressure_surface" + t + "[0:1:720][0:1:1439]";
+    const std::string query = "Pressure_reduced_to_MSL_msl" + t + "[0:1:720][0:1:1439]";
     return std::string(kGfsBase) + ".ascii?" + encode(query);
 }
 
@@ -1178,7 +1178,7 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
     if (!result.ok) return;
     std::string text(result.body.begin(), result.body.end());
     std::vector<float> pressure;
-    if (!parse_opendap_grid(text, "Pressure_surface", 721, 1440, pressure)) return;
+    if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) return;
     constexpr int w = 1440;
     constexpr int h = 720;
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4);
@@ -1277,7 +1277,7 @@ void DataHub::start_lattice_fetch(double now) {
         }
         const std::string url =
             "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
-            "&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,"
+            "&current=temperature_2m,relative_humidity_2m,pressure_msl,wind_speed_10m,"
             "wind_direction_10m,weather_code,cloud_cover,precipitation&wind_speed_unit=ms&timezone=UTC";
         FetchRequest request;
         request.token = static_cast<uint64_t>(chunk);
@@ -1332,7 +1332,7 @@ void DataHub::handle_weather_grid(FetchResult &result) {
         };
         assign(lattice_.temperature[row][col], "temperature_2m");
         assign(lattice_.humidity[row][col], "relative_humidity_2m");
-        assign(lattice_.pressure[row][col], "surface_pressure");
+        assign(lattice_.pressure[row][col], "pressure_msl");
         assign(lattice_.cloud[row][col], "cloud_cover");
         assign(lattice_.precipitation[row][col], "precipitation");
         float speed = 0, direction = 0;
@@ -1629,7 +1629,7 @@ void DataHub::handle_weather_point(FetchResult &result) {
     point.temperature = number_or(current, "temperature_2m", 0);
     point.apparent = number_or(current, "apparent_temperature", point.temperature);
     point.humidity = number_or(current, "relative_humidity_2m", 0);
-    point.pressure = number_or(current, "surface_pressure", 0);
+    point.pressure = number_or(current, "pressure_msl", 0);
     point.wind_speed = number_or(current, "wind_speed_10m", 0);
     point.wind_direction = number_or(current, "wind_direction_10m", 0);
     point.wind_gust = number_or(current, "wind_gusts_10m", 0);
