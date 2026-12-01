@@ -564,6 +564,7 @@ void App::draw_scale_bar() {
 
 void App::draw_pressure_overlay() {
     if (settings_.weather_layer != 2 || !hub_.grid().valid) return;
+
     const WeatherGrid &g = hub_.grid();
     const float vw = ui_.virtual_width();
     const float vh = ui_.virtual_height();
@@ -669,9 +670,15 @@ void App::draw_pressure_overlay() {
             ++labels;
         }
     }
-    std::fprintf(stderr,
-                 "[pressure] overlay centres=%d/%d (vis %d bounds %d close %d) labels=%d\n",
-                 drawn, centre_count, rej_vis, rej_bounds, rej_close, labels);
+    // No per-frame logging here: a stderr write every frame was slowing the
+    // console to a crawl.  The counts are only interesting when they change.
+    static int last_centres = -1, last_labels = -1;
+    if (drawn != last_centres || labels != last_labels) {
+        last_centres = drawn;
+        last_labels = labels;
+        std::fprintf(stderr, "[pressure] overlay centres=%d labels=%d\n", drawn, labels);
+    }
+    (void)rej_vis; (void)rej_bounds; (void)rej_close;
 }
 
 void App::draw_pressure_legend() {
