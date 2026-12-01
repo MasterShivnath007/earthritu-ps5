@@ -2333,7 +2333,9 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         float dir_x = 0, dir_y = 0;
         bool have_dir = false;
         for (int i = 1; i < kPts; ++i) {
-            const bool resample = true;   // every sample re-reads the field
+            // Every other sample re-reads the field: half the lookups per streak
+            // for the same bend, which is what the console was spending time on.
+            const bool resample = (i % 2) == 1 || !have_dir;
             if (resample) {
                 double tlat = 0, tlon = 0;
                 float tu = 0, tv = 0;

@@ -1381,6 +1381,7 @@ void App::draw_image(const gfx::Texture2D &texture, float x, float y, float w, f
 
 void App::render() {
     if (!initialized_) return;
+    const double perf_start = platform::monotonic_seconds();
     const int window_w = window_w_;
     const int window_h = window_h_;
     const float ui_scale = std::max(0.35f, static_cast<float>(window_h) / 1080.0f);
@@ -1521,6 +1522,17 @@ void App::render() {
                            (t_composite - t_earth) * 1000.0,
                            (t_ui - t_composite) * 1000.0);
 
+    if (std::getenv("NIMBUS_PERF")) {
+        static double acc = 0.0; static int n = 0; static double last = 0.0;
+        const double now = platform::monotonic_seconds();
+        acc += now - perf_start; ++n;
+        if (now - last > 2.0) {
+            last = now;
+            std::fprintf(stderr, "[perf] layer=%d avg_render_ms=%.2f frames=%d\n",
+                         settings_.weather_layer, 1000.0 * acc / std::max(1, n), n);
+            acc = 0.0; n = 0;
+        }
+    }
     if (!boot_active_ && modal_ == ModalNone && hud_visible_ && !ambient_ && image_ready_) {
         const float logo_h = 42.0f;
         const float logo_w = logo_h * 1392.0f / 307.0f;
