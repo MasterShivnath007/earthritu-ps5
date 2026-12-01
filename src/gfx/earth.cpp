@@ -581,7 +581,10 @@ void EarthRenderer::build_line_layer(const std::string &path, float radius_ratio
         return;
     }
     out.reserve(static_cast<size_t>(polylines) * 6 * 7);
-    count = 0;
+    // Layers that share one mesh (country + disputed) accumulate: only a fresh
+    // buffer resets the count.  Resetting here silently truncated the mesh to
+    // the last layer's lines, which is how the northern border vanished.
+    if (out.empty()) count = 0;
     std::set<std::array<int32_t, 4>> drawn;
     for (uint32_t i = 0; i < polylines; ++i) {
         uint32_t points = 0;
