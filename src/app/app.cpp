@@ -687,7 +687,11 @@ void App::handle_globe(const platform::Input &input, double dt) {
         apply_settings();
         toast("Rain: satellite (observed)");
     }
-    if (settings_.weather_layer == 1 && (rain_press & platform::BtnR2) &&
+    // R2 is the analog trigger on a DualSense (it is the zoom axis), so the
+    // forecast button has to be R1.  Both are accepted in case of a pad that
+    // reports the trigger as a button.
+    if (settings_.weather_layer == 1 &&
+        (rain_press & (platform::BtnR1 | platform::BtnR2)) &&
         settings_.rain_source != 1) {
         settings_.rain_source = 1;
         settings_dirty_ = true;
