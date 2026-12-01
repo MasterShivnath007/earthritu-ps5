@@ -1441,7 +1441,11 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uPressureMax", weather_.pressure_max);
     float layer_opacity = weather_opacity_;
     if (layer == 1) layer_opacity = 0.75f;  // rainfall reads as a data layer
-    else if (layer == 2) layer_opacity = std::min(0.22f, weather_opacity_ * 1.3f);
+    // Pressure used to draw at 0.22, which is why the screen looked like lines
+    // over a blank map whenever the fine field had not arrived: the fallback
+    // path in the console was nearly transparent.  A pressure map is a filled
+    // map, so it draws at full strength.
+    else if (layer == 2) layer_opacity = 0.95f;
     else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uScrim", 0.0f);
