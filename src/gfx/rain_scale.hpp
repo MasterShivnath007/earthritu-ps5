@@ -147,20 +147,21 @@ struct RainScale {
 
 // Pressure: one ramp for the map and the legend, 970-1045 hPa.
 struct PressureScale {
-    static constexpr int kStops = 8;
+    // Colour ramp taken from the zoom.earth pressure legend: deep violet in the
+    // deepest lows, near-white at 1013, deep red in the strongest highs.
+    static constexpr int kStops = 15;   // 13 stops listed + two clamps below
     struct Stop {
         float hpa;
         uint32_t rgb;
     };
-    // The land band sits between 1005 and 1030 hPa; that is where the reference
-    // shows beige through orange, so the stops there are close together.
-    static constexpr Stop kData[kStops] = {{970.0f, 0x2C3E8F}, {990.0f, 0x4F86B8},
-                                           {1005.0f, 0xC9DCD8}, {1012.0f, 0xE8DCC4},
-                                           {1018.0f, 0xE3B183}, {1025.0f, 0xD9784B},
-                                           {1035.0f, 0xB03A26}, {1045.0f, 0x7E1F1B}};
+    static constexpr Stop kData[kStops] = {
+        {955.0f, 0x32268A}, {969.0f, 0x2A3B91}, {980.0f, 0x3A62A0}, {990.0f, 0x4485A3},
+        {1000.0f, 0x5AA6B4}, {1006.0f, 0x8CCDD0}, {1010.0f, 0xB8E0E0}, {1013.0f, 0xF2E9E2},
+        {1016.0f, 0xFBE0CF}, {1020.0f, 0xF2B79C}, {1024.0f, 0xE8917A}, {1028.0f, 0xDF7C69},
+        {1032.0f, 0xD8514D}, {1038.0f, 0xD33E3E}, {1045.0f, 0xB32D33}};
     static constexpr int kLutSize = 256;
-    static constexpr float kLow = 970.0f;
-    static constexpr float kSpan = 75.0f;
+    static constexpr float kLow = 940.0f;
+    static constexpr float kSpan = 120.0f;   // 940..1060
 
     static float fraction(float hpa) {
         const float t = (hpa - kLow) / kSpan;
@@ -197,5 +198,4 @@ struct PressureScale {
         }
     }
 };
-
 }  // namespace nimbus

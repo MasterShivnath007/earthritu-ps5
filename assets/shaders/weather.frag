@@ -395,7 +395,7 @@ void main() {
     if (uPressureLayer > 0.5) {
         float v = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
         float hpa = 880.0 + v * 180.0;
-        vec3 col = texture(uPressureLut, vec2(clamp((hpa - 970.0) / 75.0, 0.0, 1.0), 0.5)).rgb;
+        vec3 col = texture(uPressureLut, vec2(clamp((hpa - 940.0) / 120.0, 0.0, 1.0), 0.5)).rgb;
         float step_hpa = max(uContourStep, 0.5);
         float d = abs(fract((hpa - 970.0) / step_hpa + 0.5) - 0.5) * step_hpa;
         // Pressure changes slowly across a pixel, so fwidth alone gives a
@@ -404,8 +404,11 @@ void main() {
         float w = max(fwidth(hpa) * 1.3, 0.22 * step_hpa);
         float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
         float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
-        col = mix(col, vec3(0.05, 0.06, 0.08), halo * 0.18);
-        col = mix(col, vec3(1.0), line * uContourAlpha);
+        float major = step(0.5, abs(fract((hpa - 970.0) / (step_hpa * 4.0) + 0.5) - 0.5) * 2.0);
+        float major_line = 1.0 - smoothstep(w * 0.6, w * 1.8, d);
+        col = mix(col, vec3(0.04, 0.05, 0.07), line * 0.22);          // halo
+        col = mix(col, vec3(1.0), line * 0.70);                        // minor
+        col = mix(col, vec3(1.0), major_line * 0.90 * major);          // major
         fragColor = vec4(coast_fx(col, 1.0), 1.0);
         return;
     }
@@ -524,7 +527,7 @@ void main() {
         alpha *= smoothstep(0.6, 1.6, rate);
     } else if (uLayer == 2) {
         // One ramp for map and legend: 970..1045 hPa through a 256-entry table.
-        float pt = clamp((value - 970.0) / 75.0, 0.0, 1.0);
+        float pt = clamp((value - 940.0) / 120.0, 0.0, 1.0);
         color = texture(uPressureLut, vec2(pt, 0.5)).rgb;
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
