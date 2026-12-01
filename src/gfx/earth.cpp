@@ -1480,15 +1480,41 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     glActiveTexture(GL_TEXTURE0 + 9);
     glBindTexture(GL_TEXTURE_2D, snow_lut_tex_.id);
     // Isobars every 4 hPa at every zoom; the width is handled in the shader.
-    // Isobar interval by zoom: pulling out groups the lines into the big
-    // systems instead of drawing every 4 hPa of a noisy field.
-    const double iso_h = camera.height;
-    const float iso_step_global = iso_h > 8000000.0 ? 32.0f
-                                : iso_h > 4000000.0 ? 20.0f
-                                : iso_h > 2000000.0 ? 12.0f
-                                : iso_h > 800000.0  ? 8.0f
-                                : iso_h > 250000.0  ? 4.0f
-                                                    : 2.0f;
+    // Isobar interval chosen from the FIELD and the zoom, not from height alone:
+    // target about 56 CSS px between neighbours, snapped to a readable set, so a
+    // quiet ocean still shows lines and a crowded cyclone thins out.
+    float iso_step_global = 4.0f;
+    {
+        const float target_px = 56.0f;
+        // Degrees of globe across the screen height at this camera distance.
+        const double r = static_cast<double>(kEarthRadius);
+        const double h = std::max(1.0, static_cast<double>(camera.height));
+        const double visible_rad = 2.0 * std::acos(std::min(1.0, r / (r + h)));
+        const double deg_per_px = (visible_rad * 180.0 / kPi) / 1080.0;
+        // Median horizontal gradient of the pressure field, hPa per degree.
+        std::vector<float> grads;
+        grads.reserve(4000);
+        if (weather_valid_) {
+            for (int row = 2; row < WeatherGrid::kRows - 2; row += 3) {
+                for (int col = 0; col < WeatherGrid::kCols - 1; col += 3) {
+                    const float d = std::fabs(weather_.pressure[row][col + 1] -
+                                              weather_.pressure[row][col]);
+                    if (d > 0.0f && std::isfinite(d)) grads.push_back(d);
+                }
+            }
+        }
+        float grad = 0.5f;   // hPa per degree fallback
+        if (grads.size() > 20) {
+            std::nth_element(grads.begin(), grads.begin() + grads.size() / 2, grads.end());
+            grad = std::max(0.02f, grads[grads.size() / 2]);
+        }
+        const float wanted = target_px * grad * static_cast<float>(deg_per_px);
+        static const float kSteps[] = {1.0f, 2.0f, 4.0f, 5.0f, 8.0f, 10.0f, 20.0f};
+        for (float step : kSteps) {
+            iso_step_global = step;
+            if (step >= wanted) break;
+        }
+    }
     weather_shader_.set_float("uContourStep", iso_step_global);
     weather_shader_.set_int("uPressureLut", 13);
     glActiveTexture(GL_TEXTURE0 + 13);
