@@ -1920,7 +1920,8 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
         // choice (including the tile-free Globe) everywhere else.
         const int effective_style = screen == 1 ? 2 : std::max(0, std::min(3, settings_->map_style));
         earth.set_style(static_cast<gfx::MapStyle>(effective_style));
-        earth.set_basemap(settings_->basemap);
+        // Pressure reads best on the terrain map; the filter pins it.
+        earth.set_basemap(settings_->weather_layer == 2 ? 1 : settings_->basemap);
         earth.set_weather_layer(settings_->weather_layer);
         earth.set_weather_opacity(0.90f);
         earth.set_wind_visible(settings_->wind_layer);

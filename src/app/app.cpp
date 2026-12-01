@@ -660,7 +660,10 @@ void App::handle_globe(const platform::Input &input, double dt) {
 
     // The temperature layer owns the terrain basemap: while it is on, the map
     // switch (rail entry, D-pad left/right and the HUD button) is closed.
-    const bool map_locked = settings_.weather_layer == 0 || settings_.weather_layer == 1;
+    // Pressure is a terrain-map filter like temperature and rain: the map is
+    // fixed and its button leaves the rail.
+    const bool map_locked = settings_.weather_layer == 0 || settings_.weather_layer == 1 ||
+                            settings_.weather_layer == 2;
     const int rail_count = map_locked ? 5 : 6;  // 3 filters, wind, [map], search
     if (input.pressed & (platform::BtnUp | platform::BtnDown)) {
         const int step = (input.pressed & platform::BtnDown) ? 1 : rail_count - 1;

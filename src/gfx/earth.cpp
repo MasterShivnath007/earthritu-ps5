@@ -1574,6 +1574,13 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // detail of the 1 degree grid, sampled bicubically, coloured after the
     // interpolation.  Drawn instead of the coarse field, not on top of it.
     if (layer == 2 && global_pressure_tex_.id != 0) {
+        // 80 % transparent dark screen: it takes the basemap down so the fill
+        // colours and the isobars read at a glance.
+        weather_shader_.set_float("uScrim", 1.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.20f);
+        sphere_.draw();
+        weather_shader_.set_float("uScrim", 0.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.0f);
         weather_shader_.set_int("uPressureTex", 14);
         weather_shader_.set_vec2("uPressureSize", static_cast<float>(global_pressure_tex_.width),
                                  static_cast<float>(global_pressure_tex_.height));

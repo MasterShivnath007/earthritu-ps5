@@ -218,8 +218,8 @@ void App::draw_map_style_pill() {
     const float h = ui_.virtual_height();
     // Search lens, directly under the wordmark and aligned with the rail.
     {
-        const bool map_locked = settings_.weather_layer == 0 ||
-                                settings_.weather_layer == 1;
+        const bool map_locked = settings_.weather_layer >= 0 &&
+                                settings_.weather_layer <= 2;   // pressure pins the map too
         const int search_focus = map_locked ? 4 : 5;
         const bool lens_focus = filter_nav_ && filter_focus_ == search_focus;
         const Rect lens(44.0f, 136.0f, 58.0f, 58.0f);
@@ -559,6 +559,35 @@ void App::draw_scale_bar() {
              zoom, x0 + (px - zoom_w) * 0.5f, y - 36);
     ui_.text(style(ui_.font_ui(), 9.5f, hex(0xFFFFFF, 0.85f), 0), label,
              x0 + (px - tw) * 0.5f, y - 19);
+}
+
+void App::draw_pressure_legend() {
+    if (settings_.weather_layer != 2 || !hub_.grid().valid) return;
+    // Same furniture and position as the temperature, rain and wind scales.
+    const float h = ui_.virtual_height();
+    const float bar_w = 300.0f;
+    const float x = 44.0f;
+    const float y = h - 100.0f;
+    ui_.rounded_rect({x - 10, y - 26, bar_w + 20, 58}, 10, hex(0x02050A, 0.55f));
+    ui_.text(style(ui_.font_semibold(), 9.5f, hex(0xBFE8F2, 0.85f), 0), "hPa", x, y - 22);
+    const int segments = 64;
+    const float seg_w = bar_w / segments;
+    for (int i = 0; i < segments; ++i) {
+        float r0, g0, b0, r1, g1, b1;
+        PressureScale::colour_at(static_cast<float>(i) / segments, r0, g0, b0);
+        PressureScale::colour_at(static_cast<float>(i + 1) / segments, r1, g1, b1);
+        ui_.gradient_rect({x + i * seg_w, y, seg_w + 0.5f, 7},
+                          gfx::Color{r0, g0, b0, 1.0f}, gfx::Color{r1, g1, b1, 1.0f});
+    }
+    const float ticks[6] = {970.0f, 985.0f, 1000.0f, 1015.0f, 1030.0f, 1045.0f};
+    for (float v : ticks) {
+        const float px = x + PressureScale::fraction(v) * bar_w;
+        char buf[8];
+        std::snprintf(buf, sizeof(buf), "%.0f", v);
+        const float tw = ui_.text_width(ui_.font_ui(), 8.5f, buf);
+        ui_.text(style(ui_.font_ui(), 8.5f, hex(0xFFFFFF, 0.65f), 0), buf, px - tw * 0.5f,
+                 y + 12);
+    }
 }
 
 void App::draw_temperature_legend() {
@@ -987,6 +1016,7 @@ void App::draw_globe_hud() {
     draw_layer_rail();
     draw_temperature_legend();
     draw_rain_legend();
+    draw_pressure_legend();
     draw_scale_bar();
     draw_attribution();
     if (modal_ != ModalNone) return;
