@@ -104,14 +104,16 @@ gfx::Color temperature_colour(float celsius) {
         gfx::hex(0x8A0412),
         gfx::hex(0x6A0210),
         gfx::hex(0x4A0009)};
-    if (celsius <= stops_t[0]) return stops_c[0];
-    for (int i = 1; i < 41; ++i) {
-        if (celsius <= stops_t[i]) {
-            const float t = (celsius - stops_t[i - 1]) / (stops_t[i] - stops_t[i - 1]);
-            return mix(stops_c[i - 1], stops_c[i], t);
-        }
-    }
-    return stops_c[40];
+    // The ramp is spread over -5..40 C instead of -30..50: the 20-30 C band
+    // that covers most inhabited land then gets most of the colours, which is
+    // what makes the detailed field readable.  The shader uses the same domain
+    // (uTempMin/uTempMax), so map, legend and badges stay in step.
+    const float lo = -5.0f, hi = 40.0f;
+    float p = (celsius - lo) / (hi - lo) * 40.0f;
+    if (p <= 0.0f) return stops_c[0];
+    if (p >= 40.0f) return stops_c[40];
+    const int i = static_cast<int>(p);
+    return mix(stops_c[i], stops_c[i + 1], p - static_cast<float>(i));
 }
 
 gfx::Color wind_colour(float kmh) {
@@ -563,8 +565,8 @@ void App::draw_temperature_legend() {
     // The wind layer borrows the same bar: 0-120 km/h on the wind ramp.
     const bool wind = settings_.weather_layer < 0 && settings_.wind_layer;
     if (!wind && (settings_.weather_layer != 0 || !hub_.grid().valid)) return;
-    const float lo = wind ? 0.0f : -30.0f;
-    const float hi = wind ? 120.0f : 50.0f;
+    const float lo = wind ? 0.0f : -5.0f;
+    const float hi = wind ? 120.0f : 40.0f;
     const auto colour = wind ? &wind_colour : &temperature_colour;
     const float h = ui_.virtual_height();
     const float bar_w = 300.0f;

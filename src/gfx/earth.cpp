@@ -713,11 +713,13 @@ void EarthRenderer::load_coast_sdf() {
         std::fclose(file);
         return;
     }
-    std::vector<uint16_t> field(static_cast<size_t>(w) * h);
-    const bool ok = std::fread(field.data(), 2, field.size(), file) == field.size();
+    std::vector<uint8_t> field(static_cast<size_t>(w) * h);
+    const bool ok = std::fread(field.data(), 1, field.size(), file) == field.size();
     std::fclose(file);
     if (!ok) return;
-    coast_sdf_tex_.create_r16(w, h, field.data(), false);
+    // 8-bit sqrt encoding: 0.5 is the shore, +-1 spans 64 cells.  Finer near the
+    // coast than a linear 8-bit field could hold.
+    coast_sdf_tex_.create_r8(w, h, field.data(), true);
     coast_sdf_tex_.set_filter(true, true);
     std::fprintf(stderr, "[coast] sdf loaded %ux%u\n", w, h);
 }
@@ -1411,8 +1413,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_int("uLayer", layer);
     // Absolute scale, not the field's own min/max: the colours then mean the
     // same thing everywhere and always match the legend.
-    weather_shader_.set_float("uTempMin", -30.0f);
-    weather_shader_.set_float("uTempMax", 50.0f);
+    weather_shader_.set_float("uTempMin", -5.0f);
+    weather_shader_.set_float("uTempMax", 40.0f);
     weather_shader_.set_float("uHumidityMin", weather_.humidity_min);
     weather_shader_.set_float("uHumidityMax", weather_.humidity_max);
     weather_shader_.set_float("uPressureMin", weather_.pressure_min);

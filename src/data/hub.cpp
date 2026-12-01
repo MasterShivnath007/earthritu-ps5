@@ -1123,7 +1123,7 @@ void DataHub::handle_gfs_field(FetchResult &result) {
     text.clear();
     text.shrink_to_fit();
     gfs_stage_ = 0;
-    gfs_next_ = now + 1800.0;
+    gfs_next_ = now + 900.0;
     // The cloud layer does not use this field: GFS total cloud sits at or near
     // 100 % over most of the planet, so drawn directly it is a white lid.  The
     // layer is composed from the geostationary views instead (see schedule_gis).
