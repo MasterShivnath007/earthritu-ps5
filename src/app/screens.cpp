@@ -607,7 +607,9 @@ void App::draw_pressure_overlay() {
     std::sort(centres, centres + centre_count, [](const Centre &a, const Centre &b) {
         return std::fabs(a.value - 1013.0f) > std::fabs(b.value - 1013.0f);
     });
-    std::vector<std::pair<float, float>> placed;
+    // Kept between frames: a fresh allocation every frame showed up as a hitch.
+    static std::vector<std::pair<float, float>> placed;
+    placed.clear();
     int drawn = 0, rej_vis = 0, rej_bounds = 0, rej_close = 0;
     for (int i = 0; i < centre_count && drawn < 8; ++i) {
         const Vec3 point = latlon_to_unit(centres[i].lat, centres[i].lon) *
@@ -642,7 +644,8 @@ void App::draw_pressure_overlay() {
     for (float step : kSteps) {
         if (step >= span / target) { interval = step; break; }
     }
-    std::vector<std::pair<float, float>> label_spots;
+    static std::vector<std::pair<float, float>> label_spots;
+    label_spots.clear();
     int labels = 0;
     for (int row = 4; row < WeatherGrid::kRows - 4 && labels < 12; row += 5) {
         for (int col = 0; col < WeatherGrid::kCols && labels < 12; col += 5) {
