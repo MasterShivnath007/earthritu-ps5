@@ -168,6 +168,7 @@ private:
     void draw_temperature_legend();
     void draw_rain_legend();
     void draw_pressure_legend();
+    void draw_pressure_overlay();
     void draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
                     float alpha, float radius = 0.0f,
                     const gfx::Color &border = gfx::Color{0, 0, 0, 0},

@@ -562,6 +562,118 @@ void App::draw_scale_bar() {
              x0 + (px - tw) * 0.5f, y - 19);
 }
 
+void App::draw_pressure_overlay() {
+    if (settings_.weather_layer != 2 || !hub_.grid().valid) return;
+    const WeatherGrid &g = hub_.grid();
+    const float vw = ui_.virtual_width();
+    const float vh = ui_.virtual_height();
+
+    // --- centres: a local max/min over a +-6 cell window, 3 hPa off the ring.
+    struct Centre { float lat, lon, value; bool high; };
+    Centre centres[16];
+    int centre_count = 0;
+    // Block extremes: a synoptic high or low spans 15-30 degrees, so a local
+    // neighbourhood test finds nothing inside it.  Scan 20x20 blocks and take
+    // the strongest maximum and minimum of each.
+    const int block = 20;
+    for (int r0 = 0; r0 + block < WeatherGrid::kRows; r0 += block) {
+        for (int c0 = 0; c0 < WeatherGrid::kCols; c0 += block) {
+            float maxv = -1e9f, minv = 1e9f;
+            int maxr = r0, maxc = c0, minr = r0, minc = c0;
+            for (int r = r0; r < r0 + block; ++r) {
+                for (int c = 0; c < block; ++c) {
+                    const int cc = (c0 + c) % WeatherGrid::kCols;
+                    const float v = g.pressure[r][cc];
+                    if (v > maxv) { maxv = v; maxr = r; maxc = cc; }
+                    if (v < minv) { minv = v; minr = r; minc = cc; }
+                }
+            }
+            auto add = [&](int rr, int cc, float value, bool high) {
+                if (centre_count >= 16) return;
+                const auto la = static_cast<float>(g.lat0 + g.dlat * rr);
+                const auto lo2 = static_cast<float>(g.lon0 + g.dlon * cc);
+                const Vec3 pt = latlon_to_unit(la, lo2) * static_cast<float>(kEarthRadius);
+                float px = 0, py = 0;
+                if (!camera_.visible(pt) || !camera_.project(pt, px, py)) return;
+                if (px < 140 || py < 130 || px > vw - 140 || py > vh - 150) return;
+                centres[centre_count++] = {la, lo2, value, high};
+            };
+            if (maxv - 1013.0f >= 3.0f) add(maxr, maxc, maxv, true);
+            if (1013.0f - minv >= 3.0f) add(minr, minc, minv, false);
+        }
+    }
+    // Strongest first, keep them apart on screen.
+    std::sort(centres, centres + centre_count, [](const Centre &a, const Centre &b) {
+        return std::fabs(a.value - 1013.0f) > std::fabs(b.value - 1013.0f);
+    });
+    std::vector<std::pair<float, float>> placed;
+    int drawn = 0, rej_vis = 0, rej_bounds = 0, rej_close = 0;
+    for (int i = 0; i < centre_count && drawn < 8; ++i) {
+        const Vec3 point = latlon_to_unit(centres[i].lat, centres[i].lon) *
+                           static_cast<float>(kEarthRadius);
+        float sx = 0, sy = 0;
+        if (!camera_.visible(point) || !camera_.project(point, sx, sy)) { ++rej_vis; continue; }
+        if (sx < 140 || sy < 130 || sx > vw - 140 || sy > vh - 150) { ++rej_bounds; continue; }
+        bool too_close = false;
+        for (const auto &p : placed)
+            if (std::fabs(p.first - sx) < 150 && std::fabs(p.second - sy) < 150) too_close = true;
+        if (too_close) { ++rej_close; continue; }
+        placed.emplace_back(sx, sy);
+        const char *letter = centres[i].high ? "H" : "L";
+        char value[8];
+        std::snprintf(value, sizeof(value), "%.0f", centres[i].value);
+        const float w = ui_.text_width(ui_.font_display_bold(), 22.0f, letter);
+        ui_.text_shadowed(style(ui_.font_display_bold(), 22.0f, hex(0xFFFFFF, 0.95f), 0),
+                          letter, sx - w * 0.5f, sy - 14.0f, hex(0x000000, 0.65f));
+        const float vw2 = ui_.text_width(ui_.font_ui(), 11.0f, value);
+        ui_.text_shadowed(style(ui_.font_ui(), 11.0f, hex(0xFFFFFF, 0.90f), 0), value,
+                          sx - vw2 * 0.5f, sy + 10.0f, hex(0x000000, 0.60f));
+        ++drawn;
+    }
+
+    // --- value labels where a major isobar passes near a grid point.
+    const float lo = g.pressure_min;
+    const float hi = g.pressure_max;
+    const float span = std::max(6.0f, hi - lo);
+    const int target = 10;
+    static const float kSteps[] = {1.0f, 2.0f, 4.0f, 5.0f, 8.0f, 10.0f, 20.0f, 32.0f};
+    float interval = 32.0f;
+    for (float step : kSteps) {
+        if (step >= span / target) { interval = step; break; }
+    }
+    std::vector<std::pair<float, float>> label_spots;
+    int labels = 0;
+    for (int row = 4; row < WeatherGrid::kRows - 4 && labels < 12; row += 5) {
+        for (int col = 0; col < WeatherGrid::kCols && labels < 12; col += 5) {
+            const float v = g.pressure[row][col];
+            const float phase = v / interval;
+            if (std::fabs(phase - std::round(phase)) > 0.06f) continue;
+            const float lat = static_cast<float>(g.lat0 + g.dlat * row);
+            const float lon = static_cast<float>(g.lon0 + g.dlon * col);
+            const Vec3 point = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
+            float sx = 0, sy = 0;
+            if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+            if (sx < 130 || sy < 120 || sx > vw - 130 || sy > vh - 140) continue;
+            bool near = false;
+            for (const auto &p : label_spots)
+                if (std::fabs(p.first - sx) < 130 && std::fabs(p.second - sy) < 90) near = true;
+            for (const auto &p : placed)
+                if (std::fabs(p.first - sx) < 110 && std::fabs(p.second - sy) < 110) near = true;
+            if (near) continue;
+            label_spots.emplace_back(sx, sy);
+            char text[8];
+            std::snprintf(text, sizeof(text), "%.0f", std::round(phase) * interval);
+            const float w = ui_.text_width(ui_.font_ui(), 11.0f, text);
+            ui_.text_shadowed(style(ui_.font_ui(), 11.0f, hex(0xFFFFFF, 0.92f), 0), text,
+                              sx - w * 0.5f, sy - 6.0f, hex(0x000000, 0.55f));
+            ++labels;
+        }
+    }
+    std::fprintf(stderr,
+                 "[pressure] overlay centres=%d/%d (vis %d bounds %d close %d) labels=%d\n",
+                 drawn, centre_count, rej_vis, rej_bounds, rej_close, labels);
+}
+
 void App::draw_pressure_legend() {
     if (settings_.weather_layer != 2 || !hub_.grid().valid) return;
     // Same furniture and position as the temperature, rain and wind scales.
@@ -1018,6 +1130,7 @@ void App::draw_globe_hud() {
     draw_temperature_legend();
     draw_rain_legend();
     draw_pressure_legend();
+    draw_pressure_overlay();
     draw_scale_bar();
     draw_attribution();
     if (modal_ != ModalNone) return;
