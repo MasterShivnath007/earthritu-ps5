@@ -1845,7 +1845,10 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
     // ---------------------------------------------------------------- advect
     for (Particle &p : particles_) {
         if (!p.live) continue;
-        if (!p.dying) {
+        // Advect while the streak is still visible, dying included: freezing a
+        // particle the moment it starts to fade left rows of streaks stopped in
+        // place and starved the bottom of the map of fresh ones.
+        if (!p.dying || p.fade > 0.0f) {
             float u = 0, v = 0;
             if (!frozen && weather_.wind_at(p.lat, p.lon, u, v)) {
                 const float gust = p.gust * (1.0f + 0.10f * std::sin(wind_time_ * 0.7f + p.phase));
