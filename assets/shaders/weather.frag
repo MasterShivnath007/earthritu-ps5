@@ -401,7 +401,8 @@ void main() {
         // taken down 40 percent before the lines are mixed in, which is the
         // same effect as a 50 percent black sheet under the contours - and
         // there is only one such layer, this one.
-        col *= 0.40;   // 60 % dark glass under the isobars
+        // Field at full strength again: the 60 % dark glass turned the whole
+        // map grey and read as unmapped.  The isobars keep their own halo.
         float step_hpa = max(uContourStep, 0.5);
         float d = abs(fract((hpa - 970.0) / step_hpa + 0.5) - 0.5) * step_hpa;
         // Pressure changes slowly across a pixel, so fwidth alone gives a
@@ -538,7 +539,7 @@ void main() {
     } else if (uLayer == 2) {
         // One ramp for map and legend: 970..1045 hPa through a 256-entry table.
         float pt = clamp((value - 940.0) / 120.0, 0.0, 1.0);
-        color = texture(uPressureLut, vec2(pt, 0.5)).rgb * 0.40;   // the glass, 60 % dark
+        color = texture(uPressureLut, vec2(pt, 0.5)).rgb;   // full colour, no glass
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
         // Isobars: constant screen width, antialiased by distance to the line,
