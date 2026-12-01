@@ -189,7 +189,7 @@ private:
 
     // A streak is a point on the ground.  Everything screen-space (where it is
     // drawn, how long it looks) is derived from the frame's own camera.
-    static constexpr int kWindTrail = 8;
+    static constexpr int kWindTrail = 14;   // ribbon samples: bending spread along the streak
     struct Particle {
         double lat = 0, lon = 0;  // ground-locked, the only position stored
         float age = 0, life = 1;

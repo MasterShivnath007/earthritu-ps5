@@ -1971,7 +1971,13 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
 
     // Under-full cells: spawn the deficit at jittered points inside the cell,
     // unprojected through THIS frame's camera.
-    for (int c = 0; c < cells && spawned < budget; ++c) {
+    // Start each frame at a different cell: the loop used to begin at the
+    // top-left, so a tight budget was spent on the upper rows and the bottom of
+    // the screen never caught up.
+    static int spawn_cursor = 0;
+    spawn_cursor = (spawn_cursor + 23) % std::max(1, cells);
+    for (int n = 0; n < cells && spawned < budget; ++n) {
+        const int c = (n + spawn_cursor) % std::max(1, cells);
         int count = counts[static_cast<size_t>(c)];
         const int floor_count = static_cast<int>(std::floor(target_per_cell * 0.8));
         if (count >= floor_count) continue;
@@ -2222,7 +2228,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
         float dir_x = 0, dir_y = 0;
         bool have_dir = false;
         for (int i = 1; i < kPts; ++i) {
-            const bool resample = (i % 2) == 1 || !have_dir;
+            const bool resample = true;   // every sample re-reads the field
             if (resample) {
                 double tlat = 0, tlon = 0;
                 float tu = 0, tv = 0;
