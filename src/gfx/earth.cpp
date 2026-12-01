@@ -339,6 +339,10 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     std::vector<float> border_vertices;
     build_line_layer(asset_dir + "/borders.bin", 1.0f, 0.62f, 0.94f, 1.0f, 0.78f,
                      border_vertices, border_vertices_);
+    // The same solid weight for the disputed stretches, so the national outline
+    // is continuous over Kashmir and Arunachal Pradesh instead of dotted.
+    build_line_layer(asset_dir + "/borders_disputed.bin", 1.0f, 0.62f, 0.94f, 1.0f, 0.78f,
+                     border_vertices, border_vertices_);
     if (!border_vertices.empty()) {
         border_mesh_.upload(border_vertices.data(), border_vertices.size() * sizeof(float),
                             border_vertices_, GL_LINES, {3, 4});

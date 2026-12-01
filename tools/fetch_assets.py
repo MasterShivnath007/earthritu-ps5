@@ -295,6 +295,11 @@ def rdp(points: list[tuple[float, float]], epsilon: float) -> list[tuple[float, 
 def prepare_linework(force: bool) -> None:
     layers = {
         "borders": ("10m/cultural/ne_10m_admin_0_boundary_lines_land.zip", 0.035),
+        # The LoC and the LAC are not in the "land" set: without these the solid
+        # country border ends and only the dashed state mesh is left over
+        # Kashmir and Arunachal Pradesh.
+        "borders_disputed":
+            ("10m/cultural/ne_10m_admin_0_boundary_lines_disputed_areas.zip", 0.035),
         "coastlines": ("50m/physical/ne_50m_coastline.zip", 0.045),
     }
     import shapefile
