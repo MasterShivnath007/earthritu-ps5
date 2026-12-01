@@ -1445,7 +1445,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // over a blank map whenever the fine field had not arrived: the fallback
     // path in the console was nearly transparent.  A pressure map is a filled
     // map, so it draws at full strength.
-    else if (layer == 2) layer_opacity = 0.95f;
+    else if (layer == 2) layer_opacity = 0.85f;   // lets the 50 % glass read through
     else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uScrim", 0.0f);
@@ -1624,7 +1624,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         // 1013 hPa band was indistinguishable from the map, which read as an
         // uncovered region.  With the base taken down, every filled pixel is
         // visibly different from the unfiltered map.
-        weather_shader_.set_float("uScrimAlpha", 0.45f);
+        weather_shader_.set_float("uScrimAlpha", 0.50f);
         sphere_.draw();
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);

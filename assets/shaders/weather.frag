@@ -397,6 +397,11 @@ void main() {
         float v = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
         float hpa = 880.0 + v * 180.0;
         vec3 col = texture(uPressureLut, vec2(clamp((hpa - 940.0) / 120.0, 0.0, 1.0), 0.5)).rgb;
+        // The glass that makes the white isobars read: the field itself is
+        // taken down 40 percent before the lines are mixed in, which is the
+        // same effect as a 50 percent black sheet under the contours - and
+        // there is only one such layer, this one.
+        col *= 0.60;
         float step_hpa = max(uContourStep, 0.5);
         float d = abs(fract((hpa - 970.0) / step_hpa + 0.5) - 0.5) * step_hpa;
         // Pressure changes slowly across a pixel, so fwidth alone gives a
@@ -533,7 +538,7 @@ void main() {
     } else if (uLayer == 2) {
         // One ramp for map and legend: 970..1045 hPa through a 256-entry table.
         float pt = clamp((value - 940.0) / 120.0, 0.0, 1.0);
-        color = texture(uPressureLut, vec2(pt, 0.5)).rgb;
+        color = texture(uPressureLut, vec2(pt, 0.5)).rgb * 0.60;   // the glass
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
         // Isobars: constant screen width, antialiased by distance to the line,
