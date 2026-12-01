@@ -1586,7 +1586,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // Temperature at the model's own 0.25 degree resolution: four times the
     // detail of the 1 degree grid, sampled bicubically, coloured after the
     // interpolation.  Drawn instead of the coarse field, not on top of it.
-    if (layer == 2 && global_pressure_tex_.id != 0) {
+    if (false && layer == 2 && global_pressure_tex_.id != 0) {
         // 80 % transparent dark screen: it takes the basemap down so the fill
         // colours and the isobars read at a glance.
         weather_shader_.set_float("uScrim", 1.0f);
