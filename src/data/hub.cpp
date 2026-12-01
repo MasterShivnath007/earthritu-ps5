@@ -1182,7 +1182,10 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
         for (int x = 0; x < w; ++x) {
-            const float hpa = pressure[static_cast<size_t>(sy) * 1440 + x] * 0.01f;
+            float hpa = pressure[static_cast<size_t>(sy) * 1440 + x] * 0.01f;
+            // GFS can return fill/NaN here; encoding those as 0 would read as
+            // 880 hPa and paint a hole (that was the China gap).
+            if (!(hpa > 800.0f && hpa < 1100.0f)) hpa = 1013.0f;
             const float v = std::clamp((hpa - 880.0f) / 180.0f, 0.0f, 1.0f);
             const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
             const size_t i = (static_cast<size_t>(y) * w + x) * 4;

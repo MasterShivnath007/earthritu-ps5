@@ -1585,6 +1585,13 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_vec2("uPressureSize", static_cast<float>(global_pressure_tex_.width),
                                  static_cast<float>(global_pressure_tex_.height));
         weather_shader_.set_float("uPressureLayer", 1.0f);
+        static double last_log = 0.0;
+        const double t_now = platform::monotonic_seconds();
+        if (t_now - last_log > 5.0) {
+            last_log = t_now;
+            std::fprintf(stderr, "[pressure] draw tex=%u h=%.0f\n",
+                         global_pressure_tex_.id, camera.height);
+        }
         // Contour interval follows the zoom: 12 hPa from orbit, 8 continental,
         // 4 close in and 2 at city scale, so the lines thin out as you pull back.
         const double ch = camera.height;
