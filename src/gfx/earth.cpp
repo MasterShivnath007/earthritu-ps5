@@ -1729,7 +1729,7 @@ constexpr float kWindPxPerMs = 4.0f;      // advection, px/s per m/s
 constexpr float kWindHeadWidth = 3.2f;
 constexpr float kWindTailWidth = 0.6f;
 constexpr float kWindHeadAlpha = 0.9f;
-constexpr float kWindGlowWidth = 6.0f;
+constexpr float kWindGlowWidth = 8.0f;
 constexpr float kWindGlowAlpha = 0.08f;      // whisper of glow, not a halo
 // ---------------------------------------------------------------- streak look
 // All sizes are CSS pixels on the 1080-tall design canvas, so they look the
@@ -1747,14 +1747,18 @@ constexpr float kWindLookMaxSpeed = 16.7f;   // 60 km/h  - saturated look
 constexpr float kWindLookMinLength = 10.0f;  // px at minSpeed (Apple-style: longer, thinner)
 constexpr float kWindLookMaxLength = 90.0f;  // px at maxSpeed
 constexpr float kWindLookLengthExponent = 0.90f;
-constexpr float kWindLookMinWidth = 0.9f;    // head width, px
-constexpr float kWindLookMaxWidth = 2.0f;
+constexpr float kWindLookMinWidth = 1.8f;    // head width, px (doubled)
+constexpr float kWindLookMaxWidth = 4.0f;
 constexpr float kWindLookMinAlpha = 0.35f;   // head alpha: calm stays faint
 constexpr float kWindLookMaxAlpha = 0.95f;
 constexpr float kWindLookTailWidth = 0.30f;  // tail width as a fraction of head
 constexpr float kWindLookTrailSeconds = 2.0f;  // time the tail represents
 constexpr float kWindLookTintLow[3] = {0.918f, 0.965f, 1.0f};   // pale white
 constexpr float kWindLookTintHigh[3] = {0.84f, 0.95f, 1.0f};    // near white: speed shows in length
+// A streak must arrive and leave over a visible amount of time, not between two
+// frames: the old ramp was 0.12 s and read as a blink.
+constexpr float kWindFadeInSec = 0.55f;
+constexpr float kWindFadeOutSec = 0.85f;
 constexpr float kWindMinSpeed = 0.3f;
 
 // 0 at calm, 1 at the top of the look range, shaped so light winds still read.
@@ -1863,11 +1867,13 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
                 p.speed = 0;
             }
             p.age += dt;
-            if (p.age >= p.life) p.dying = true;
+            // Fade out, then die: the trail is already gone when the slot frees.
+            if (!p.dying && p.age >= p.life - kWindFadeOutSec) p.dying = true;
         }
         // 120 ms envelope, so a birth or a death is not an event.
-        const float step = dt / 0.12f;
-        p.fade = std::clamp(p.fade + (p.dying ? -step : step), 0.0f, 1.0f);
+        const float fade_in = static_cast<float>(dt) / kWindFadeInSec;
+        const float fade_out = static_cast<float>(dt) / kWindFadeOutSec;
+        p.fade = std::clamp(p.fade + (p.dying ? -fade_out : fade_in), 0.0f, 1.0f);
         if (p.dying && p.fade <= 0.0f) {
             p.live = false;
             p.fade = 0.0f;
@@ -2176,7 +2182,8 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
                          wind_lerp(kWindLookTintLow[2], kWindLookTintHigh[2], t)};
         // The style is speed-only: it never looks at which filter is active.
 
-        const float alpha_env = p.fade;
+        const float e = p.fade;
+        const float alpha_env = e * e * (3.0f - 2.0f * e);   // smooth in and out
 
         auto collapse = [&]() {
             for (int k = 0; k < kVertsPerStreak; ++k) {
