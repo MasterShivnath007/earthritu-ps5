@@ -576,7 +576,7 @@ void App::draw_pressure_overlay() {
     // Block extremes: a synoptic high or low spans 15-30 degrees, so a local
     // neighbourhood test finds nothing inside it.  Scan 20x20 blocks and take
     // the strongest maximum and minimum of each.
-    const int block = 20;
+    const int block = camera_.height < 1500000.0 ? 6 : (camera_.height < 4000000.0 ? 12 : 20);
     for (int r0 = 0; r0 + block < WeatherGrid::kRows; r0 += block) {
         for (int c0 = 0; c0 < WeatherGrid::kCols; c0 += block) {
             float maxv = -1e9f, minv = 1e9f;
@@ -619,18 +619,30 @@ void App::draw_pressure_overlay() {
         if (sx < 140 || sy < 130 || sx > vw - 140 || sy > vh - 150) { ++rej_bounds; continue; }
         bool too_close = false;
         for (const auto &p : placed)
-            if (std::fabs(p.first - sx) < 150 && std::fabs(p.second - sy) < 150) too_close = true;
+            if (std::fabs(p.first - sx) < 210 && std::fabs(p.second - sy) < 170) too_close = true;
         if (too_close) { ++rej_close; continue; }
         placed.emplace_back(sx, sy);
+        // Two markers carrying the same pressure within a few degrees are the
+        // same system found twice: keep the first.
+        bool duplicate = false;
+        for (int j = 0; j < i; ++j) {
+            if (std::fabs(centres[j].value - centres[i].value) < 0.5f &&
+                std::fabs(centres[j].lat - centres[i].lat) < 8.0f &&
+                std::fabs(centres[j].lon - centres[i].lon) < 8.0f)
+                duplicate = true;
+        }
+        if (duplicate) continue;
         const char *letter = centres[i].high ? "H" : "L";
         char value[8];
         std::snprintf(value, sizeof(value), "%.0f", centres[i].value);
         const float w = ui_.text_width(ui_.font_display_bold(), 22.0f, letter);
+        // Letter above the point, value directly under it: no overlap with the
+        // city names, and the pair reads as one badge.
         ui_.text_shadowed(style(ui_.font_display_bold(), 22.0f, hex(0xFFFFFF, 0.95f), 0),
-                          letter, sx - w * 0.5f, sy - 14.0f, hex(0x000000, 0.65f));
+                          letter, sx - w * 0.5f, sy - 34.0f, hex(0x000000, 0.70f));
         const float vw2 = ui_.text_width(ui_.font_ui(), 11.0f, value);
-        ui_.text_shadowed(style(ui_.font_ui(), 11.0f, hex(0xFFFFFF, 0.90f), 0), value,
-                          sx - vw2 * 0.5f, sy + 10.0f, hex(0x000000, 0.60f));
+        ui_.text_shadowed(style(ui_.font_ui(), 11.0f, hex(0xFFFFFF, 0.92f), 0), value,
+                          sx - vw2 * 0.5f, sy - 12.0f, hex(0x000000, 0.65f));
         ++drawn;
     }
 
@@ -647,14 +659,32 @@ void App::draw_pressure_overlay() {
     static std::vector<std::pair<float, float>> label_spots;
     label_spots.clear();
     int labels = 0;
-    for (int row = 4; row < WeatherGrid::kRows - 4 && labels < 12; row += 5) {
-        for (int col = 0; col < WeatherGrid::kCols && labels < 12; col += 5) {
-            const float v = g.pressure[row][col];
+    // Candidate labels on a lattice around the camera, not on the 1 degree grid:
+    // at close zoom the grid is coarser than the screen and almost no grid point
+    // lands on an isoline, which is why the labels vanished when zooming in.
+    const double r_earth = static_cast<double>(kEarthRadius);
+    const double h_cam = std::max(1.0, static_cast<double>(camera_.height));
+    // The arc the screen actually shows, not the horizon: 2*atan(h*tan(fov/2)/R)
+    // with a 45 degree vertical field.  Using the horizon span put most
+    // candidates off-screen and starved the labels at close zoom.
+    const double tan_half_fov = 0.4142;
+    double span_deg = 2.0 * std::atan(h_cam * tan_half_fov / r_earth) * 180.0 / kPi;
+    const double horizon_deg =
+        2.0 * std::acos(std::min(1.0, r_earth / (r_earth + h_cam))) * 180.0 / kPi;
+    span_deg = std::min(span_deg * 1.6, horizon_deg);          // a little margin
+    const double step_deg = std::max(0.04, span_deg / 26.0);
+    for (double la = camera_.lat - span_deg * 0.5; la <= camera_.lat + span_deg * 0.5; la += step_deg) {
+        if (la < -85.0 || la > 85.0) continue;
+        const double lon_span = span_deg / std::max(0.15, std::cos(la * kDeg));
+        for (double lo2 = camera_.lon - lon_span * 0.5;
+             lo2 <= camera_.lon + lon_span * 0.5 && labels < 14; lo2 += step_deg) {
+            if (!hub_.grid().covers(la, lo2)) continue;
+            const float v = hub_.grid().sample(la, lo2, hub_.grid().pressure);
+            if (!std::isfinite(v)) continue;
             const float phase = v / interval;
             if (std::fabs(phase - std::round(phase)) > 0.06f) continue;
-            const float lat = static_cast<float>(g.lat0 + g.dlat * row);
-            const float lon = static_cast<float>(g.lon0 + g.dlon * col);
-            const Vec3 point = latlon_to_unit(lat, lon) * static_cast<float>(kEarthRadius);
+            const Vec3 point = latlon_to_unit(static_cast<float>(la), static_cast<float>(lo2)) *
+                               static_cast<float>(kEarthRadius);
             float sx = 0, sy = 0;
             if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
             if (sx < 130 || sy < 120 || sx > vw - 130 || sy > vh - 140) continue;
@@ -673,8 +703,8 @@ void App::draw_pressure_overlay() {
             ++labels;
         }
     }
-    // No per-frame logging here: a stderr write every frame was slowing the
-    // console to a crawl.  The counts are only interesting when they change.
+    // No per-frame logging: a stderr write every frame was slowing the
+    // console to a crawl.  The counts are only logged when they change.
     static int last_centres = -1, last_labels = -1;
     if (drawn != last_centres || labels != last_labels) {
         last_centres = drawn;
@@ -909,7 +939,8 @@ void App::draw_city_labels() {
     // all use it, so every named place shows its reading.
     const auto draw_temp_bubble = [&](float sx, float sy, double lat, double lon) {
         const bool wind_mode = settings_.weather_layer < 0 && settings_.wind_layer;
-        if (!wind_mode && settings_.weather_layer != 0) return;
+        const bool pressure_mode = settings_.weather_layer == 2;
+        if (!wind_mode && !pressure_mode && settings_.weather_layer != 0) return;
         if (!hub_.grid().valid) return;
         const bool is_wind = wind_mode;
         float value = 0;
@@ -919,6 +950,10 @@ void App::draw_city_labels() {
             if (!hub_.grid().wind_at(lat, lon, east, north)) return;
             value = std::sqrt(east * east + north * north) * 3.6f;  // km/h
             angle = std::atan2(east, north);
+        } else if (pressure_mode) {
+            if (!hub_.grid().covers(lat, lon)) return;
+            value = hub_.grid().sample(lat, lon, hub_.grid().pressure);
+            if (!std::isfinite(value) || value < 800.0f || value > 1100.0f) return;
         } else {
             if (!hub_.grid().covers(lat, lon)) return;
             value = hub_.grid().sample(lat, lon, hub_.grid().temperature);
@@ -926,6 +961,7 @@ void App::draw_city_labels() {
         }
         char buffer[16];
         if (is_wind) std::snprintf(buffer, sizeof(buffer), "%.0f", value);
+        else if (pressure_mode) std::snprintf(buffer, sizeof(buffer), "%.0f", value);
         else {
             std::string text = temperature_text(value, settings_.celsius);
             std::snprintf(buffer, sizeof(buffer), "%s", text.c_str());
@@ -934,8 +970,16 @@ void App::draw_city_labels() {
         const float tw = ui_.text_width(ui_.font_semibold(), 12.0f, text);
         const float bh = 21.0f;
         const float bw = tw + (is_wind ? 38.0f : 20.0f);
+        // Vertically centred in the pill: the text rect is the pill minus the
+        // same padding on both sides.
+        const float pad_x = 8.0f;
         const Rect bubble(sx + 11, sy - 3, bw, bh);
-        const gfx::Color fill = is_wind ? wind_colour(value) : temperature_colour(value);
+        gfx::Color fill = is_wind ? wind_colour(value) : temperature_colour(value);
+        if (pressure_mode) {
+            float r = 0, g = 0, b = 0;
+            PressureScale::colour_at(PressureScale::fraction(value), r, g, b);
+            fill = gfx::Color{r, g, b, 1.0f};
+        }
         const float luma = 0.299f * fill.r + 0.587f * fill.g + 0.114f * fill.b;
         ui_.rounded_rect({bubble.x + 1.5f, bubble.y + 2.0f, bubble.w, bubble.h}, 10.5f,
                          hex(0x000000, 0.30f));
@@ -944,7 +988,7 @@ void App::draw_city_labels() {
         ui_.rounded_rect(bubble, 10.5f, with_alpha(fill, 1.0f));
         const gfx::Color label = luma < 0.56f ? hex(0xF4FBFF, 0.98f) : hex(0x08101A, 0.98f);
         ui_.text(style(ui_.font_semibold(), 12.0f, label, 0), text,
-                 Rect{bubble.x + 8.0f, bubble.y, tw + 12.0f, bubble.h});
+                 Rect{bubble.x + pad_x, bubble.y, bubble.w - pad_x * 2.0f, bubble.h});
         if (is_wind) {
             // A small arrow in the direction the wind is blowing towards.
             const float cx = bubble.x + bubble.w - 15.0f;

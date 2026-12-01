@@ -1497,10 +1497,13 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         if (h < 2000000.0) target = 14;
         if (h < 800000.0) target = 18;
         if (h < 250000.0) target = 24;
+        // Zoomed right in the field deserves more detail: 30 percent more lines
+        // than the band table alone would give.
+        if (h < 1500000.0) target = static_cast<int>(target * 1.3f);
         const float span = std::max(6.0f, weather_.pressure_max - weather_.pressure_min);
         const float wanted = span / static_cast<float>(target);
-        static const float kSteps[] = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
-        iso_step_global = kSteps[12];
+        static const float kSteps[] = {0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
+        iso_step_global = kSteps[14];
         for (float step : kSteps) {
             if (step >= wanted) { iso_step_global = step; break; }
         }
