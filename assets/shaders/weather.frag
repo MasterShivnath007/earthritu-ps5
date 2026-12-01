@@ -50,6 +50,7 @@ uniform sampler2D uPressureLut;
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
 uniform float uPressureLayer;
+uniform float uPressureDebug;   // 1 = paint the field magenta, for coverage tests
 uniform vec3 uSunDir;
 uniform float uTime;
 
@@ -409,6 +410,7 @@ void main() {
         col = mix(col, vec3(0.04, 0.05, 0.07), line * 0.22);          // halo
         col = mix(col, vec3(1.0), line * 0.70);                        // minor
         col = mix(col, vec3(1.0), major_line * 0.90 * major);          // major
+        if (uPressureDebug > 0.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
         fragColor = vec4(coast_fx(col, 1.0), 1.0);
         return;
     }
@@ -602,5 +604,9 @@ void main() {
     color *= 1.0 - night * 0.08;
     alpha *= 1.0 - night * 0.05;
 
+    if (uLayer == 2 && uPressureDebug > 0.5) {
+        fragColor = vec4(1.0, 0.0, 1.0, 1.0);   // coverage test: magenta = painted
+        return;
+    }
     fragColor = vec4(color, alpha);
 }

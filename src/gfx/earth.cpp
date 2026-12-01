@@ -1639,6 +1639,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         glBindTexture(GL_TEXTURE_2D, global_pressure_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uPressureLayer", 0.0f);
+    {
+        static const bool pressure_debug = std::getenv("NIMBUS_PRESSURE_DEBUG") != nullptr;
+        weather_shader_.set_float("uPressureDebug", pressure_debug ? 1.0f : 0.0f);
+    }
     } else if (layer == 0 && global_temp_tex_.id != 0) {
         weather_shader_.set_int("uTempTex", 11);
         weather_shader_.set_vec2("uTempSize", static_cast<float>(global_temp_tex_.width),
