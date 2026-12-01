@@ -658,56 +658,86 @@ void App::draw_pressure_overlay() {
     }
     static std::vector<std::pair<float, float>> label_spots;
     label_spots.clear();
-    int labels = 0;
-    // Candidate labels on a lattice around the camera, not on the 1 degree grid:
-    // at close zoom the grid is coarser than the screen and almost no grid point
-    // lands on an isoline, which is why the labels vanished when zooming in.
-    const double r_earth = static_cast<double>(kEarthRadius);
-    const double h_cam = std::max(1.0, static_cast<double>(camera_.height));
-    // The arc the screen actually shows, not the horizon: 2*atan(h*tan(fov/2)/R)
-    // with a 45 degree vertical field.  Using the horizon span put most
-    // candidates off-screen and starved the labels at close zoom.
-    const double tan_half_fov = 0.4142;
-    double span_deg = 2.0 * std::atan(h_cam * tan_half_fov / r_earth) * 180.0 / kPi;
-    const double horizon_deg =
-        2.0 * std::acos(std::min(1.0, r_earth / (r_earth + h_cam))) * 180.0 / kPi;
-    span_deg = std::min(span_deg * 1.6, horizon_deg);          // a little margin
-    const double step_deg = std::max(0.04, span_deg / 26.0);
-    for (double la = camera_.lat - span_deg * 0.5; la <= camera_.lat + span_deg * 0.5; la += step_deg) {
-        if (la < -85.0 || la > 85.0) continue;
-        const double lon_span = span_deg / std::max(0.15, std::cos(la * kDeg));
-        for (double lo2 = camera_.lon - lon_span * 0.5;
-             lo2 <= camera_.lon + lon_span * 0.5 && labels < 8; lo2 += step_deg) {
-            if (!hub_.grid().covers(la, lo2)) continue;
-            const float v = hub_.grid().sample(la, lo2, hub_.grid().pressure);
-            if (!std::isfinite(v)) continue;
-            const float phase = v / interval;
-            if (std::fabs(phase - std::round(phase)) > 0.06f) continue;
-            const Vec3 point = latlon_to_unit(static_cast<float>(la), static_cast<float>(lo2)) *
-                               static_cast<float>(kEarthRadius);
-            float sx = 0, sy = 0;
-            if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
-            if (sx < 130 || sy < 120 || sx > vw - 130 || sy > vh - 140) continue;
-            bool near = false;
-            for (const auto &p : label_spots)
-                if (std::fabs(p.first - sx) < 130 && std::fabs(p.second - sy) < 90) near = true;
-            for (const auto &p : placed)
-                if (std::fabs(p.first - sx) < 110 && std::fabs(p.second - sy) < 110) near = true;
-            if (near) continue;
-            label_spots.emplace_back(sx, sy);
-            char text[8];
-            std::snprintf(text, sizeof(text), "%.0f", std::round(phase) * interval);
-            // A pill on the line, like the reference: the value gets its own
-            // small plate so it stays legible over any field colour.
-            const float tw3 = ui_.text_width(ui_.font_ui(), 10.5f, text);
-            const float ph = 15.0f;
-            const float pw = tw3 + 9.0f;
-            ui_.rounded_rect({sx - pw * 0.5f, sy - ph * 0.5f, pw, ph}, 4.0f,
-                             hex(0xFCFFFE, 0.82f));
-            ui_.text(style(ui_.font_ui(), 10.5f, hex(0x101A22, 0.95f), 0), text,
-                     Rect{sx - pw * 0.5f + 4.5f, sy - ph * 0.5f, pw - 9.0f, ph});
-            ++labels;
+    // One label per isobar, at its southernmost crossing.  The set is
+    // recomputed only when the data or the interval changes, so the labels are
+    // pinned to the ground while navigating instead of re-chosen every frame -
+    // which is what made them blink.
+    struct LabelPt { float lat, lon, value; };
+    static std::vector<LabelPt> label_pts;
+    static int cached_interval = -1;
+    static double cached_stamp = -1.0;
+    static int cached_band = -999;
+    static int cached_sector = -999;
+    // The band is the 5-degree latitude strip in view.  Moving inside a strip
+    // keeps the same label points (no blink); crossing into a new strip or new
+    // data re-pins them to the southernmost crossing visible there.
+    const int band = static_cast<int>(std::floor(camera_.lat / 5.0));
+    // Longitude sector of 30 degrees: the southernmost crossing inside the
+    // strip AND the sector is on screen, and it stays pinned while you pan.
+    const int sector = static_cast<int>(std::floor(wrap_longitude(camera_.lon) / 30.0));
+    const double stamp = hub_.status().weather_updated;
+    if (static_cast<int>(interval) != cached_interval || stamp != cached_stamp ||
+        band != cached_band || sector != cached_sector) {
+        cached_interval = static_cast<int>(interval);
+        cached_stamp = stamp;
+        cached_band = band;
+        cached_sector = sector;
+        label_pts.clear();
+        const int row_south = std::max(1, static_cast<int>((band * 5.0 - g.lat0) / g.dlat));
+        const int row_north =
+            std::min(WeatherGrid::kRows - 2, row_south + static_cast<int>(30.0 / g.dlat));
+        for (float m = std::ceil(lo / interval) * interval; m <= hi && label_pts.size() < 24;
+             m += interval) {
+            // Rows run south (row 0) to north: the first crossing inside the
+            // strip is the southernmost point of that contour in view.
+            for (int row = row_south; row <= row_north; ++row) {
+                bool found = false;
+                const int col_lo = ((sector * 30 + 180) / g.dlon);
+                for (int ci = 0; ci < static_cast<int>(30.0 / g.dlon); ++ci) {
+                    const int col = (col_lo + ci) % WeatherGrid::kCols;
+                    const float here = g.pressure[row][col];
+                    const float south = g.pressure[row - 1][col];
+                    if ((south < m && here >= m) || (south >= m && here < m)) {
+                        label_pts.push_back({static_cast<float>(g.lat0 + g.dlat * row),
+                                             static_cast<float>(g.lon0 + g.dlon * col), m});
+                        found = true;
+                        break;
+                    }
+                }
+                if (found) break;
+            }
         }
+        std::fprintf(stderr,
+                     "[pressure] label set rebuilt: %zu points, interval %.0f, band %d sector %d, rows %d..%d\n",
+                     label_pts.size(), interval, band, sector, row_south, row_north);
+
+    }
+    int labels = 0;
+    for (const LabelPt &pt : label_pts) {
+        if (labels >= 8) break;
+        const Vec3 point = latlon_to_unit(pt.lat, pt.lon) * static_cast<float>(kEarthRadius);
+        float sx = 0, sy = 0;
+        if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
+        if (sx < 130 || sy < 120 || sx > vw - 130 || sy > vh - 140) continue;
+        bool near = false;
+        // Labels never yield to H/L badges: the exclusion was eating every label
+        // that shared a neighbourhood with a centre, and there are always
+        // centres on screen.  They can overlap; the pill is small and drawn last.
+        (void)placed;
+        for (const auto &p : label_spots)
+            if (std::fabs(p.first - sx) < 130 && std::fabs(p.second - sy) < 90) near = true;
+        if (near) continue;
+        label_spots.emplace_back(sx, sy);
+        char text[8];
+        std::snprintf(text, sizeof(text), "%.0f", pt.value);
+        const float tw3 = ui_.text_width(ui_.font_ui(), 10.5f, text);
+        const float ph = 15.0f;
+        const float pw = tw3 + 9.0f;
+        ui_.rounded_rect({sx - pw * 0.5f, sy - ph * 0.5f, pw, ph}, 4.0f,
+                         hex(0xFCFFFE, 0.82f));
+        ui_.text(style(ui_.font_ui(), 10.5f, hex(0x101A22, 0.95f), 0), text,
+                 Rect{sx - pw * 0.5f + 4.5f, sy - ph * 0.5f, pw - 9.0f, ph});
+        ++labels;
     }
     // No per-frame logging: a stderr write every frame was slowing the
     // console to a crawl.  The counts are only logged when they change.

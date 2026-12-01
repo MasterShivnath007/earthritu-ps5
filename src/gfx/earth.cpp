@@ -735,22 +735,22 @@ void EarthRenderer::load_coast_sdf() {
 
 void EarthRenderer::set_global_pressure(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
-    if (global_pressure_tex_.width == 0) {
-        global_pressure_tex_.create_r8(width, height, pixels.data(), false);
-    } else {
-        global_pressure_tex_.update_rgba(width, height, pixels.data());
-    }
+    // Re-created, never updated in place: update_rgba would push RGBA bytes
+    // into a GL_R8 texture, which is a format mismatch the console driver does
+    // not forgive.  A refresh every 15 minutes can afford a fresh texture.
+    global_pressure_tex_.release();
+    global_pressure_tex_.create_r8(width, height, pixels.data(), true);
     global_pressure_tex_.set_filter(true, true);
     std::fprintf(stderr, "[pressure] field loaded %dx%d\n", width, height);
 }
 
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
-    if (global_temp_tex_.width == 0) {
-        global_temp_tex_.create_r8(width, height, pixels.data(), false);
-    } else {
-        global_temp_tex_.update_rgba(width, height, pixels.data());
-    }
+    // Re-created, never updated in place: update_rgba would push RGBA bytes
+    // into a GL_R8 texture, which is a format mismatch the console driver does
+    // not forgive.  A refresh every 15 minutes can afford a fresh texture.
+    global_temp_tex_.release();
+    global_temp_tex_.create_r8(width, height, pixels.data(), true);
     global_temp_tex_.set_filter(true, true);
     std::fprintf(stderr, "[temp] field loaded %dx%d\n", width, height);
 }
