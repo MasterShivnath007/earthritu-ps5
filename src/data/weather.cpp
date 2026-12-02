@@ -95,9 +95,36 @@ float WeatherGrid::sample(double lat, double lon,
         x = ((x % kCols) + kCols) % kCols;
         return field[y][x];
     };
-    const float a = lerpf(get(y0, x0), get(y0, x0 + 1), tx);
-    const float b = lerpf(get(y0 + 1, x0), get(y0 + 1, x0 + 1), tx);
-    return lerpf(a, b, ty);
+    // Catmull-Rom, not bilinear.  Bilinear interpolation is only C0: its
+    // gradient jumps at every cell boundary, which is what made the isobars
+    // polygonal "wavy" lines with creases in the shading - and the fallback
+    // field is built on 15-degree cells, so those boundaries were 15 degrees
+    // apart and plain to see.  Catmull-Rom is C1, so the field has a continuous
+    // slope and the contours curve.
+    auto cr = [](float p0, float p1, float p2, float p3, float t) {
+        const float t2 = t * t;
+        const float t3 = t2 * t;
+        return 0.5f * (2.0f * p1 + (-p0 + p2) * t +
+                       (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2 +
+                       (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
+    };
+    float rows[4];
+    float lo = 1e30f, hi = -1e30f;
+    for (int k = -1; k <= 2; ++k) {
+        const float v0 = get(y0 + k, x0 - 1);
+        const float v1 = get(y0 + k, x0);
+        const float v2 = get(y0 + k, x0 + 1);
+        const float v3 = get(y0 + k, x0 + 2);
+        rows[k + 1] = cr(v0, v1, v2, v3, tx);
+        for (float v : {v0, v1, v2, v3}) {
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+        }
+    }
+    const float value = cr(rows[0], rows[1], rows[2], rows[3], ty);
+    // Catmull-Rom can overshoot on a sharp step; keep it inside the
+    // neighbourhood so a cell corner cannot invent a phantom high or low.
+    return std::clamp(value, lo, hi);
 }
 
 void WeatherGrid::expand_lattice(const WeatherLattice &lattice) {

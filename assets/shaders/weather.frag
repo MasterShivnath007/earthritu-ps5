@@ -413,7 +413,6 @@ void main() {
         float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
         float major = step(0.5, abs(fract((hpa - 970.0) / (step_hpa * 4.0) + 0.5) - 0.5) * 2.0);
         float major_line = 1.0 - smoothstep(w * 0.6, w * 1.8, d);
-        col = mix(col, vec3(0.04, 0.05, 0.07), line * 0.22);          // halo
         col = mix(col, vec3(1.0), line * 0.70);                        // minor
         col = mix(col, vec3(1.0), major_line * 0.90 * major);          // major
         if (uPressureDebug > 0.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
@@ -548,8 +547,8 @@ void main() {
         float d = abs(fract((value - lo) / step_hpa + 0.5) - 0.5) * step_hpa;
         float w = max(fwidth(value) * 1.1, 0.02);
         float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
-        float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
-        color = mix(color, vec3(0.05, 0.06, 0.08), halo * 0.18);
+        // No dark halo: it printed a grey band along every isobar over the
+        // pale terrain map, which read as dirt around the lines.
         color = mix(color, vec3(1.0), line * uContourAlpha);
         alpha += line * uContourAlpha;
     }
