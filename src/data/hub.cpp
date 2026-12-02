@@ -1363,6 +1363,9 @@ void DataHub::apply_lattice(const WeatherLattice &lattice, double now) {
 
 void DataHub::finish_grid(double now) {
     for (int chunk = 0; chunk < WeatherGrid::kChunks; ++chunk) grid_.mark_chunk(chunk);
+    // Smooth before the ranges are measured, so the legend, the contours and the
+    // H/L values all see the same field.
+    grid_.smooth_pressure();
     grid_.finalize();
     if (!grid_.valid) return;
     grid_.updated_unix = now;

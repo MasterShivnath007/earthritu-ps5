@@ -127,6 +127,50 @@ float WeatherGrid::sample(double lat, double lon,
     return std::clamp(value, lo, hi);
 }
 
+// A 1-degree synoptic field carries a little cell-scale noise, and drawn at
+// city zoom that noise is what makes an isobar wander in little steps.  Two
+// passes of a separable 1-2-1 kernel remove it without touching the systems.
+void WeatherGrid::smooth_pressure() {
+    auto metric = [&]() {
+        double sum = 0.0;
+        int n = 0;
+        for (int r = 1; r < kRows - 1; ++r) {
+            for (int c = 0; c < kCols; ++c) {
+                const float a = pressure[r][c - 1 < 0 ? kCols - 1 : c - 1];
+                const float b = pressure[r][c];
+                const float d = pressure[r][c + 1 == kCols ? 0 : c + 1];
+                sum += std::fabs(a - 2.0f * b + d);
+                ++n;
+            }
+        }
+        return n ? sum / n : 0.0;
+    };
+    const double before = metric();
+    for (int pass = 0; pass < 2; ++pass) {
+        std::array<std::array<float, kCols>, kRows> tmp = pressure;
+        for (int r = 0; r < kRows; ++r) {
+            for (int c = 0; c < kCols; ++c) {
+                const int cl = c == 0 ? kCols - 1 : c - 1;
+                const int cr = c + 1 == kCols ? 0 : c + 1;
+                tmp[r][c] = 0.25f * pressure[r][cl] + 0.5f * pressure[r][c] +
+                            0.25f * pressure[r][cr];
+            }
+        }
+        for (int r = 0; r < kRows; ++r) {
+            const int ru = r == 0 ? 0 : r - 1;
+            const int rd = r + 1 == kRows ? kRows - 1 : r + 1;
+            for (int c = 0; c < kCols; ++c) {
+                pressure[r][c] = 0.25f * tmp[ru][c] + 0.5f * tmp[r][c] + 0.25f * tmp[rd][c];
+            }
+        }
+    }
+    const double after = metric();
+    if (std::getenv("NIMBUS_PERF")) {
+        std::fprintf(stderr, "[pressure] smoothing: cell-scale energy %.3f -> %.3f\n",
+                     before, after);
+    }
+}
+
 void WeatherGrid::expand_lattice(const WeatherLattice &lattice) {
     // Bilinear between the lattice cell centres.  The lattice and the grid
     // describe the same area (the whole planet), so a cell maps directly onto
