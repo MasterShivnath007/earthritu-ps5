@@ -427,7 +427,10 @@ void main() {
         float celsius = v * 150.0 - 90.0;
         float t = clamp((celsius - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
         if (uOpacity < 0.01) discard;
-        fragColor = vec4(coast_fx(temp_color(t), 1.0), uOpacity);
+        // The frozen table, not the old 41-stop array: the fine field and the
+        // coarse path must colour identically or the map changes colour when the
+        // 0.25 degree frame arrives.
+        fragColor = vec4(coast_fx(texture(uTempLut, vec2(t, 0.5)).rgb, 1.0), uOpacity);
         return;
     }
     if (uRainLayer > 0.5) {
