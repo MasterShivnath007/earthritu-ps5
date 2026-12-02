@@ -43,7 +43,7 @@ uniform float uContourAlpha;
 uniform sampler2D uPressureLut;
 uniform sampler2D uTempLut;   // -30..50 C, the reference bar
 uniform sampler2D uDemTex;    // 0.2 deg elevation, metres
-uniform vec2 uDemSize;
+uniform sampler2D uDemCoarse;  // same field at the model scale
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
 uniform float uPressureLayer;
@@ -419,8 +419,10 @@ void main() {
         // the coarse 1 degree field draws whenever the 0.25 degree frame has not
         // arrived, and without this the map went smooth again in exactly that
         // state - which is what the console was showing.
-        float e_fine = texture(uDemTex, vUV).r * 65535.0 / 6.0 - 500.0;
-        float e_coarse = textureLod(uDemTex, vUV, 3.5).r * 65535.0 / 6.0 - 500.0;
+        float e_fine = texture(uDemTex, vUV).r;
+        e_fine = e_fine * e_fine * 9000.0;                 // sqrt-encoded metres
+        float e_coarse = texture(uDemCoarse, vUV).r;
+        e_coarse = e_coarse * e_coarse * 9000.0;
         if (e_fine > 5.0) value += clamp(-6.5 * (e_fine - e_coarse) / 1000.0, -8.0, 8.0);
         float tt = clamp((value - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
         color = texture(uTempLut, vec2(tt, 0.5)).rgb;

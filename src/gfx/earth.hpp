@@ -151,7 +151,8 @@ private:
     Texture2D global_temp_tex_;
     Texture2D global_pressure_tex_;
     Texture2D coast_sdf_tex_;
-    Texture2D dem_tex_;   // 0.2 degree global elevation, metres
+    Texture2D dem_tex_;        // 0.2 degree global elevation, sqrt-encoded R8
+    Texture2D dem_coarse_tex_; // the same field at the model scale, R8
     double rain_file_stamp_ = 0;
     double rain_next_check_ = 0;
     Texture2D rain_lut_tex_;

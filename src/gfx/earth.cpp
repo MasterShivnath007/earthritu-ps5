@@ -707,9 +707,12 @@ void EarthRenderer::refresh_global_cloud(double now) {
 }
 
 void EarthRenderer::load_elevation() {
-    // ETOPO 2022 60 arc-second, subsampled to 0.2 degrees (1800 x 900):
-    // 32 MB of NetCDF became a 3.2 MB asset of metres, encoded as
-    // (height + 500 m) * 6 so the whole 16-bit range is used.
+    // ETOPO 2022 60 arc-second subsampled to 0.2 degrees, stored 16-bit in the
+    // asset.  Uploaded as TWO 8-bit textures rather than one 16-bit texture with
+    // mipmaps: generating a mip chain for GL_R16 is what the console driver
+    // choked on, and it took the app down with it.  Height is sqrt-encoded, so a
+    // 0-9000 m range still resolves ~16 m near sea level and ~40 m at 3 km - far
+    // finer than the lapse correction needs.
     const std::string path = asset_dir_ + "/elevation.bin";
     std::FILE *file = std::fopen(path.c_str(), "rb");
     if (!file) { std::fprintf(stderr, "[dem] cannot open %s\n", path.c_str()); return; }
@@ -718,17 +721,51 @@ void EarthRenderer::load_elevation() {
         std::fclose(file);
         return;
     }
-    if (w == 0 || h == 0 || w > 8192 || h > 8192) {
-        std::fclose(file);
-        return;
-    }
+    if (w == 0 || h == 0 || w > 8192 || h > 8192) { std::fclose(file); return; }
     std::vector<uint16_t> field(static_cast<size_t>(w) * h);
     const bool ok = std::fread(field.data(), 2, field.size(), file) == field.size();
     std::fclose(file);
     if (!ok) return;
-    dem_tex_.create_r16(w, h, field.data(), false);
-    dem_tex_.set_filter(true, true);
-    std::fprintf(stderr, "[dem] elevation loaded %ux%u\n", w, h);
+
+    std::vector<uint8_t> fine(static_cast<size_t>(w) * h);
+    for (size_t i = 0; i < field.size(); ++i) {
+        const float metres = static_cast<float>(field[i]) / 6.0f - 500.0f;
+        const float t = std::sqrt(std::clamp(metres, 0.0f, 9000.0f) / 9000.0f);
+        fine[i] = static_cast<uint8_t>(std::clamp(t, 0.0f, 1.0f) * 255.0f + 0.5f);
+    }
+    dem_tex_.create_r8(static_cast<int>(w), static_cast<int>(h), fine.data(), false);
+    dem_tex_.set_filter(true, false);
+
+    // Model-scale companion: 2 x 2 box average, so the shader can take the
+    // difference between the terrain and the cell average without a mip chain.
+    constexpr int kBlock = 2;   // 0.4 degrees: the model cell, not a continent
+    const int cw = std::max(1, static_cast<int>(w) / kBlock);
+    const int ch = std::max(1, static_cast<int>(h) / kBlock);
+    std::vector<float> coarse(static_cast<size_t>(cw) * ch, 0.0f);
+    for (int y = 0; y < ch; ++y) {
+        for (int x = 0; x < cw; ++x) {
+            float sum = 0.0f;
+            int n = 0;
+            for (int dy = 0; dy < kBlock; ++dy) {
+                const int yy = std::min(static_cast<int>(h) - 1, y * kBlock + dy);
+                for (int dx = 0; dx < kBlock; ++dx) {
+                    const int xx = std::min(static_cast<int>(w) - 1, x * kBlock + dx);
+                    const float t = fine[static_cast<size_t>(yy) * w + xx] / 255.0f;
+                    sum += t * t;      // back to metres, average, re-encode below
+                    ++n;
+                }
+            }
+            const float metres = (sum / std::max(1, n)) * 9000.0f;
+            coarse[static_cast<size_t>(y) * cw + x] =
+                std::sqrt(std::clamp(metres, 0.0f, 9000.0f) / 9000.0f);
+        }
+    }
+    std::vector<uint8_t> coarse8(coarse.size());
+    for (size_t i = 0; i < coarse.size(); ++i)
+        coarse8[i] = static_cast<uint8_t>(std::clamp(coarse[i], 0.0f, 1.0f) * 255.0f + 0.5f);
+    dem_coarse_tex_.create_r8(cw, ch, coarse8.data(), false);
+    dem_coarse_tex_.set_filter(true, false);
+    std::fprintf(stderr, "[dem] elevation loaded %ux%u (coarse %dx%d, no mips)\n", w, h, cw, ch);
 }
 
 void EarthRenderer::load_coast_sdf() {
@@ -1613,10 +1650,11 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         }
     }
     weather_shader_.set_int("uDemTex", 16);
-    weather_shader_.set_vec2("uDemSize", static_cast<float>(dem_tex_.width),
-                             static_cast<float>(dem_tex_.height));
+    weather_shader_.set_int("uDemCoarse", 17);
     glActiveTexture(GL_TEXTURE0 + 16);
     glBindTexture(GL_TEXTURE_2D, dem_tex_.id);
+    glActiveTexture(GL_TEXTURE0 + 17);
+    glBindTexture(GL_TEXTURE_2D, dem_coarse_tex_.id);
     weather_shader_.set_int("uTempLut", 15);
     glActiveTexture(GL_TEXTURE0 + 15);
     glBindTexture(GL_TEXTURE_2D, temp_lut_tex_.id);
