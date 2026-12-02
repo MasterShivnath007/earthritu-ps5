@@ -1684,6 +1684,18 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         if (layer == 1) sphere_.draw();
     }
 
+    // Pressure with the wind on top gets the same shade the temperature layer
+    // uses: there was no live scrim on the pressure path at all - the 0.50 one
+    // sits in the fine-field branch that is gated off - so this is a fresh
+    // pass, at the temperature layer's own strength.
+    if (layer == 2 && wind_visible_) {
+        weather_shader_.set_float("uScrim", 1.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.40f);
+        sphere_.draw();
+        weather_shader_.set_float("uScrim", 0.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.0f);
+    }
+
     // Temperature layer with the wind on top: shade the field so the streaks
     // have somewhere to sit.  Tuned by kWindScrimAlpha; 0 disables it.
     if (layer == 0 && wind_visible_) {
