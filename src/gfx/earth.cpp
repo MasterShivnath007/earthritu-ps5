@@ -316,6 +316,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     clouds_ = load_r8(asset_dir + "/earth_clouds.jpg");
     ocean_ = load_r8(asset_dir + "/earth_ocean.png");
     load_coast_sdf();
+    load_elevation();
     {
         // One table for the field and the legend: 256 x 1 RGBA, built from the
         // same stops the legend draws with.
@@ -703,6 +704,31 @@ void EarthRenderer::refresh_global_cloud(double now) {
     cloud_file_stamp_ = stamp;
     std::fprintf(stderr, "[cloud] frame loaded %dx%d\n", global_cloud_tex_.width,
                  global_cloud_tex_.height);
+}
+
+void EarthRenderer::load_elevation() {
+    // ETOPO 2022 60 arc-second, subsampled to 0.2 degrees (1800 x 900):
+    // 32 MB of NetCDF became a 3.2 MB asset of metres, encoded as
+    // (height + 500 m) * 6 so the whole 16-bit range is used.
+    const std::string path = asset_dir_ + "/elevation.bin";
+    std::FILE *file = std::fopen(path.c_str(), "rb");
+    if (!file) return;
+    uint32_t w = 0, h = 0;
+    if (std::fread(&w, 4, 1, file) != 1 || std::fread(&h, 4, 1, file) != 1) {
+        std::fclose(file);
+        return;
+    }
+    if (w == 0 || h == 0 || w > 8192 || h > 8192) {
+        std::fclose(file);
+        return;
+    }
+    std::vector<uint16_t> field(static_cast<size_t>(w) * h);
+    const bool ok = std::fread(field.data(), 2, field.size(), file) == field.size();
+    std::fclose(file);
+    if (!ok) return;
+    dem_tex_.create_r16(w, h, field.data(), false);
+    dem_tex_.set_filter(true, true);
+    std::fprintf(stderr, "[dem] elevation loaded %ux%u\n", w, h);
 }
 
 void EarthRenderer::load_coast_sdf() {
@@ -1586,6 +1612,11 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
                          iso_step_global, static_cast<double>(camera.height));
         }
     }
+    weather_shader_.set_int("uDemTex", 16);
+    weather_shader_.set_vec2("uDemSize", static_cast<float>(dem_tex_.width),
+                             static_cast<float>(dem_tex_.height));
+    glActiveTexture(GL_TEXTURE0 + 16);
+    glBindTexture(GL_TEXTURE_2D, dem_tex_.id);
     weather_shader_.set_int("uTempLut", 15);
     glActiveTexture(GL_TEXTURE0 + 15);
     glBindTexture(GL_TEXTURE_2D, temp_lut_tex_.id);

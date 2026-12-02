@@ -36,18 +36,14 @@ uniform float uRainLogK;
 uniform sampler2D uTempTex;
 uniform vec2 uTempSize;
 uniform float uTempLayer;
-uniform sampler2D uGisCloudTex;
-uniform sampler2D uGisCloudTex2;
-uniform sampler2D uGisCloudTex3;
-uniform sampler2D uGisCloudTex4;
-uniform sampler2D uGisCloudTex5;
-uniform sampler2D uGisRainTex;
 uniform float uGisCloud;
 uniform float uGisRain;
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform sampler2D uPressureLut;
 uniform sampler2D uTempLut;   // -30..50 C, the reference bar
+uniform sampler2D uDemTex;    // 0.2 deg elevation, metres
+uniform vec2 uDemSize;
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
 uniform float uPressureLayer;
@@ -338,101 +334,6 @@ void main() {
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
-    if (uGisCloud > 0.5) {
-        // Five geostationary views cover the planet between them.  None is a
-        // picture we can draw - infrared is a grey map of the whole scene, and
-        // the views disagree on grey level - so each is first turned into
-        // cloud opacity and the five are averaged by how much of this point
-        // each spacecraft can actually see.  Every weight fades to zero before
-        // its own limb, so the field is continuous and nothing is left out.
-        vec4 e = texture(uGisCloudTex, vUV);
-        vec4 w = texture(uGisCloudTex2, vUV);
-        vec4 h = texture(uGisCloudTex3, vUV);
-        vec4 m = texture(uGisCloudTex4, vUV);
-        vec4 i = texture(uGisCloudTex5, vUV);
-
-        // The NASA views are the enhanced infrared product: the surface is
-        // neutral grey, cloud tops are tinted.  Meteosat and Meteosat IODC are
-        // plain grey, where cloud is simply the cold, bright end.
-        float ae = gibs_cloud(e);
-        float aw = gibs_cloud(w);
-        float ah = gibs_cloud(h);
-        float am = smoothstep(0.55, 0.85, dot(m.rgb, vec3(0.299, 0.587, 0.114)));
-        float ai = smoothstep(0.55, 0.85, dot(i.rgb, vec3(0.299, 0.587, 0.114)));
-
-        float lat = radians((0.5 - vUV.y) * 180.0);
-        float lon = radians((vUV.x - 0.5) * 360.0);
-        float ce = cos(lat) * cos(lon - radians(-75.2));
-        float cw = cos(lat) * cos(lon - radians(-137.0));
-        float ch = cos(lat) * cos(lon - radians(140.7));
-        float cm = cos(lat) * cos(lon - radians(0.0));
-        float ci = cos(lat) * cos(lon - radians(45.5));
-        // Only good geometry counts: the last quarter of each view is stretched
-        // enough that the surface reads as cloud, so it is faded out early.
-        float we = smoothstep(0.20, 0.55, ce);
-        float ww = smoothstep(0.20, 0.55, cw);
-        float wh = smoothstep(0.20, 0.55, ch);
-        float wm = smoothstep(0.20, 0.55, cm);
-        float wi = smoothstep(0.20, 0.55, ci);
-        float sum = we + ww + wh + wm + wi;
-        if (sum < 0.01) {
-            // Polar caps see no geostationary satellite at all: take the
-            // nearest view rather than leave a hole.
-            float best = max(max(ce, cw), max(max(ch, cm), ci));
-            we = ce == best ? 1.0 : 0.0;
-            ww = cw == best ? 1.0 : 0.0;
-            wh = ch == best ? 1.0 : 0.0;
-            wm = cm == best ? 1.0 : 0.0;
-            wi = ci == best ? 1.0 : 0.0;
-            sum = 1.0;
-        }
-
-        float cover = (ae * we + aw * ww + ah * wh + am * wm + ai * wi) / sum;
-        float a = smoothstep(0.10, 0.68, cover) * 0.95;
-        if (a < 0.02) discard;
-        vec3 c = mix(vec3(0.93, 0.95, 0.98), vec3(1.0), cover);
-        fragColor = vec4(c, a);
-        return;
-    }
-    if (uPressureLayer > 0.5) {
-        float v = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
-        float hpa = 880.0 + v * 180.0;
-        vec3 col = texture(uPressureLut, vec2(clamp((hpa - 940.0) / 120.0, 0.0, 1.0), 0.5)).rgb;
-        // The glass that makes the white isobars read: the field itself is
-        // taken down 40 percent before the lines are mixed in, which is the
-        // same effect as a 50 percent black sheet under the contours - and
-        // there is only one such layer, this one.
-        // Field at full strength again: the 60 % dark glass turned the whole
-        // map grey and read as unmapped.  The isobars keep their own halo.
-        float step_hpa = max(uContourStep, 0.5);
-        float d = abs(fract((hpa - 970.0) / step_hpa + 0.5) - 0.5) * step_hpa;
-        // Pressure changes slowly across a pixel, so fwidth alone gives a
-        // sub-pixel line that breaks into dots: clamp the width to a fraction
-        // of the contour interval so the isobar stays continuous.
-        float w = max(fwidth(hpa) * 1.3, 0.22 * step_hpa);
-        float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
-        float halo = 1.0 - smoothstep(w * 1.5, w * 2.8, d);
-        float major = step(0.5, abs(fract((hpa - 970.0) / (step_hpa * 4.0) + 0.5) - 0.5) * 2.0);
-        float major_line = 1.0 - smoothstep(w * 0.6, w * 1.8, d);
-        col = mix(col, vec3(1.0), line * 0.70);                        // minor
-        col = mix(col, vec3(1.0), major_line * 0.90 * major);          // major
-        if (uPressureDebug > 0.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
-        fragColor = vec4(coast_fx(col, 1.0), 1.0);
-        return;
-    }
-    if (uTempLayer > 0.5) {
-        // 0.25 degree field, bicubic, then colour: no coast blend, so there is
-        // no dark rim along the shore any more.
-        float v = clamp(temp_hi_bicubic(vUV, uTempSize), 0.0, 1.0);
-        float celsius = v * 150.0 - 90.0;
-        float t = clamp((celsius - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
-        if (uOpacity < 0.01) discard;
-        // The frozen table, not the old 41-stop array: the fine field and the
-        // coarse path must colour identically or the map changes colour when the
-        // 0.25 degree frame arrives.
-        fragColor = vec4(coast_fx(texture(uTempLut, vec2(t, 0.5)).rgb, 1.0), uOpacity);
-        return;
-    }
     if (uRainLayer > 0.5) {
         // Rate field from the worker: decode the log encoding, interpolate the
         // rate bicubically, then colour it.  The legend and the map share the
@@ -450,12 +351,6 @@ void main() {
         a *= smoothstep(0.0, 0.6, rate);
         if (a < 0.01) discard;
         fragColor = vec4(coast_fx(mix(rain_rgb, snow_rgb, snow), 1.0), a);
-        return;
-    }
-    if (uGisRain > 0.5) {
-        vec4 c = texture(uGisRainTex, vUV);
-        if (c.a < 0.02) discard;
-        fragColor = vec4(coast_fx(c.rgb, 1.0), c.a * 0.90);
         return;
     }
     if (uCloudLayer > 0.5) {

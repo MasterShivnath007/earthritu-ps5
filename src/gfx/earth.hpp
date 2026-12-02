@@ -55,6 +55,7 @@ public:
     void set_global_temp(std::vector<uint8_t> pixels, int width, int height);
     void set_global_pressure(std::vector<uint8_t> pixels, int width, int height);
     void load_coast_sdf();
+    void load_elevation();
     // Hourly cloud frame published by the worker: one global field, no discs.
     void refresh_global_cloud(double now);
     void refresh_global_rain(double now);
@@ -150,6 +151,7 @@ private:
     Texture2D global_temp_tex_;
     Texture2D global_pressure_tex_;
     Texture2D coast_sdf_tex_;
+    Texture2D dem_tex_;   // 0.2 degree global elevation, metres
     double rain_file_stamp_ = 0;
     double rain_next_check_ = 0;
     Texture2D rain_lut_tex_;
