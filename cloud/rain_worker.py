@@ -125,14 +125,23 @@ def main() -> int:
 
     url, key = list_latest()
     stamp = re.search(r"_s(\d{14})", key).group(1)
-    local = os.path.join(args.keep, f"err_{stamp}.nc")
+    local = os.path.join(args.keep, f"rain_{stamp}.nc")
     if not os.path.exists(local):
         sys.stderr.write(f"fetch {key}\n")
-        with open(local, "wb") as fh:
-            fh.write(get(url))
-    for old in sorted(os.listdir(args.keep))[:-3]:
-        if old.startswith("err_"):
-            os.remove(os.path.join(args.keep, old))
+        part = local + ".part"
+        try:
+            with open(part, "wb") as fh:
+                fh.write(get(url))
+            os.replace(part, local)
+        except Exception as exc:          # a missing hour must not kill the loop
+            sys.stderr.write(f"rain fetch failed: {exc}\n")
+            if os.path.exists(part):
+                os.remove(part)
+            return 1
+    # Prune only this worker's files: the cloud worker shares the cache.
+    for old in sorted(f for f in os.listdir(args.keep)
+                      if f.startswith("rain_"))[:-3]:
+        os.remove(os.path.join(args.keep, old))
 
     rate, lat, lon, meta = read_rate(local)
     width, height = args.size

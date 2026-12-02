@@ -151,8 +151,8 @@ private:
     Texture2D global_temp_tex_;
     Texture2D global_pressure_tex_;
     Texture2D coast_sdf_tex_;
-    Texture2D dem_tex_;        // 0.2 degree global elevation, sqrt-encoded R8
-    Texture2D dem_coarse_tex_; // the same field at the model scale, R8
+    Texture2D dem_tex_;        // 0.1 degree global elevation, sqrt-encoded R8
+    Texture2D dem_coarse_tex_; // 0.6 degree model-scale mean, sqrt-encoded R8
     double rain_file_stamp_ = 0;
     double rain_next_check_ = 0;
     Texture2D rain_lut_tex_;
@@ -234,7 +234,7 @@ private:
     WeatherGrid weather_{};
     bool weather_valid_ = false;
     int weather_layer_ = 0;
-    int rain_source_ = 0;  // 0 observed imagery, 1 model field
+    int rain_source_ = 1;  // 0 observed imagery, 1 model field (forecast default)
     float weather_offset_m_ = 0.0f;  // shell radius above the ground, metres
     float weather_opacity_ = 0.78f;
     bool wind_visible_ = true;

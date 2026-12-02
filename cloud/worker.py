@@ -210,9 +210,13 @@ def main() -> int:
     local = os.path.join(args.keep, f"gmgsi_{stamp}.nc")
     if not os.path.exists(local):
         sys.stderr.write(f"fetch {url}\n")
-        with open(local, "wb") as fh:
+        part = local + ".part"
+        with open(part, "wb") as fh:
             fh.write(_get(url))
-    for old in sorted(os.listdir(args.keep))[:-3]:
+        os.replace(part, local)
+    # Prune only this worker's files: the rain worker shares the cache.
+    for old in sorted(f for f in os.listdir(args.keep)
+                      if f.startswith("gmgsi_"))[:-3]:
         os.remove(os.path.join(args.keep, old))
 
     bt, lat, lon, coverage_start = read_bt(local)

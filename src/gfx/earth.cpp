@@ -707,7 +707,7 @@ void EarthRenderer::refresh_global_cloud(double now) {
 }
 
 void EarthRenderer::load_elevation() {
-    // ETOPO 2022 60 arc-second subsampled to 0.2 degrees, stored 16-bit in the
+    // ETOPO 2022 60 arc-second subsampled to 0.1 degrees, stored 16-bit in the
     // asset.  Uploaded as TWO 8-bit textures rather than one 16-bit texture with
     // mipmaps: generating a mip chain for GL_R16 is what the console driver
     // choked on, and it took the app down with it.  Height is sqrt-encoded, so a
@@ -736,46 +736,61 @@ void EarthRenderer::load_elevation() {
     dem_tex_.create_r8(static_cast<int>(w), static_cast<int>(h), fine.data(), false);
     dem_tex_.set_filter(true, false);
 
-    // Model-scale companion.  This must be a CENTRED box average: the earlier
-    // 2 x 2 block was taken from the top-left corner, so it sampled half a cell
-    // away from the fine texel it was subtracted from.  On any slope that offset
-    // is a systematic bias - one side of every ridge read warm, the other cool -
-    // which is exactly the kind of false band that was showing along coasts.
+    // Model-scale companion.  The fine grid is 0.1 degrees, so one coarse cell
+    // is the centred mean of the 2 x 2 fine cells that make a 0.2 degree cell;
+    // a radius-1 box on that grid is a 0.6 degree window.  That is sharper than
+    // the old 1.0 degree mean, so the ridge/valley gradient survives the 0.25
+    // degree model field instead of being spread over four cells.  Keeping the
+    // coarse texture at 0.2 degrees costs a quarter of the memory and loses
+    // nothing: it is smooth by construction and only the difference from the
+    // fine field is used.
     //
-    // Radius 2 cells = a 1.0 degree window, the GFS cell the coarse field is
-    // built on.  Ocean is 0 m, so a coastal cell's mean includes the sea, which
-    // is what the model's 2 m temperature actually averages over.
-    const int radius = 2;
-    std::vector<float> metres(static_cast<size_t>(w) * h);
-    for (size_t i = 0; i < metres.size(); ++i) {
-        const float t = fine[i] / 255.0f;
-        metres[i] = t * t * 9000.0f;
+    // A CENTRED average matters: the earlier 2 x 2 block was taken from the
+    // top-left corner, so it sampled half a cell away from the fine texel it
+    // was subtracted from.  On any slope that offset is a systematic bias - one
+    // side of every ridge read warm, the other cool - which is exactly the kind
+    // of false band that was showing along coasts.  Ocean is 0 m, so a coastal
+    // cell's mean includes the sea, which is what the model's 2 m temperature
+    // actually averages over.
+    const uint32_t cw = std::max(1u, w / 2), ch = std::max(1u, h / 2);
+    std::vector<float> metres(static_cast<size_t>(cw) * ch);
+    for (uint32_t y = 0; y < ch; ++y) {
+        for (uint32_t x = 0; x < cw; ++x) {
+            float sum = 0.0f;
+            for (uint32_t dy = 0; dy < 2; ++dy) {
+                const uint16_t *row = &field[static_cast<size_t>(2 * y + dy) * w + 2 * x];
+                sum += std::max(0.0f, static_cast<float>(row[0]) / 6.0f - 500.0f);
+                sum += std::max(0.0f, static_cast<float>(row[1]) / 6.0f - 500.0f);
+            }
+            metres[static_cast<size_t>(y) * cw + x] = sum * 0.25f;
+        }
     }
     // Separable centred box, clamped at the edges: O(N), no summed-area table.
     std::vector<float> tmp(metres.size()), blurred(metres.size());
+    const int radius = 1;
     const float inv = 1.0f / static_cast<float>(2 * radius + 1);
-    for (int y = 0; y < static_cast<int>(h); ++y) {
-        const float *row = &metres[static_cast<size_t>(y) * w];
-        float *out = &tmp[static_cast<size_t>(y) * w];
+    for (uint32_t y = 0; y < ch; ++y) {
+        const float *row = &metres[static_cast<size_t>(y) * cw];
+        float *out = &tmp[static_cast<size_t>(y) * cw];
         float sum = 0.0f;
         for (int k = -radius; k <= radius; ++k)
-            sum += row[std::clamp(k, 0, static_cast<int>(w) - 1)];
-        for (int x = 0; x < static_cast<int>(w); ++x) {
+            sum += row[std::clamp(k, 0, static_cast<int>(cw) - 1)];
+        for (uint32_t x = 0; x < cw; ++x) {
             out[x] = sum * inv;
-            const int add = std::clamp(x + radius + 1, 0, static_cast<int>(w) - 1);
-            const int sub = std::clamp(x - radius, 0, static_cast<int>(w) - 1);
+            const int add = std::clamp(static_cast<int>(x) + radius + 1, 0, static_cast<int>(cw) - 1);
+            const int sub = std::clamp(static_cast<int>(x) - radius, 0, static_cast<int>(cw) - 1);
             sum += row[add] - row[sub];
         }
     }
-    for (int x = 0; x < static_cast<int>(w); ++x) {
+    for (uint32_t x = 0; x < cw; ++x) {
         float sum = 0.0f;
         for (int k = -radius; k <= radius; ++k)
-            sum += tmp[static_cast<size_t>(std::clamp(k, 0, static_cast<int>(h) - 1)) * w + x];
-        for (int y = 0; y < static_cast<int>(h); ++y) {
-            blurred[static_cast<size_t>(y) * w + x] = sum * inv;
-            const int add = std::clamp(y + radius + 1, 0, static_cast<int>(h) - 1);
-            const int sub = std::clamp(y - radius, 0, static_cast<int>(h) - 1);
-            sum += tmp[static_cast<size_t>(add) * w + x] - tmp[static_cast<size_t>(sub) * w + x];
+            sum += tmp[static_cast<size_t>(std::clamp(k, 0, static_cast<int>(ch) - 1)) * cw + x];
+        for (uint32_t y = 0; y < ch; ++y) {
+            blurred[static_cast<size_t>(y) * cw + x] = sum * inv;
+            const int add = std::clamp(static_cast<int>(y) + radius + 1, 0, static_cast<int>(ch) - 1);
+            const int sub = std::clamp(static_cast<int>(y) - radius, 0, static_cast<int>(ch) - 1);
+            sum += tmp[static_cast<size_t>(add) * cw + x] - tmp[static_cast<size_t>(sub) * cw + x];
         }
     }
     std::vector<uint8_t> coarse8(blurred.size());
@@ -783,10 +798,10 @@ void EarthRenderer::load_elevation() {
         const float t = std::sqrt(std::clamp(blurred[i], 0.0f, 9000.0f) / 9000.0f);
         coarse8[i] = static_cast<uint8_t>(std::clamp(t, 0.0f, 1.0f) * 255.0f + 0.5f);
     }
-    dem_coarse_tex_.create_r8(static_cast<int>(w), static_cast<int>(h), coarse8.data(), false);
+    dem_coarse_tex_.create_r8(static_cast<int>(cw), static_cast<int>(ch), coarse8.data(), false);
     dem_coarse_tex_.set_filter(true, false);
-    std::fprintf(stderr, "[dem] elevation loaded %ux%u (coarse %ux%u centred 1.0 deg, no mips)\n",
-                 w, h, w, h);
+    std::fprintf(stderr, "[dem] elevation loaded %ux%u (coarse %ux%u centred 0.6 deg, no mips)\n",
+                 w, h, cw, ch);
 }
 
 void EarthRenderer::load_coast_sdf() {

@@ -45,21 +45,26 @@ if [[ $mode != install ]]; then
       bash ps5/build_ps5.sh" 2>&1 | tail -4
 
     echo "== fetch"
-    limactl copy "$vm:$work/$title/dist/$title/eboot.bin" /tmp/nimbus_eboot.bin >/dev/null
-    limactl copy "$vm:$work/$title/dist/$title/sce_module/libc.prx" /tmp/nimbus_libc.prx >/dev/null
-    ls -l /tmp/nimbus_eboot.bin
+    # The FTP fast loop installs the plain ELFs, which is what the console's
+    # payload loads.  The signed SELFs in dist/ are for the package/release
+    # path; the console FTP server refuses a SELF upload and leaves the old
+    # file in place, which is how a build could look installed while the
+    # console still ran the previous one.
+    limactl copy "$vm:$work/$title/build/eboot.elf" /tmp/nimbus_eboot.elf >/dev/null
+    limactl copy "$vm:$work/$title/build/runtime-shim/libc-a.raw.elf" /tmp/nimbus_libc.elf >/dev/null
+    ls -l /tmp/nimbus_eboot.elf /tmp/nimbus_libc.elf
 fi
 
-[[ $mode == build ]] && { echo "build only; artifacts in /tmp/nimbus_eboot.bin"; exit 0; }
-[[ -f /tmp/nimbus_eboot.bin && -f /tmp/nimbus_libc.prx ]] || {
-    echo "missing /tmp/nimbus_eboot.bin or /tmp/nimbus_libc.prx; run a build first" >&2
+[[ $mode == build ]] && { echo "build only; artifacts in /tmp/nimbus_eboot.elf"; exit 0; }
+[[ -f /tmp/nimbus_eboot.elf && -f /tmp/nimbus_libc.elf ]] || {
+    echo "missing /tmp/nimbus_eboot.elf or /tmp/nimbus_libc.elf; run a build first" >&2
     exit 2
 }
 
 echo "== install"
 cd "$root"
 python3 - "$console" <<'PY'
-import ftplib, os, sys
+import ftplib, hashlib, os, sys
 host = sys.argv[1]
 ftp = ftplib.FTP(); ftp.connect(host, 2121, timeout=120)
 ftp.login('anonymous', 'codex'); ftp.set_pasv(True)
@@ -83,28 +88,37 @@ ftp.cwd(base + '/assets/shaders')
 for name in sorted(os.listdir('assets/shaders')):
     put('assets/shaders/' + name, name)
 ftp.cwd(base + '/assets')
-for name in ('admin1.bin', 'admin1.tsv', 'borders.bin', 'capitals.tsv', 'stars.bin',
-             'constellations.bin', 'milkyway.jpg', 'admin1_capitals.tsv', 'waternames.tsv',
-             'earth_night.jpg', 'earthritu_wordmark.png', 'earthritu_loading.jpg',
-             'basemap_imagery.jpg', 'basemap_terrain.jpg', 'basemap_imagery_button.png',
+for name in ('elevation.bin', 'coast_sdf.bin', 'admin1.bin', 'admin1.tsv', 'borders.bin',
+             'capitals.tsv', 'stars.bin', 'constellations.bin', 'milkyway.jpg',
+             'admin1_capitals.tsv', 'waternames.tsv', 'earth_night.jpg',
+             'earthritu_wordmark.png', 'earthritu_loading.jpg', 'basemap_imagery.jpg',
+             'basemap_terrain.jpg', 'basemap_imagery_button.png',
              'basemap_terrain_button.png', 'support_qr.png'):
     put('assets/' + name, name, blocksize=512 * 1024)
 ftp.cwd(base + '/tilepack')
 put('tilepack/regions.txt', 'regions.txt')
 
-for local, tmp, remote in (('/tmp/nimbus_eboot.bin', 'eboot.new', 'eboot.bin'),
-                           ('/tmp/nimbus_libc.prx', 'libc.new', 'sce_module/libc.prx')):
+for local, remote in (('/tmp/nimbus_eboot.elf', 'eboot.bin'),
+                      ('/tmp/nimbus_libc.elf', 'sce_module/libc.prx')):
+    # Store over the target and verify the hash that actually landed: the
+    # console's FTP server silently keeps the old file for a SELF upload, and
+    # a size-only check cannot tell two builds of the same length apart.
     ftp.cwd(base)
     with open(local, 'rb') as handle:
-        ftp.storbinary('STOR ' + tmp, handle, blocksize=256 * 1024)
-    ftp.sendcmd('SITE CHMOD 0777 ' + tmp)
-    ftp.cwd(base)
-    ftp.rename(tmp, remote)
-    print('installed', remote)
+        ftp.storbinary('STOR ' + remote, handle, blocksize=256 * 1024)
+    local_hash = hashlib.sha256(open(local, 'rb').read()).hexdigest()
+    buf = bytearray()
+    ftp.retrbinary('RETR ' + remote, buf.extend, blocksize=256 * 1024)
+    remote_hash = hashlib.sha256(bytes(buf)).hexdigest()
+    if remote_hash != local_hash:
+        raise SystemExit(f'install verify failed for {remote}: {remote_hash[:12]} != {local_hash[:12]}')
+    print('installed', remote, len(buf), 'bytes', remote_hash[:12])
 
 for directory in (base + '/sce_sys', base):
     ftp.cwd(directory)
-    put('sce_sys/param.json', 'param.json')
+    # param.json keeps the same byte length between content versions, so the
+    # size-based skip cannot be used for it.
+    put('sce_sys/param.json', 'param.json', always=True)
     put('sce_sys/icon0.png', 'icon0.png')
     for name in ('pic0.dds', 'pic1.dds'):
         put('sce_sys/' + name, name, blocksize=512 * 1024)
