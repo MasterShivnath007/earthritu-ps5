@@ -511,10 +511,36 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         glActiveTexture(GL_TEXTURE0);
     }
 
+    // The weather shader is the one program built lazily.  Build and use it
+    // here, at 1x1, so the console driver compiles it behind the splash instead
+    // of stalling the first temperature frame by ~1.4 s.
+    warm_up();
     // The particle population is built on the first frame: its size follows the
     // viewport, and the streaks live in CSS pixels rather than on the globe.
     ready_ = true;
     return true;
+}
+
+void EarthRenderer::warm_up() {
+    if (!weather_shader_.valid() &&
+        !weather_shader_.build_from_files("weather", asset_dir_ + "/shaders/earth.vert",
+                                          asset_dir_ + "/shaders/weather.frag"))
+        return;
+    if (!weather_shader_.valid()) return;
+    glViewport(0, 0, 1, 1);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    weather_shader_.use();
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    weather_shader_.set_mat4("uViewProj", identity);
+    weather_shader_.set_float("uRadius", static_cast<float>(kEarthRadius));
+    weather_shader_.set_int("uData", 0);
+    weather_shader_.set_float("uLayer", 0.0f);
+    sphere_.draw();
+    glFinish();
 }
 
 void EarthRenderer::release() { ready_ = false; }
@@ -961,8 +987,10 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
     // at 1500-2500 km this was only 0.11-0.42, so a missing tile showed the
     // photographic day globe with clouds for a moment - the flash seen while
     // zooming out.  Ramp it out inside the 5000->4100 km cross-fade instead.
-    earth_shader_.set_float("uBaseFlat",
-                           static_cast<float>(smoothstep(4.6e6, 4.2e6, camera.height)));
+    // Under a missing tile, show the whole-earth globe, not the dark flat
+    // slate: a blurry planet at the bottom of a zoom reads as "still loading",
+    // a black hole reads as a bug.
+    earth_shader_.set_float("uBaseFlat", 0.0f);
     earth_shader_.set_float("uMapFloor",
                            static_cast<float>(smoothstep(5.2e6, 4.4e6, camera.height)));
     const bool atlas = style_ == MapStyle::Atlas;
@@ -989,13 +1017,12 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     ? std::fabs(camera.height - last_height_) / last_height_
                                     : 0.0;
     last_height_ = camera.height;
-    if (height_delta < 0.012) {
-        pump_uploads(0.008);
-    } else if (upload_queue_.size() > 24) {
-        // Even mid-zoom the queue must not starve: a tile that never reaches
-        // the GPU stays a coarse square on screen.
-        pump_uploads(0.0015);
-    }
+    if (height_delta > 0.0006) last_motion_ = now;
+    // Never create a tile texture while the camera is moving or within 180 ms
+    // of the last movement.  A single 256x256 create can take 80-90 ms on the
+    // console; time-slicing cannot hide that inside a frame, so the queue
+    // waits and the previous level / ancestors / globe stay visible.
+    if (!view_moving_ && now - last_motion_ > 0.18) pump_uploads(0.008);
     const int previous_z = last_tile_z_;
     std::vector<TileNode> previous_nodes = std::move(visible_nodes_);
     visible_nodes_.clear();
@@ -1074,6 +1101,21 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     stats_.visible = 0;
     const int base = base_layer(style_, z, basemap_);
     if (base < 0) return requests;
+    current_base_layer_ = base;
+    // A quick zoom changes level faster than the uploader.  Drop queued tiles
+    // that are neither visible, nor an ancestor of a visible tile, nor part of
+    // the level being held on screen; otherwise the first post-zoom frames
+    // upload stale imagery while the new level is what the user is waiting for.
+    if (z != previous_z || view_moving_ || height_delta > 0.0006) {
+        for (auto it = upload_queue_.begin(); it != upload_queue_.end();) {
+            if (!key_useful(it->token)) {
+                queued_set_.erase(it->token);
+                it = upload_queue_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
     int loaded = 0;
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
@@ -1263,6 +1305,9 @@ void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, in
         failed_[token] = platform::monotonic_seconds() + 45.0;
         return;
     }
+    // The view may have moved while this request was in flight; do not pay
+    // for a texture that can never be drawn.
+    if (!key_useful(token)) return;
     // Never queue a tile that is already on the GPU or already waiting: the
     // old code popped the front when the queue was full, the dropped token was
     // no longer "pending", and prepare_tiles immediately asked for it again.
@@ -1296,6 +1341,7 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
         failed_[token] = platform::monotonic_seconds() + 45.0;
         return;
     }
+    if (!key_useful(token)) return;
     // Same rules as the move overload: no duplicate work, no dropped queue.
     if (tiles_.find(token) != tiles_.end()) return;
     if (!queued_set_.insert(token).second) return;
@@ -1327,6 +1373,31 @@ void EarthRenderer::fail_tile(uint64_t token) {
 }
 
 bool EarthRenderer::tile_loaded(uint64_t key) const { return tiles_.find(key) != tiles_.end(); }
+
+bool EarthRenderer::key_useful(uint64_t key) const {
+    const int layer = static_cast<int>((key >> 60) & 0xF);
+    const int kz = static_cast<int>((key >> 54) & 0x3F);
+    const int kx = static_cast<int>((key >> 27) & 0x3FFFFFF);
+    const int ky = static_cast<int>(key & 0x3FFFFFF);
+    auto covers = [&](const TileNode &n) {
+        if (n.layer != layer || n.z < kz) return false;
+        const int k = n.z - kz;
+        return (n.x >> k) == kx && (n.y >> k) == ky;
+    };
+    for (const auto &n : visible_nodes_) if (covers(n)) return true;
+    for (const auto &n : prev_nodes_) if (covers(n)) return true;
+    // An overlay tile is useful while its base tile is visible/ancestral.
+    if (layer != current_base_layer_ && current_base_layer_ >= 0) {
+        const uint64_t base_key = tile_key(current_base_layer_, kz, kx, ky);
+        if (visible_set_.find(base_key) != visible_set_.end()) return true;
+        for (const auto &n : visible_nodes_) {
+            if (n.layer != current_base_layer_ || n.z < kz) continue;
+            const int k = n.z - kz;
+            if ((n.x >> k) == kx && (n.y >> k) == ky) return true;
+        }
+    }
+    return false;
+}
 
 void EarthRenderer::pump_uploads(double budget_seconds) {
     diag::ProfileScope scope("pump_uploads_inner");
@@ -1361,6 +1432,12 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         }
         const double upload_ms = (platform::monotonic_seconds() - t_upload) * 1000.0;
         diag::upload(upload_ms, upload_queue_.size());
+        if (slot.texture.id == 0) {
+            // A failed create used to enter tiles_ with id 0, and the tile
+            // shader sampled the default texture: an opaque black square.
+            failed_[item.token] = platform::monotonic_seconds() + 2.0;
+            continue;
+        }
         if (upload_ms > 30.0) {
             upload_pause_until_ = platform::monotonic_seconds() + 0.75;
             diag::pause();

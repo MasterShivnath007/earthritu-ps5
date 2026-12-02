@@ -517,6 +517,7 @@ void App::draw_pressure_overlay() {
     diag::ProfileScope scope("pressure_overlay");
     const WeatherGrid &g = earth_.weather_grid();
     if (settings_.weather_layer != 2 || !g.valid) return;
+    if (label_fade_ < 0.01f) return;
     const float weather_radius =
         static_cast<float>(kEarthRadius) + std::max(0.0f, earth_.weather_offset());
     const float vw = ui_.virtual_width();
@@ -593,11 +594,15 @@ void App::draw_pressure_overlay() {
         char value[8];
         std::snprintf(value, sizeof(value), "%.0f", c.value);
         const float w = ui_.text_width(ui_.font_display_bold(), 26.0f, letter);
-        ui_.text_shadowed(style(ui_.font_display_bold(), 26.0f, hex(0xFFFFFF, 0.96f), 0),
-                          letter, sx - w * 0.5f, sy - 42.0f, hex(0x000000, 0.70f));
+        ui_.text_shadowed(style(ui_.font_display_bold(), 26.0f,
+                                hex(0xFFFFFF, 0.96f * label_fade_), 0),
+                          letter, sx - w * 0.5f, sy - 42.0f,
+                          hex(0x000000, 0.70f * label_fade_));
         const float vw2 = ui_.text_width(ui_.font_ui(), 13.5f, value);
-        ui_.text_shadowed(style(ui_.font_ui(), 13.5f, hex(0xFFFFFF, 0.95f), 0), value,
-                          sx - vw2 * 0.5f, sy - 14.0f, hex(0x000000, 0.65f));
+        ui_.text_shadowed(style(ui_.font_ui(), 13.5f,
+                                hex(0xFFFFFF, 0.95f * label_fade_), 0), value,
+                          sx - vw2 * 0.5f, sy - 14.0f,
+                          hex(0x000000, 0.65f * label_fade_));
         ++drawn;
     }
     // The isobar interval this overlay labels at: the same count-based rule the
@@ -856,9 +861,12 @@ void App::draw_pressure_overlay() {
         cg = to_srgb(cg);
         cb = to_srgb(cb);
         const float tw3 = ui_.text_width(ui_.font_semibold(), 11.0f, text);
-        ui_.quad_rotated(sx, sy, tw3 + 7.0f, 13.5f, angle, gfx::Color{cr, cg, cb, 1.0f});
-        TextStyle shadow = style(ui_.font_semibold(), 11.0f, hex(0x000000, 0.48f), 0);
-        TextStyle label_style = style(ui_.font_semibold(), 11.0f, hex(0xFFFFFF, 0.98f), 0);
+        ui_.quad_rotated(sx, sy, tw3 + 7.0f, 13.5f, angle,
+                         gfx::Color{cr, cg, cb, label_fade_});
+        TextStyle shadow = style(ui_.font_semibold(), 11.0f,
+                                 hex(0x000000, 0.48f * label_fade_), 0);
+        TextStyle label_style = style(ui_.font_semibold(), 11.0f,
+                                      hex(0xFFFFFF, 0.98f * label_fade_), 0);
         ui_.text_rotated(shadow, text, sx + 0.8f, sy + 1.0f, angle);
         ui_.text_rotated(label_style, text, sx, sy, angle);
         ++labels;
@@ -944,6 +952,10 @@ void App::draw_temperature_legend() {
 void App::draw_city_labels() {
     diag::ProfileScope scope("city_labels");
     if (!settings_.labels) return;
+    // P4: labels are not allowed to touch the first zoom.  They fade back in
+    // only after the camera has been still for ~120 ms; the label set itself
+    // is unchanged and already prepared.
+    if (label_fade_ < 0.01f) return;
     const float height = static_cast<float>(camera_.height);
     const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
     const float half_lon = half_lat * 1.9f;
@@ -990,10 +1002,10 @@ void App::draw_city_labels() {
             if (!free_space(box)) continue;
             used.push_back(box);
             TextStyle country_style = style(ui_.font_display_bold(), size,
-                                            ink(0.92f * country_alpha), 1);
+                                            ink(0.92f * country_alpha * label_fade_), 1);
             country_style.shadow = false;
             ui_.text_shadowed(country_style, name, sx, ly - size * 0.75f,
-                              paper(0.75f * country_alpha));
+                              paper(0.75f * country_alpha * label_fade_));
         }
     }
 
@@ -1016,14 +1028,15 @@ void App::draw_city_labels() {
             std::string label = region->name;
             for (char &c : label) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             TextStyle region_style = style(ui_.font_semibold(), 12.0f,
-                                           ink(0.72f * region_alpha), 1);
+                                           ink(0.72f * region_alpha * label_fade_), 1);
             region_style.letter_spacing = 1.6f;
             const float width = ui_.text_width(ui_.font_semibold(), 12.0f, label) +
                                 region_style.letter_spacing * static_cast<float>(label.size());
             const Rect box(sx - width * 0.5f, sy - 9, width, 20);
             if (!free_space(box)) continue;
             used.push_back(box);
-            ui_.text_shadowed(region_style, label, box.x, sy - 7, paper(0.55f * region_alpha));
+            ui_.text_shadowed(region_style, label, box.x, sy - 7,
+                              paper(0.55f * region_alpha * label_fade_));
         }
     }
 
@@ -1038,7 +1051,7 @@ void App::draw_city_labels() {
             smoothstep(water.max_h, water.max_h * 0.82f, camera_.height));
         const float fade_out = static_cast<float>(
             smoothstep(water.min_h, water.min_h * 1.25f, camera_.height));
-        const float alpha = fade_in * fade_out;
+        const float alpha = fade_in * fade_out * label_fade_;
         if (alpha < 0.03f) continue;
         const Vec3 point = latlon_to_unit(water.lat, water.lon) *
                            static_cast<float>(kEarthRadius);

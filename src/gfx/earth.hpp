@@ -37,12 +37,17 @@ struct TileStats {
 class EarthRenderer {
 public:
     bool init(const std::string &asset_dir, const std::string &data_dir);
+    void warm_up();
     void release();
 
     void set_style(MapStyle style) { style_ = style; }
     void set_basemap(int basemap) { basemap_ = basemap; }
     MapStyle style() const { return style_; }
     void set_weather_layer(int layer) { weather_layer_ = layer; }
+    // True while the user is actively zooming/panning.  Tile texture uploads
+    // pause completely: one upload can cost 80-90 ms, and the previous level,
+    // ancestors and whole-earth globe stay on screen instead.
+    void set_view_moving(bool moving) { view_moving_ = moving; }
     float isobar_step() const { return isobar_step_; }
     // The grid the weather texture was built from.  The UI labels must use
     // this copy, not the hub's partially updated grid, or they drift off the
@@ -131,6 +136,7 @@ private:
     std::string tile_cache(int layer, int z, int x, int y) const;
     static uint64_t tile_key(int layer, int z, int x, int y);
     bool tile_loaded(uint64_t key) const;
+    bool key_useful(uint64_t key) const;
 
     Shader earth_shader_;
     Shader tile_shader_;
@@ -282,6 +288,9 @@ private:
     int last_tile_z_ = -1;
     double last_height_ = -1.0;
     double last_tile_switch_ = -100.0;
+    bool view_moving_ = false;
+    double last_motion_ = 0.0;
+    int current_base_layer_ = -1;
     // Uploads pause briefly when a texture layout turns slow, so the driver's
     // one-time slow phase cannot hold the frame rate down.
     double upload_pause_until_ = 0.0;

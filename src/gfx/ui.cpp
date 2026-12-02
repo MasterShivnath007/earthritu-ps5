@@ -119,6 +119,34 @@ void Ui::prebake_labels() {
     atlas_.prebake(font_medium_, 8, 24, first, last);
 }
 
+void Ui::warm_up() {
+    prebake_labels();
+    flush_atlas();
+    begin(1, 1);
+    const struct { int font; float size; } variants[] = {
+        {font_display_bold_, 18.0f}, {font_display_bold_, 16.0f},
+        {font_semibold_, 12.0f},     {font_semibold_, 14.0f},
+        {font_ui_, 12.5f},           {font_display_bold_, 13.0f},
+        {font_semibold_, 13.5f},     {font_display_bold_, 26.0f},
+        {font_ui_, 13.5f},           {font_ui_, 11.0f},
+        {font_display_bold_, 54.0f},
+    };
+    // One batch the size of the first zoom's label pass, cycling through the
+    // fonts/sizes it uses.  The earlier 10x batch cost ~7.7 s of startup for
+    // no extra benefit; this is the same first-use work at 1/10 the cost.
+    for (int i = 0; i < 140; ++i) {
+        const auto &v = variants[i % 11];
+        TextStyle style;
+        style.font = v.font;
+        style.size = v.size;
+        style.color = Color{1, 1, 1, 1};
+        text(style, "GUANGXI HECHI 0123", static_cast<float>(i % 14) * 80.0f,
+             static_cast<float>(i / 14) * 24.0f);
+    }
+    end();
+    glFinish();
+}
+
 void Ui::flush_atlas() { atlas_.flush(); }
 
 bool Ui::load_fonts(const std::string &asset_dir) {

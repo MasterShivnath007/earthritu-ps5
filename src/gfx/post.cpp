@@ -24,6 +24,17 @@ bool PostProcessor::init(const std::string &asset_dir) {
     return true;
 }
 
+void PostProcessor::warm_up(int viewport_width, int viewport_height, float render_scale) {
+    // Compile and use the bright/blur/composite programs at 1x1, then create
+    // the real-size render targets.  The scene target is left bound; the
+    // next begin() sees the same size and reuses it.
+    begin(1, 1, 1.0f);
+    end(true, 1.18f, 0.55f);
+    glFinish();
+    begin(viewport_width, viewport_height, render_scale);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
 void PostProcessor::begin(int viewport_width, int viewport_height, float render_scale) {
     screen_w_ = std::max(1, viewport_width);
     screen_h_ = std::max(1, viewport_height);

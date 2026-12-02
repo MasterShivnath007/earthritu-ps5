@@ -242,6 +242,8 @@ private:
     float drag_x_ = 0;
     float drag_y_ = 0;
     float screen_fade_ = 1.0f;
+    double camera_still_since_ = 0.0;
+    float label_fade_ = 1.0f;
     double boot_elapsed_ = 0.0;
     double idle_seconds_ = 0.0;
     double last_save_ = 0.0;

@@ -12,6 +12,7 @@ namespace nimbus::gfx {
 class PostProcessor {
 public:
     bool init(const std::string &asset_dir);
+    void warm_up(int viewport_width, int viewport_height, float render_scale);
     void begin(int viewport_width, int viewport_height, float render_scale);
     void end(bool bloom, float exposure, float bloom_strength);
     void release();

@@ -64,6 +64,8 @@ bool App::init(const AppOptions &options) {
         std::fprintf(stderr, "nimbus: post init failed\n");
         return false;
     }
+    post_.warm_up(options_.platform.width, options_.platform.height,
+                  settings_.render_scale);
     // Warm the bloom path once: the first frame that turns bloom on used to
     // spend most of a second building the driver's shader variant.
     {
@@ -82,10 +84,12 @@ bool App::init(const AppOptions &options) {
         std::fprintf(stderr, "nimbus: ui init failed\n");
         return false;
     }
-    // Every glyph the map labels can need, baked once at load in one batch.
+    // Every glyph the map labels can need, baked once at load in one batch,
+    // then one hidden large UI batch: the console compiles the UI program and
+    // its atlas here instead of on the first zoom's label pass.
     {
         const double prebake_t0 = platform::monotonic_seconds();
-        ui_.prebake_labels();
+        ui_.warm_up();
         std::fprintf(stderr, "[boot] font prebake %.0f ms, %d glyphs, %d rows\n",
                      (platform::monotonic_seconds() - prebake_t0) * 1000.0,
                      ui_.glyph_count(), ui_.atlas_rows());
@@ -281,6 +285,27 @@ void App::apply_settings() {
 
 void App::update(const platform::Input &input, double dt) {
     if (!initialized_) return;
+    {
+        const double now_ui = platform::monotonic_seconds();
+        static const double test_zoom_start = now_ui;
+        const bool test_zoom_moving =
+            options_.test_zoom_seconds > 0.0 &&
+            (now_ui - test_zoom_start) >= options_.test_zoom_delay &&
+            (now_ui - test_zoom_start) <
+                options_.test_zoom_delay + options_.test_zoom_seconds;
+        const bool interacting =
+            input.any_input || input.pressed || input.mouse_down || input.mouse_pressed ||
+            std::fabs(input.wheel) > 0.01f || std::fabs(input.lx) > 0.08f ||
+            std::fabs(input.ly) > 0.08f || std::fabs(input.rx) > 0.08f ||
+            std::fabs(input.ry) > 0.08f || input.l2 > 0.05f || input.r2 > 0.05f ||
+            camera_.flying || test_zoom_moving;
+        if (interacting) camera_still_since_ = now_ui;
+        label_fade_ = static_cast<float>(
+            std::clamp((now_ui - camera_still_since_ - 0.12) / 0.22, 0.0, 1.0));
+        // P1 map loading pauses while the user is moving; the renderer keeps
+        // the previous level, ancestors and globe up instead of uploading.
+        earth_.set_view_moving(interacting);
+    }
     // The worker publishes a new cloud frame every hour; pick it up when it
     // changes without touching anything else.
     {

@@ -90,6 +90,7 @@ public:
     // dirty rectangle.  Per-glyph bakes during play otherwise rewrite the
     // whole atlas, which is what made a zoom stall for seconds.
     void prebake_labels();
+    void warm_up();
     void flush_atlas();
     int glyph_count() const { return atlas_.glyph_count(); }
     int atlas_rows() const { return atlas_.high_water(); }
