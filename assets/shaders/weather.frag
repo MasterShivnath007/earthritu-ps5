@@ -47,6 +47,13 @@ uniform sampler2D uDemCoarse;  // 0.6 deg model-scale mean, metres
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
 uniform float uPressureLayer;
+// Inline isobar labels, zoom.earth style: up to 8 rotated rects in scene
+// pixels (gl_FragCoord space, origin bottom-left).  The isobar line is
+// interrupted inside each rect, so the value reads as part of the line:
+// -------- 1016 -------- rather than a box sitting next to it.
+uniform int uIsobarLabelCount;
+uniform vec4 uIsobarLabelRect[8];   // cx, cy, half-width, half-height (scene px)
+uniform vec2 uIsobarLabelRot[8];    // cos(angle), sin(angle) of the text run
 uniform float uPressureDebug;   // 1 = paint the field magenta, for coverage tests
 uniform vec3 uSunDir;
 uniform float uTime;
@@ -458,6 +465,23 @@ void main() {
         float d = abs(fract((value - lo) / step_hpa + 0.5) - 0.5) * step_hpa;
         float w = max(fwidth(value) * 1.1, 0.02);
         float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
+        // Break the line where a label sits.  The rects arrive already
+        // converted to this framebuffer's pixel space with y flipped, and the
+        // rotation is the text run's angle, so one rotated-rect test per
+        // label is all the cost there is - at most 8 iterations.
+        if (uIsobarLabelCount > 0) {
+            vec2 lp = gl_FragCoord.xy;
+            for (int li = 0; li < 8; ++li) {
+                if (li >= uIsobarLabelCount) break;
+                vec2 dl = lp - uIsobarLabelRect[li].xy;
+                float ru = dl.x * uIsobarLabelRot[li].x - dl.y * uIsobarLabelRot[li].y;
+                float rv = -dl.x * uIsobarLabelRot[li].y - dl.y * uIsobarLabelRot[li].x;
+                if (abs(ru) < uIsobarLabelRect[li].z && abs(rv) < uIsobarLabelRect[li].w) {
+                    line = 0.0;
+                    break;
+                }
+            }
+        }
         // No dark halo: it printed a grey band along every isobar over the
         // pale terrain map, which read as dirt around the lines.
         color = mix(color, vec3(1.0), line * uContourAlpha);

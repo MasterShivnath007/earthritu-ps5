@@ -1213,6 +1213,7 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
         }
     }
     diag::event("gfs pressure apply");
+    gfs_pressure_tex_ = rgba;  // the labels sample the same bytes the shader does
     earth.set_global_pressure(std::move(rgba), w, h);
     diag::event("gfs pressure applied");
     std::fprintf(stderr, "[weather] GFS pressure texture applied (0.25 deg)\n");

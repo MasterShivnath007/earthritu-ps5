@@ -1443,6 +1443,10 @@ void App::render() {
         diag::ProfileScope scope("post_begin");
         post_.begin(window_w, window_h, render_scale);
     }
+    // Isobar label gaps must reach the renderer before the pressure pass
+    // draws: the shader breaks the contour inside each label rect.
+    update_pressure_labels(static_cast<float>(window_h) / 1080.0f, render_scale,
+                           post_.scene_width(), post_.scene_height());
     const double t_post_begin = platform::monotonic_seconds();
     {
         diag::ProfileScope scope("sky_render");

@@ -26,6 +26,8 @@ public:
     void set_vec3(const char *name, float x, float y, float z);
     void set_vec4(const char *name, float x, float y, float z, float w);
     void set_mat4(const char *name, const float *matrix);
+    void set_vec2_array(const char *name, const float *values, int count);
+    void set_vec4_array(const char *name, const float *values, int count);
     GLuint id() const { return program_; }
     bool valid() const { return program_ != 0; }
 

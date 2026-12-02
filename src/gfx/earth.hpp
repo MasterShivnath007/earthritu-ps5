@@ -44,6 +44,11 @@ public:
     void set_basemap(int basemap) { basemap_ = basemap; }
     MapStyle style() const { return style_; }
     void set_weather_layer(int layer) { weather_layer_ = layer; }
+    // Inline isobar label gaps, in scene framebuffer pixels (gl_FragCoord
+    // space, y up).  rects = cx,cy,half-w,half-h per label; rots = cos,sin of
+    // the text angle per label.  Call before render(); the pressure pass
+    // uploads them and the isobar breaks inside each rect.
+    void set_isobar_gaps(const float *rects, const float *rots, int count);
     // True while the user is actively zooming/panning.  Tile texture uploads
     // pause completely: one upload can cost 80-90 ms, and the previous level,
     // ancestors and whole-earth globe stay on screen instead.
@@ -286,6 +291,10 @@ private:
     double prev_until_ = 0.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
+    static constexpr int kMaxIsobarGaps = 8;
+    float isobar_gap_rect_[kMaxIsobarGaps * 4] = {};
+    float isobar_gap_rot_[kMaxIsobarGaps * 2] = {};
+    int isobar_gap_count_ = 0;
     double last_height_ = -1.0;
     double last_tile_switch_ = -100.0;
     bool view_moving_ = false;

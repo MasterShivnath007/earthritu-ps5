@@ -171,6 +171,10 @@ private:
     void draw_rain_legend();
     void draw_pressure_legend();
     void draw_pressure_overlay();
+    // Runs before earth_.render(): projects the cached isobar anchors, computes
+    // the label gap rects in scene pixels and hands them to the renderer so the
+    // pressure pass breaks the contour lines where the text will sit.
+    void update_pressure_labels(float ui_scale, float render_scale, int scene_w, int scene_h);
     void draw_image(const gfx::Texture2D &texture, float x, float y, float w, float h,
                     float alpha, float radius = 0.0f,
                     const gfx::Color &border = gfx::Color{0, 0, 0, 0},
@@ -244,6 +248,17 @@ private:
     float screen_fade_ = 1.0f;
     double camera_still_since_ = 0.0;
     float label_fade_ = 1.0f;
+    // Pressure screen: label anchors are cached in geographic space; only the
+    // projection and the gap rects are recomputed per frame.
+    struct PressureLabelScreen {
+        float sx, sy, angle, hw, hh, value;
+    };
+    struct PressureCentreScreen {
+        float sx, sy, value;
+        bool high;
+    };
+    std::vector<PressureLabelScreen> pressure_screen_;
+    std::vector<PressureCentreScreen> pressure_centres_screen_;
     double boot_elapsed_ = 0.0;
     double idle_seconds_ = 0.0;
     double last_save_ = 0.0;

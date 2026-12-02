@@ -107,6 +107,16 @@ void Shader::set_vec3(const char *name, float x, float y, float z) {
 void Shader::set_vec4(const char *name, float x, float y, float z, float w) {
     glUniform4f(uniform(name), x, y, z, w);
 }
+void Shader::set_vec2_array(const char *name, const float *values, int count) {
+    if (program_ == 0 || count <= 0) return;
+    glUniform2fv(uniform(name), count, values);
+}
+
+void Shader::set_vec4_array(const char *name, const float *values, int count) {
+    if (program_ == 0 || count <= 0) return;
+    glUniform4fv(uniform(name), count, values);
+}
+
 void Shader::set_mat4(const char *name, const float *matrix) {
     glUniformMatrix4fv(uniform(name), 1, GL_FALSE, matrix);
 }

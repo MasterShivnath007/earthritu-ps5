@@ -521,6 +521,14 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
     return true;
 }
 
+void EarthRenderer::set_isobar_gaps(const float *rects, const float *rots, int count) {
+    isobar_gap_count_ = std::clamp(count, 0, kMaxIsobarGaps);
+    for (int i = 0; i < isobar_gap_count_; ++i) {
+        for (int k = 0; k < 4; ++k) isobar_gap_rect_[i * 4 + k] = rects[i * 4 + k];
+        for (int k = 0; k < 2; ++k) isobar_gap_rot_[i * 2 + k] = rots[i * 2 + k];
+    }
+}
+
 void EarthRenderer::warm_up() {
     if (!weather_shader_.valid() &&
         !weather_shader_.build_from_files("weather", asset_dir_ + "/shaders/earth.vert",
@@ -1807,6 +1815,11 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     }
     isobar_step_ = iso_step_global;
     weather_shader_.set_float("uContourStep", iso_step_global);
+    weather_shader_.set_int("uIsobarLabelCount", isobar_gap_count_);
+    if (isobar_gap_count_ > 0) {
+        weather_shader_.set_vec4_array("uIsobarLabelRect", isobar_gap_rect_, isobar_gap_count_);
+        weather_shader_.set_vec2_array("uIsobarLabelRot", isobar_gap_rot_, isobar_gap_count_);
+    }
     {
         static float last_step = -1.0f;
         if (std::fabs(last_step - iso_step_global) > 0.01f) {
