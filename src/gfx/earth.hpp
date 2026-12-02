@@ -72,7 +72,10 @@ public:
     void set_cloud_image_meteosat(std::vector<uint8_t> pixels, int width, int height);
     void set_global_cloud(std::vector<uint8_t> pixels, int width, int height);
     void set_global_temp(std::vector<uint8_t> pixels, int width, int height);
-    void set_global_pressure(std::vector<uint8_t> pixels, int width, int height);
+    void set_global_pressure(const std::vector<float> &hpa, int width, int height);
+    // True when the 0.25 degree MSLP field is the one on screen, so the label
+    // pass can model the same pass the shader runs.
+    bool pressure_hi_res() const { return pressure_hi_res_; }
     void load_coast_sdf();
     void load_elevation();
     // Hourly cloud frame published by the worker: one global field, no discs.
@@ -170,6 +173,8 @@ private:
     Texture2D global_rain_tex_;
     Texture2D global_temp_tex_;
     Texture2D global_pressure_tex_;
+    bool pressure_hi_res_ = false;
+    int pressure_precision_ = 0;   // 0 unprobed, 16 unorm, 15 half float, 8 byte
     Texture2D coast_sdf_tex_;
     Texture2D dem_tex_;        // 0.2 degree global elevation, sqrt-encoded R8
     Texture2D dem_coarse_tex_; // 0.6 degree model-scale mean, sqrt-encoded R8
@@ -291,7 +296,7 @@ private:
     double prev_until_ = 0.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
-    static constexpr int kMaxIsobarGaps = 16;
+    static constexpr int kMaxIsobarGaps = 48;
     float isobar_gap_rect_[kMaxIsobarGaps * 4] = {};
     float isobar_gap_rot_[kMaxIsobarGaps * 2] = {};
     int isobar_gap_count_ = 0;

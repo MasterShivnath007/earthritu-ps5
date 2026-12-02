@@ -128,7 +128,7 @@ float WeatherGrid::sample(double lat, double lon,
 }
 
 // A 1-degree synoptic field carries a little cell-scale noise, and drawn at
-// city zoom that noise is what makes an isobar wander in little steps.  Two
+// city zoom that noise is what makes an isobar wander in little steps.  Three
 // passes of a separable 1-2-1 kernel remove it without touching the systems.
 void WeatherGrid::smooth_pressure() {
     auto metric = [&]() {
@@ -151,7 +151,7 @@ void WeatherGrid::smooth_pressure() {
     // than that overflows here, which is why the app died the moment the
     // temperature refresh landed.
     static std::vector<float> tmp(static_cast<size_t>(kRows) * kCols);
-    for (int pass = 0; pass < 2; ++pass) {
+    for (int pass = 0; pass < 3; ++pass) {
         for (int r = 0; r < kRows; ++r) {
             for (int c = 0; c < kCols; ++c) {
                 const int cl = c == 0 ? kCols - 1 : c - 1;

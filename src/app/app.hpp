@@ -259,6 +259,9 @@ private:
     };
     std::vector<PressureLabelScreen> pressure_screen_;
     std::vector<PressureCentreScreen> pressure_centres_screen_;
+    // Screen boxes claimed by city, region, water and country labels this frame:
+    // the isobar labels stay out of them.
+    std::vector<gfx::Rect> place_boxes_;
     double boot_elapsed_ = 0.0;
     double idle_seconds_ = 0.0;
     double last_save_ = 0.0;

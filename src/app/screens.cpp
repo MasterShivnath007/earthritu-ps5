@@ -525,8 +525,10 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     // Isobars are drawn from the 0.25 degree GFS texture when it has arrived
     // (Catmull-Rom pass), otherwise from the 720x360 grid texture (bilinear
     // fallback).  The label sampler below models whichever pass is active.
-    const auto &tex = hub_.gfs_pressure_texture();
-    const bool hi_res = tex.size() == 1440ull * 720ull;
+    const auto &tex = hub_.gfs_pressure_values();
+    // Follow the pass the shader is actually drawing: the 0.25 degree field
+    // only when the renderer took it, otherwise the 720x360 grid texture.
+    const bool hi_res = earth_.pressure_hi_res() && tex.size() == 1440ull * 720ull;
     // The weather shell sits above the surface; project anchors at that
     // radius or the label lands inland of its contour by the shell parallax.
     const double h = std::max(1.0, static_cast<double>(camera_.height));
@@ -545,8 +547,7 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
             auto texel = [&](int xx, int yy) -> float {
                 xx = ((xx % 1440) + 1440) % 1440;
                 yy = std::clamp(yy, 0, 719);
-                return 880.0f +
-                       tex[static_cast<size_t>(yy) * 1440 + xx] * (180.0f / 255.0f);
+                return tex[static_cast<size_t>(yy) * 1440 + xx];
             };
             const float x = (lon + 180.0f) * 4.0f - 0.5f;
             const float y = (90.0f - lat) * 4.0f - 0.5f;
@@ -642,15 +643,35 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
             w0 = ((p1.y - p2.y) * (px - p2.x) + (p2.x - p1.x) * (py - p2.y)) / den;
             w1 = ((p2.y - p0.y) * (px - p2.x) + (p0.x - p2.x) * (py - p2.y)) / den;
             w2 = 1.0f - w0 - w1;
-            return w0 >= -0.02f && w0 <= 1.02f && w1 >= -0.02f && w1 <= 1.02f &&
-                   w2 >= -0.02f && w2 <= 1.02f;
+            // Strict containment: the two halves of a quad share a diagonal and
+            // the GPU hands each pixel to exactly one of them.  The old 2 %
+            // slack let a point just outside triangle ABC "pass" for ABC, and
+            // the UV was then extrapolated from the wrong triangle - worth
+            // ~0.04 hPa, which is 15 px of contour at city zoom.  That was the
+            // rare label that sat a whole text height off its line.
+            return w0 >= -0.0005f && w0 <= 1.0005f && w1 >= -0.0005f && w1 <= 1.0005f &&
+                   w2 >= -0.0005f && w2 <= 1.0005f;
         };
         float w0 = 0.0f, w1 = 0.0f, w2 = 0.0f;
         const Corner *t0 = nullptr, *t1 = nullptr, *t2 = nullptr;
         const Corner &A = corner[0], &B = corner[2], &C = corner[3], &D = corner[1];
         if (bary(A, B, C, w0, w1, w2)) { t0 = &A; t1 = &B; t2 = &C; }
         else if (bary(A, C, D, w0, w1, w2)) { t0 = &A; t1 = &C; t2 = &D; }
-        else { t0 = &A; t1 = &B; t2 = &C; bary(A, B, C, w0, w1, w2); }
+        else {
+            // Outside both halves (only possible for a degenerate screen quad):
+            // take whichever triangle is closest and extrapolate from it.
+            float bw0 = 0, bw1 = 0, bw2 = 0;
+            bary(A, B, C, bw0, bw1, bw2);
+            const float miss_abc = std::min({bw0, bw1, bw2});
+            bary(A, C, D, w0, w1, w2);
+            const float miss_acd = std::min({w0, w1, w2});
+            if (miss_abc > miss_acd) {
+                t0 = &A; t1 = &B; t2 = &C;
+                w0 = bw0; w1 = bw1; w2 = bw2;
+            } else {
+                t0 = &A; t1 = &C; t2 = &D;
+            }
+        }
         const float u = w0 * t0->u + w1 * t1->u + w2 * t2->u;
         const float v = w0 * t0->v + w1 * t1->v + w2 * t2->v;
         return tex_sample((0.5f - v) * 180.0f, (u - 0.5f) * 360.0f);
@@ -722,176 +743,404 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     }
 
     // --- anchors: fixed in geographic space, rebuilt only when the data,
-    // interval, 5-degree band or 30-degree sector changes.  Each anchor keeps
-    // two points marched along the contour either side of it: the label angle
-    // is the chord between them, so it follows the line's real direction
-    // instead of the noisy 8-bit gradient, and bends can be rejected.
+    // interval, 7-degree band or 10-degree sector changes.
+    //
+    // A seed is a crossing of the contour on the field the shader samples, not
+    // on the 1 degree grid: those two contours differ by up to half a degree,
+    // which is exactly why labels used to sit beside the line.  The seed is then
+    // Newton-snapped onto the rasterizer-faithful field, and two points marched
+    // +-0.4 degrees along the line give the label its angle (a chord, not the
+    // noisy instantaneous gradient) and let a bend be rejected.
     const float lo = g.pressure_min;
     const float hi = g.pressure_max;
     float interval = earth_.isobar_step();
     if (!(interval > 0.01f)) interval = 4.0f;
-    struct LabelPt { float alat, alon, blat, blon, value; };
+    struct LabelPt { float lat, lon, alat, alon, blat, blon, value; };
     static std::vector<LabelPt> label_pts;
     static float cached_interval = -1.0f;
     static double cached_stamp = -1.0;
     static int cached_band = -999;
     static int cached_sector = -999;
-    const int band = static_cast<int>(std::floor(camera_.lat / 5.0));
-    const int sector = static_cast<int>(std::floor(wrap_longitude(camera_.lon) / 30.0));
+    static int cached_generation = -1;
+    static int cached_height = -1;
+    // Anchor cache: rebuilt when the camera crosses a 7 x 10 degree cell, when
+    // the zoom changes by ~40 %, when the interval changes, or when the 0.25
+    // degree field replaces the coarse grid (which moves every contour).  The
+    // scan window is the ground the screen actually covers, so the labels are
+    // spread over the view instead of being spent on ground that is off screen.
+    const int band = static_cast<int>(std::floor(camera_.lat / 7.0));
+    const int sector = static_cast<int>(std::floor(wrap_longitude(camera_.lon) / 10.0));
+    const int generation = hub_.gfs_pressure_generation() * 2 + (hi_res ? 1 : 0);
+    const int height_key =
+        static_cast<int>(std::floor(std::log2(std::max(200.0, static_cast<double>(camera_.height))) * 2.0));
+    // Ground footprint of the screen: solve the perspective relation
+    // tan(theta) = R sin(a) / ((R + h) - R cos(a)) for the angular offset that
+    // lands on the edge of the frame, once for the vertical half-angle and once
+    // for the horizontal one.  The anchor scan and the label metrics both need
+    // the px -> degree scale, at every zoom.
+    auto ground_half = [&](double tan_half) {
+        const double R = static_cast<double>(kEarthRadius);
+        const double h = std::max(1.0, static_cast<double>(camera_.height));
+        double a = std::min(0.6, tan_half * h / R);
+        for (int it = 0; it < 10; ++it) {
+            const double num = R * std::sin(a);
+            const double den = (R + h) - R * std::cos(a);
+            const double f = num / den - tan_half;
+            const double df = (R * std::cos(a) * den - num * R * std::sin(a)) / (den * den);
+            if (std::fabs(df) < 1e-12) break;
+            a = std::clamp(a - f / df, 1e-4, 1.55);
+        }
+        return a * 180.0 / kPi;
+    };
+    const float cam_lat = static_cast<float>(camera_.lat);
+    const float half_v = static_cast<float>(ground_half(camera_.tan_half_fov) * 1.12);
+    const float half_h = static_cast<float>(
+        ground_half(camera_.tan_half_fov * static_cast<double>(vw) / std::max(1.0f, vh)) * 1.12);
+    // px -> degrees at this zoom: the label's own width sets the march
+    // distance, so the chord is the direction the text runs and the bend test
+    // measures the contour across the label, not across a fixed number of
+    // degrees that means 6 px at one zoom and 60 at another.
+    const float ppv = 2.0f * half_v / std::max(1.0f, static_cast<float>(vh));
+    const float pph = 2.0f * half_h / std::max(1.0f, static_cast<float>(vw));
     const double stamp = g.updated_unix;
     if (std::fabs(interval - cached_interval) > 0.01f || stamp != cached_stamp ||
-        band != cached_band || sector != cached_sector) {
+        band != cached_band || sector != cached_sector || generation != cached_generation ||
+        height_key != cached_height) {
         cached_interval = interval;
         cached_stamp = stamp;
         cached_band = band;
         cached_sector = sector;
+        cached_generation = generation;
+        cached_height = height_key;
         label_pts.clear();
-        // Pull a marched point back onto the value-m contour.
-        auto reproject = [&](float &la, float &lo2, float m) {
-            for (int it = 0; it < 3; ++it) {
-                const float eps = 0.1f;
+        // Pull a point back onto the value-m contour of the field on screen.
+        // 0.08 x interval is 0.4 hPa at the usual 5 hPa step: under a fifth of
+        // a line width on screen, so the text sits in the line's own gap.
+        const float settle = 0.08f * interval;
+        auto snap = [&](float &la, float &lo2, float m) -> bool {
+            for (int it = 0; it < 6; ++it) {
+                // Finite-difference step tied to the screen: at city zoom
+                // 0.05 degrees is 20 px, which measures the gradient across an
+                // elbow and sends the Newton step sideways.
+                const float eps = std::clamp(2.0f * pph, 0.002f, 0.05f);
                 const float v = raster_value(la, lo2);
                 const float dv_lat =
-                    (raster_value(la + eps, lo2) - raster_value(la - eps, lo2)) /
-                    (2.0f * eps);
+                    (raster_value(la + eps, lo2) - raster_value(la - eps, lo2)) / (2.0f * eps);
                 const float dv_lon =
-                    (raster_value(la, lo2 + eps) - raster_value(la, lo2 - eps)) /
-                    (2.0f * eps);
+                    (raster_value(la, lo2 + eps) - raster_value(la, lo2 - eps)) / (2.0f * eps);
                 const float g2 = dv_lat * dv_lat + dv_lon * dv_lon;
                 if (g2 < 1e-6f) return false;
-                la = std::clamp(la - (v - m) * dv_lat / g2, -89.0f, 89.0f);
-                lo2 = wrap_longitude(lo2 - (v - m) * dv_lon / g2);
+                const float step_lat = (v - m) * dv_lat / g2;
+                const float step_lon = (v - m) * dv_lon / g2;
+                la = std::clamp(la - step_lat, -89.0f, 89.0f);
+                lo2 = wrap_longitude(lo2 - step_lon);
+                if (std::fabs(step_lat) < 0.002f && std::fabs(step_lon) < 0.002f) break;
             }
-            return std::fabs(raster_value(la, lo2) - m) < 0.35f * interval;
+            return std::fabs(raster_value(la, lo2) - m) < settle;
         };
-        const int row_south = std::max(1, static_cast<int>((band * 5.0 - g.lat0) / g.dlat));
-        const int row_north =
-            std::min(WeatherGrid::kRows - 2, row_south + static_cast<int>(30.0 / g.dlat));
-        for (float m = lo; m <= hi && label_pts.size() < 48; m += interval) {
-            // Up to three crossings per contour, spaced along the line: a long
-            // isobar carries the value several times so it reads anywhere.
-            int added = 0;
-            const int col_lo = ((sector * 30 + 180) / g.dlon);
-            for (int row = row_south; row <= row_north && added < 3; ++row) {
-                for (int ci = 0; ci < static_cast<int>(30.0 / g.dlon) && added < 3; ++ci) {
-                    const int col = (col_lo + ci) % WeatherGrid::kCols;
-                    const float here = g.pressure[row][col];
-                    const float south = g.pressure[row - 1][col];
-                    bool found = false;
+        const float lat_lo = std::max(-84.0f, cam_lat - half_v);
+        const float lat_hi = std::min(84.0f, cam_lat + half_v);
+        std::vector<LabelPt> candidates;
+        int n_cross = 0, n_far = 0, n_snap = 0, n_branch = 0, n_grad = 0, n_march = 0;
+        int n_bend = 0, n_straight = 0, n_clear = 0, n_sides = 0;
+        for (float m = lo; m <= hi; m += interval) {
+            candidates.clear();
+            for (float slat = lat_lo; slat < lat_hi; slat += 1.0f) {
+                for (float slon = -half_h; slon < half_h; slon += 1.0f) {
+                    const float lon0 = wrap_longitude(camera_.lon + slon);
+                    const float v0 = tex_sample(slat, lon0);
+                    const float v_e = tex_sample(slat, wrap_longitude(lon0 + 1.0f));
+                    const float v_n = tex_sample(slat + 1.0f, lon0);
                     float lat = 0.0f, lon = 0.0f;
-                    if ((south < m && here >= m) || (south >= m && here < m)) {
-                        const float denom = here - south;
-                        const float t = std::fabs(denom) > 1e-5f ? (m - south) / denom : 0.5f;
-                        lat = static_cast<float>(g.lat0 + g.dlat * (row - 1 + t));
-                        lon = static_cast<float>(g.lon0 + g.dlon * col);
+                    bool found = false;
+                    const bool east = (v0 < m && v_e >= m) || (v0 >= m && v_e < m);
+                    const bool north = (v0 < m && v_n >= m) || (v0 >= m && v_n < m);
+                    if (east && std::fabs(v_e - v0) > 1e-4f) {
+                        lat = slat;
+                        lon = lon0 + (m - v0) / (v_e - v0);
                         found = true;
-                    } else {
-                        const int west_col = (col - 1 + WeatherGrid::kCols) % WeatherGrid::kCols;
-                        const float west = g.pressure[row][west_col];
-                        if ((west < m && here >= m) || (west >= m && here < m)) {
-                            const float denom = here - west;
-                            const float t = std::fabs(denom) > 1e-5f ? (m - west) / denom : 0.5f;
-                            lat = static_cast<float>(g.lat0 + g.dlat * row);
-                            lon = static_cast<float>(g.lon0 + g.dlon * (col - 1 + t));
-                            found = true;
-                        }
+                    } else if (north && std::fabs(v_n - v0) > 1e-4f) {
+                        lat = slat + (m - v0) / (v_n - v0);
+                        lon = lon0;
+                        found = true;
                     }
                     if (!found) continue;
+                    ++n_cross;
+                    // Labels repeat along the same line every ~1.5 x 2.5
+                    // degrees; a different line only has to clear a much
+                    // smaller gap, because the screen-space spacing check
+                    // handles crowding between neighbouring isobars.
                     bool far = true;
-                    for (const auto &q : label_pts) {
-                        const float dlat = std::fabs(q.alat - lat);
-                        const float dlon = std::fabs(wrap_longitude(q.alon - lon));
-                        if (dlat < 4.0f && dlon < 6.0f) { far = false; break; }
-                    }
-                    if (!far) continue;
-                    // Newton onto the rasterizer-faithful field.
-                    {
-                        for (int iteration = 0; iteration < 3; ++iteration) {
-                            const float eps = 0.1f;
-                            const float v = raster_value(lat, lon);
-                            const float dv_lat =
-                                (raster_value(lat + eps, lon) - raster_value(lat - eps, lon)) /
-                                (2.0f * eps);
-                            const float dv_lon =
-                                (raster_value(lat, lon + eps) - raster_value(lat, lon - eps)) /
-                                (2.0f * eps);
-                            const float grad2 = dv_lat * dv_lat + dv_lon * dv_lon;
-                            if (grad2 < 1e-6f) break;
-                            lat = std::clamp(lat - (v - m) * dv_lat / grad2, -89.0f, 89.0f);
-                            lon = wrap_longitude(lon - (v - m) * dv_lon / grad2);
+                    for (const auto &q : candidates) {
+                        const bool same = std::fabs(q.value - m) < 0.01f;
+                        const float dlat = std::fabs(q.lat - lat);
+                        const float dlon = std::fabs(wrap_longitude(q.lon - lon));
+                        // Supply is cheap, drawing is what has to be spaced:
+                        // the screen-space check below is the one that keeps
+                        // labels apart, so the build-time rule only has to stop
+                        // two labels landing on the same spot of the same line.
+                        const float lat_gap = same ? 0.4f : 0.3f;
+                        const float lon_gap = same ? 0.6f : 0.5f;
+                        if (dlat < lat_gap && dlon < lon_gap) {
+                            far = false;
+                            break;
                         }
                     }
-                    // March ~0.5 degrees each way along the local tangent and
-                    // project those points back onto the contour.  Their chord
-                    // is the label direction; the bend is rejected if the two
-                    // halves disagree, which is what put labels across bends.
-                    const float eps = 0.1f;
+                    if (!far) { ++n_far; continue; }
+                    if (!snap(lat, lon, m)) { ++n_snap; continue; }
+                    // The snap must not carry the anchor onto a different
+                    // branch of the same contour.
+                    if (std::fabs(lat - slat) > 1.6f || std::fabs(lon - lon0) > 1.6f) { ++n_branch; continue; }
+                    // Tangent from the field, then the two marched points.
+                    const float eps = std::clamp(2.0f * pph, 0.002f, 0.05f);
                     const float dv_lat =
                         (raster_value(lat + eps, lon) - raster_value(lat - eps, lon)) /
                         (2.0f * eps);
                     const float dv_lon =
                         (raster_value(lat, lon + eps) - raster_value(lat, lon - eps)) /
                         (2.0f * eps);
-                    float ty = -dv_lon, tx = dv_lat;
-                    const float tlen = std::max(0.0001f, std::sqrt(tx * tx + ty * ty));
-                    tx /= tlen;
-                    ty /= tlen;
-                    float alat = std::clamp(lat + ty * 0.5f, -89.0f, 89.0f);
-                    float alon = wrap_longitude(lon + tx * 0.5f);
-                    float blat = std::clamp(lat - ty * 0.5f, -89.0f, 89.0f);
-                    float blon = wrap_longitude(lon - tx * 0.5f);
-                    if (!reproject(alat, alon, m) || !reproject(blat, blon, m)) continue;
-                    // Both halves should head in opposite directions; a sharp
-                    // bend makes them fold and the label would look rotated
-                    // across the line.
-                    const float h1_lat = alat - lat;
-                    const float h1_lon = wrap_longitude(alon - lon) * std::cos(lat * kDeg);
-                    const float h2_lat = lat - blat;
-                    const float h2_lon = wrap_longitude(lon - blon) * std::cos(lat * kDeg);
-                    const float h1l = std::max(1e-4f, std::sqrt(h1_lat * h1_lat + h1_lon * h1_lon));
-                    const float h2l = std::max(1e-4f, std::sqrt(h2_lat * h2_lat + h2_lon * h2_lon));
-                    const float dot = (h1_lat * h2_lat + h1_lon * h2_lon) / (h1l * h2l);
-                    if (dot < 0.82f) continue;  // > ~35 degree bend
-                    label_pts.push_back({alat, alon, blat, blon, m});
-                    ++added;
-                    if (label_pts.size() >= 48) break;
+                    const float gl = std::sqrt(dv_lat * dv_lat + dv_lon * dv_lon);
+                    // Off-contour distance in screen pixels.  A value tolerance
+                    // in hPa is meaningless across zooms: 0.4 hPa is 300 px at
+                    // city zoom and 4 px from orbit, which is why one label
+                    // could float a whole text height off its line.
+                    {
+                        const float v_here = raster_value(lat, lon);
+                        const float err_px =
+                            std::fabs(v_here - m) / std::max(0.02f, gl) / std::max(1e-5f, ppv);
+                        if (err_px > 1.2f) { ++n_snap; continue; }
+                    }
+                    // A dead-flat field has no direction to march along and no
+                    // honest contour; anything above this draws a crisp line,
+                    // because the stroke width is fixed in pixels and the field
+                    // is 16 bit.
+                    if (gl < 0.06f) { ++n_grad; continue; }
+                    // Near the limb the surface is compressed three or four to
+                    // one: the contour is a smear and no label reads there.
+                    {
+                        const Vec3 nrm = latlon_to_unit(lat, lon);
+                        const Vec3 to_eye =
+                            camera_.eye - nrm * static_cast<float>(kEarthRadius);
+                        const float cos_view = nrm.dot(to_eye) / std::max(1e-4f, to_eye.length());
+                        if (cos_view < 0.34f) { ++n_grad; continue; }   // > 70 deg off nadir
+                    }
+                    float ty = -dv_lon / gl, tx = dv_lat / gl;
+                    const float cs = std::max(0.2f, static_cast<float>(std::cos(lat * kDeg)));
+                    bool ok = false;
+                    float ca_lat = 0, ca_lon = 0, cb_lat = 0, cb_lon = 0;
+                    char tbuf[16];
+                    std::snprintf(tbuf, sizeof(tbuf), "%.0f", m);
+                    const float half_w =
+                        ui_.text_width(ui_.font_semibold(), 14.5f, tbuf) * 0.5f + 9.0f;
+                    const float reach_full = std::clamp(half_w * pph, 0.12f, 1.1f);
+                    for (float reach : {reach_full, reach_full * 0.6f}) {
+                        float alat = std::clamp(lat + ty * reach, -89.0f, 89.0f);
+                        float alon = wrap_longitude(lon + tx * reach / cs);
+                        float blat = std::clamp(lat - ty * reach, -89.0f, 89.0f);
+                        float blon = wrap_longitude(lon - tx * reach / cs);
+                        if (!snap(alat, alon, m) || !snap(blat, blon, m)) { ++n_snap; continue; }
+                        // Newton near an elbow slides the marched point back
+                        // onto the corner instead of along the arm, which made
+                        // a right-angle bend look like a straight section and
+                        // put the label inside the elbow.  Both points must have
+                        // travelled most of the way out.
+                        {
+                            const float ta_lat = alat - lat;
+                            const float ta_lon = wrap_longitude(alon - lon) * cs;
+                            const float tb_lat = blat - lat;
+                            const float tb_lon = wrap_longitude(blon - lon) * cs;
+                            const float da = std::sqrt(ta_lat * ta_lat + ta_lon * ta_lon);
+                            const float db = std::sqrt(tb_lat * tb_lat + tb_lon * tb_lon);
+                            if (da < 0.55f * reach || db < 0.55f * reach) { ++n_bend; continue; }
+                        }
+                        // Both halves should head in opposite directions; a
+                        // sharp bend folds them and the label would read
+                        // across the line.
+                        const float h1_lat = alat - lat;
+                        const float h1_lon = wrap_longitude(alon - lon) * cs;
+                        const float h2_lat = lat - blat;
+                        const float h2_lon = wrap_longitude(lon - blon) * cs;
+                        const float h1l = std::max(1e-4f, std::sqrt(h1_lat * h1_lat + h1_lon * h1_lon));
+                        const float h2l = std::max(1e-4f, std::sqrt(h2_lat * h2_lat + h2_lon * h2_lon));
+                        const float dot = (h1_lat * h2_lat + h1_lon * h2_lon) / (h1l * h2l);
+                        if (dot < 0.90f) { ++n_bend; continue; }   // > ~26 degree bend
+                        // The text is as wide as the gap: check the direction
+                        // 40 % further out as well, so a corner just past the
+                        // end of the gap is caught.  Without this the gap eats
+                        // the corner and the value floats between two loose
+                        // line ends.
+                        {
+                            float c_lat = 0, c_lon = 0, d_lat = 0, d_lon = 0;
+                            const float far_reach = reach * 1.4f;
+                            bool straight =
+                                snap(c_lat = std::clamp(lat + ty * far_reach, -89.0f, 89.0f),
+                                     c_lon = wrap_longitude(lon + tx * far_reach / cs), m) &&
+                                snap(d_lat = std::clamp(lat - ty * far_reach, -89.0f, 89.0f),
+                                     d_lon = wrap_longitude(lon - tx * far_reach / cs), m);
+                            if (straight) {
+                                const float f1_lat = c_lat - lat;
+                                const float f1_lon = wrap_longitude(c_lon - lon) * cs;
+                                const float f2_lat = lat - d_lat;
+                                const float f2_lon = wrap_longitude(lon - d_lon) * cs;
+                                const float f1l = std::max(1e-4f, std::sqrt(f1_lat * f1_lat + f1_lon * f1_lon));
+                                const float f2l = std::max(1e-4f, std::sqrt(f2_lat * f2_lat + f2_lon * f2_lon));
+                                const float fdot = (f1_lat * f2_lat + f1_lon * f2_lon) / (f1l * f2l);
+                                if (fdot < 0.86f) straight = false;   // > ~30 degree bend
+                            }
+                            if (!straight) { ++n_straight; ++n_march; continue; }
+                        }
+                        ca_lat = alat;
+                        ca_lon = alon;
+                        cb_lat = blat;
+                        cb_lon = blon;
+                        ok = true;
+                        break;
+                    }
+                    if (!ok) { ++n_march; continue; }
+                    // The label's gap is a rotated rect ~26 x 15 px.  If the
+                    // next contour (m +- interval) passes through that footprint
+                    // the shader cuts a stub out of it, which reads as a tick
+                    // mark beside the digits.  Require half an interval of clear
+                    // field across the gap: perpendicular for the height, along
+                    // the tangent for the width.
+                    {
+                        const float off_v = 20.0f * ppv + 0.04f;
+                        const float off_u = 30.0f * pph + 0.04f;
+                        // Tangent is (ty, tx) in (lat, lon*cos) space, so the
+                        // perpendicular is (-tx, ty).
+                        const float px = -tx, py = ty;
+                        auto field_at = [&](float dv, float du) {
+                            const float qlat =
+                                std::clamp(lat + px * dv + ty * du, -89.0f, 89.0f);
+                            const float qlon = wrap_longitude(
+                                lon + py * dv / cs + tx * du / cs);
+                            return raster_value(qlat, qlon);
+                        };
+                        // One side of the line must be above the value and the
+                        // other below: a contour that loops back inside the gap
+                        // (a tight V or a small closed cell) fails this, and that
+                        // loop is what the gap then cuts a stub out of.
+                        const float side_p = field_at(off_v, 0.0f) - m;
+                        const float side_m = field_at(-off_v, 0.0f) - m;
+                        bool clear = side_p * side_m < 0.0f &&
+                                     std::fabs(side_p) > 0.02f * interval &&
+                                     std::fabs(side_m) > 0.02f * interval;
+                        // and no other contour inside the 20 px either side:
+                        // the gap is 30 px tall, and a neighbouring isobar
+                        // passing through it gets a stub cut out of it.
+                        if (clear &&
+                            (std::fabs(side_p) > 0.55f * interval ||
+                             std::fabs(side_m) > 0.55f * interval)) {
+                            clear = false;
+                        }
+                        if (!clear) ++n_sides;
+                        // And no other contour may cross the rect itself: sample
+                        // a 3 x 4 grid over the footprint, skipping the centre
+                        // line (that is this contour).  A single neighbour
+                        // crossing the gap gets a stub cut out of it, which reads
+                        // as a broken line beside the digits.
+                        for (int k = 0; k < 12 && clear; ++k) {
+                            const float du = (k % 3 - 1) * off_u;
+                            const float dv = ((k / 3) % 2 ? 1.0f : -1.0f) *
+                                             (k < 6 ? 0.55f : 1.0f) * off_v;
+                            if (std::fabs(field_at(dv, du) - m) > 0.55f * interval)
+                                clear = false;
+                        }
+                        if (!clear) { ++n_clear; ++n_march; continue; }
+                    }
+                    candidates.push_back({lat, lon, ca_lat, ca_lon, cb_lat, cb_lon, m});
                 }
             }
+            // Spread this contour's labels over the whole window.  The scan
+            // walks south to north, so taking the first N clustered every label
+            // in the south-west corner of the view; farthest-point thinning
+            // keeps the same count evenly spaced along the line.
+            const size_t kPerContour = 120;
+            while (candidates.size() > kPerContour && !candidates.empty()) {
+                // Drop the candidate closest to its nearest neighbour until the
+                // contour fits the budget.
+                size_t worst = 0;
+                float worst_d = 1e9f;
+                for (size_t i = 0; i < candidates.size(); ++i) {
+                    float best = 1e9f;
+                    for (size_t j = 0; j < candidates.size(); ++j) {
+                        if (i == j) continue;
+                        const float dlat = candidates[i].lat - candidates[j].lat;
+                        const float dlon =
+                            wrap_longitude(candidates[i].lon - candidates[j].lon) * 0.6f;
+                        best = std::min(best, dlat * dlat + dlon * dlon);
+                    }
+                    if (best < worst_d) { worst_d = best; worst = i; }
+                }
+                candidates.erase(candidates.begin() + static_cast<long>(worst));
+            }
+            for (const auto &c : candidates) label_pts.push_back(c);
+            if (label_pts.size() >= 720) break;
         }
         if (std::getenv("NIMBUS_PERF")) {
-            std::fprintf(stderr, "[pressure] anchors rebuilt: %zu (band %d sector %d interval %.1f)\n",
+            std::fprintf(stderr,
+                         "[pressure] anchors rebuilt: %zu (band %d sector %d interval %.1f)\n",
                          label_pts.size(), band, sector, interval);
+            std::fprintf(stderr,
+                         "[pressure] scan: cross=%d far=%d snap=%d branch=%d grad=%d march=%d\n",
+                         n_cross, n_far, n_snap, n_branch, n_grad, n_march);
+            std::fprintf(stderr,
+                         "[pressure] reject-march: bend=%d straight=%d clear=%d sides=%d\n",
+                         n_bend, n_straight, n_clear, n_sides);
         }
     }
 
-    // --- per frame: project the two marched contour points, take the chord as
-    // the label, and build the gap rects.  Two projections per label, no
-    // snapping and no anchor work; the line has already been fitted at rebuild
-    // time against the rasterizer-faithful field.
-    float rects[4 * 16];
-    float rots[2 * 16];
+    // --- per frame: project the anchor and the two marched contour points.
+    // The label sits on the anchor (on the line); the chord gives its angle.
+    // Three projections per label and no field sampling at all.
+    float rects[4 * 48];
+    float rots[2 * 48];
     int gap_count = 0;
+    int rej_off = 0, rej_edge = 0, rej_angle = 0, rej_place = 0, rej_near = 0, drawn = 0;
     static std::vector<std::pair<float, float>> label_spots;
     label_spots.clear();
     static const bool no_gaps = std::getenv("NIMBUS_NO_ISOBAR_GAPS") != nullptr;
     for (const LabelPt &pt : label_pts) {
-        if (gap_count >= 16) break;
+        if (gap_count >= 48) break;
+        const Vec3 pm = latlon_to_unit(pt.lat, pt.lon) * weather_radius;
         const Vec3 pa = latlon_to_unit(pt.alat, pt.alon) * weather_radius;
         const Vec3 pb = latlon_to_unit(pt.blat, pt.blon) * weather_radius;
-        float ax = 0, ay = 0, bx = 0, by = 0;
-        if (!camera_.visible(pa) || !camera_.project(pa, ax, ay)) continue;
-        if (!camera_.visible(pb) || !camera_.project(pb, bx, by)) continue;
-        const float sx = (ax + bx) * 0.5f, sy = (ay + by) * 0.5f;
-        if (sx < 130 || sy < 120 || sx > vw - 130 || sy > vh - 140) continue;
+        float sx = 0, sy = 0, ax = 0, ay = 0, bx = 0, by = 0;
+        if (!camera_.visible(pm) || !camera_.project(pm, sx, sy)) { ++rej_off; continue; }
+        if (!camera_.visible(pa) || !camera_.project(pa, ax, ay)) { ++rej_off; continue; }
+        if (!camera_.visible(pb) || !camera_.project(pb, bx, by)) { ++rej_off; continue; }
+        // Keep the digits off the frame edge, the HUD strip at the top and the
+        // scale at the bottom; the sides only need room for the text itself.
+        if (sx < 64 || sy < 152 || sx > vw - 64 || sy > vh - 132) { ++rej_edge; continue; }
         float angle = std::atan2(by - ay, bx - ax);
         if (angle > 1.5707963f) angle -= 3.1415926f;
         if (angle < -1.5707963f) angle += 3.1415926f;
+        // A label that reads bottom-to-top is unreadable on a TV; leave those
+        // sections to the next anchor along the line.
+        if (std::fabs(angle) > 1.22f) { ++rej_angle; continue; }   // 70 degrees
         bool near = false;
         for (const auto &p : label_spots)
-            if (std::fabs(p.first - sx) < 150 && std::fabs(p.second - sy) < 80) near = true;
+            if (std::fabs(p.first - sx) < 95 && std::fabs(p.second - sy) < 48) near = true;
         for (const auto &p : placed)
             if (std::fabs(p.first - sx) < 80 && std::fabs(p.second - sy) < 55) near = true;
-        if (near) continue;
+        // Do not print a value under a city, region, water or H/L plaque.
+        bool covered = false;
+        char box_text[16];
+        std::snprintf(box_text, sizeof(box_text), "%.0f", pt.value);
+        const float box_hw = ui_.text_width(ui_.font_semibold(), 14.5f, box_text) * 0.5f + 4.0f;
+        const float box_hh = ui_.text_height(ui_.font_semibold(), 14.5f) * 0.5f + 2.0f;
+        const float ex = std::fabs(std::cos(angle)) * box_hw + std::fabs(std::sin(angle)) * box_hh;
+        const float ey = std::fabs(std::sin(angle)) * box_hw + std::fabs(std::cos(angle)) * box_hh;
+        const Rect label_box(sx - ex, sy - ey, ex * 2.0f, ey * 2.0f);
+        for (const Rect &u : place_boxes_) {
+            if (!(label_box.x + label_box.w < u.x - 3 || u.x + u.w < label_box.x - 3 ||
+                  label_box.y + label_box.h < u.y - 3 || u.y + u.h < label_box.y - 3)) {
+                covered = true;
+                break;
+            }
+        }
+        if (covered) { ++rej_place; continue; }
+        if (near) { ++rej_near; continue; }
         label_spots.emplace_back(sx, sy);
 
         char text[16];
@@ -900,6 +1149,7 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
         const float th = ui_.text_height(ui_.font_semibold(), 14.5f);
         const float hw = tw * 0.5f + 9.0f;   // clean break either side of the digits
         const float hh = th * 0.5f + 4.0f;
+        ++drawn;
         pressure_screen_.push_back({sx, sy, angle, hw, hh, pt.value});
         if (!no_gaps && scene_w > 0 && scene_h > 0) {
             const float cx = sx * ui_scale * render_scale;
@@ -920,6 +1170,10 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
             last_labels = static_cast<int>(pressure_screen_.size());
             std::fprintf(stderr, "[pressure] inline labels=%d gaps=%d\n",
                          last_labels, gap_count);
+            std::fprintf(stderr,
+                         "[pressure] reject: off=%d edge=%d angle=%d place=%d near=%d "
+                         "boxes=%zu\n",
+                         rej_off, rej_edge, rej_angle, rej_place, rej_near, place_boxes_.size());
         }
         for (const auto &l : pressure_screen_)
             std::fprintf(stderr, "[pressure] label sx=%.1f sy=%.1f hw=%.1f hh=%.1f ang=%.4f val=%.0f\n",
@@ -932,6 +1186,9 @@ void App::draw_pressure_overlay() {
     if (settings_.weather_layer != 2 || !earth_.weather_grid().valid) return;
     if (label_fade_ < 0.01f) return;
     if (pressure_screen_.empty() && pressure_centres_screen_.empty()) return;
+    // Verification hook: the drawn contour alone, with no text and no gap, is
+    // the reference the label placement is measured against.
+    static const bool no_text = std::getenv("NIMBUS_NO_ISOBAR_TEXT") != nullptr;
 
     // H/L badges: highest-priority marks, computed and cached per data
     // update, projected per frame in update_pressure_labels().
@@ -955,6 +1212,7 @@ void App::draw_pressure_overlay() {
     // each of these sits, so the text needs no backing box: the digits read
     // as part of the contour itself, zoom.earth style.
     for (const auto &l : pressure_screen_) {
+        if (no_text) break;
         char text[8];
         std::snprintf(text, sizeof(text), "%.0f", l.value);
         TextStyle shadow = style(ui_.font_semibold(), 14.5f,
@@ -1033,6 +1291,7 @@ void App::draw_temperature_legend() {
 
 void App::draw_city_labels() {
     diag::ProfileScope scope("city_labels");
+    place_boxes_.clear();
     if (!settings_.labels) return;
     // P4: labels are not allowed to touch the first zoom.  They fade back in
     // only after the camera has been still for ~120 ms; the label set itself
@@ -1358,6 +1617,9 @@ void App::draw_city_labels() {
                  Rect{sx + 11, sy - 30, width + 12, 25});
         draw_temp_bubble(sx, sy, city->lat, city->lon);
     }
+    // Everything this pass claimed, published for the isobar labels: a contour
+    // value printed under a city plaque is a label nobody can read.
+    place_boxes_ = used;
 }
 
 void App::draw_center_reticle() {

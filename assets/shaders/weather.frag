@@ -47,13 +47,13 @@ uniform sampler2D uDemCoarse;  // 0.6 deg model-scale mean, metres
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
 uniform float uPressureLayer;
-// Inline isobar labels, zoom.earth style: up to 8 rotated rects in scene
+// Inline isobar labels, zoom.earth style: up to 48 rotated rects in scene
 // pixels (gl_FragCoord space, origin bottom-left).  The isobar line is
 // interrupted inside each rect, so the value reads as part of the line:
 // -------- 1016 -------- rather than a box sitting next to it.
 uniform int uIsobarLabelCount;
-uniform vec4 uIsobarLabelRect[16];   // cx, cy, half-width, half-height (scene px)
-uniform vec2 uIsobarLabelRot[16];    // cos(angle), sin(angle) of the text run
+uniform vec4 uIsobarLabelRect[48];   // cx, cy, half-width, half-height (scene px)
+uniform vec2 uIsobarLabelRot[48];    // cos(angle), sin(angle) of the text run
 uniform float uPressureDebug;   // 1 = paint the field magenta, for coverage tests
 uniform vec3 uSunDir;
 uniform float uTime;
@@ -336,6 +336,12 @@ void main() {
         // where the field is magnified.
         raw = clamp(rain_bicubic(vUV, uDataSize), 0.0, 1.0);
     }
+    // Pressure at the model's own 0.25 degrees: the coarse grid stepped at
+    // every cell and its contour was not the contour the labels were fitted
+    // to.  Sampled bicubically, exactly as the label pass models it.
+    if (uLayer == 2 && uPressureLayer > 0.5) {
+        raw = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
+    }
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
@@ -463,15 +469,30 @@ void main() {
         // with a dark under-stroke so white survives the pale 1015 hPa band.
         float step_hpa = max(uContourStep, 0.5);
         float d = abs(fract((value - lo) / step_hpa + 0.5) - 0.5) * step_hpa;
-        float w = max(fwidth(value) * 1.1, 0.02);
-        float line = 1.0 - smoothstep(w * 0.5, w * 1.5, d);
+        // Width in screen pixels, not in hPa.  d / fwidth(value) is the distance
+        // to the line in pixels, so the stroke stays the same weight where the
+        // field is steep and where it is flat; a width taken straight from
+        // fwidth went fat wherever the quantised field stepped and vanished in
+        // the flat cells, which read as a bold patch here and a gap there.
+        // True perpendicular distance to the line in screen pixels: d is in
+        // hPa, |grad screen value| is hPa per pixel, so the ratio is pixels.
+        // fwidth() takes the larger of the two partials, which stretched the
+        // stroke by up to sqrt(2) on a diagonal contour and left it soft.
+        vec2 gv = vec2(dFdx(value), dFdy(value));
+        float gm = length(gv);
+        float dpx = (gm > 1e-5) ? d / gm : 99.0;
+        // ~2 scene px of solid white with a 1.3 px feather.  At 1.4 px the peak
+        // only reached full white when a pixel centre happened to land on the
+        // contour, so the same line read bright in one place and washed out in
+        // another - the "bolder in some places" the contour had.
+        float line = 1.0 - smoothstep(0.85, 2.15, dpx);
         // Break the line where a label sits.  The rects arrive already
         // converted to this framebuffer's pixel space with y flipped, and the
         // rotation is the text run's angle, so one rotated-rect test per
         // label is all the cost there is - at most 8 iterations.
         if (uIsobarLabelCount > 0) {
             vec2 lp = gl_FragCoord.xy;
-            for (int li = 0; li < 16; ++li) {
+            for (int li = 0; li < 48; ++li) {
                 if (li >= uIsobarLabelCount) break;
                 vec2 dl = lp - uIsobarLabelRect[li].xy;
                 float ru = dl.x * uIsobarLabelRot[li].x - dl.y * uIsobarLabelRot[li].y;

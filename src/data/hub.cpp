@@ -9,6 +9,9 @@
 #include <ctime>
 #include <unordered_map>
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include "SGP4.h"
 #include "app/timeutil.hpp"
 #include "data/json.hpp"
@@ -1196,27 +1199,80 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
         return;
     }
     diag::event("gfs pressure parse done");
+    apply_pressure_field(pressure, earth);
+    diag::event("gfs pressure applied");
+    std::fprintf(stderr, "[weather] GFS pressure texture applied (0.25 deg)\n");
+}
+
+// 721x1440 source rows -> the 1440x720 field the shader samples.  Shared by the
+// live fetch and the warm-start cache.
+void DataHub::apply_pressure_field(const std::vector<float> &pressure,
+                                   gfx::EarthRenderer &earth) {
     constexpr int w = 1440;
     constexpr int h = 720;
+    if (pressure.size() < static_cast<size_t>(721) * 1440) return;
     diag::ProfileScope convert("gfs_pressure_convert");
-    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
+    // Resample the 721 source rows to 720 with a bilinear weight, not nearest:
+    // the nearest-row copy duplicated rows and every isobar came out with
+    // horizontal stair-steps at 0.25 degree intervals.  Then one separable
+    // 1-2-1 pass flattens the remaining cell-scale ripple (the "wavy" line).
+    std::vector<float> field(static_cast<size_t>(w) * h);
     for (int y = 0; y < h; ++y) {
-        const int sy = std::min(720, y * 721 / 720);
+        const float fy = (static_cast<float>(y) + 0.5f) * (721.0f / 720.0f) - 0.5f;
+        const int y0 = std::clamp(static_cast<int>(std::floor(fy)), 0, 720);
+        const int y1 = std::min(720, y0 + 1);
+        const float ty = std::clamp(fy - static_cast<float>(y0), 0.0f, 1.0f);
         for (int x = 0; x < w; ++x) {
-            float hpa = pressure[static_cast<size_t>(sy) * 1440 + x] * 0.01f;
+            const float a = pressure[static_cast<size_t>(y0) * 1440 + x];
+            const float b = pressure[static_cast<size_t>(y1) * 1440 + x];
+            field[static_cast<size_t>(y) * w + x] = a + (b - a) * ty;
+        }
+    }
+    // Separable 1-2-1, three times.  The 0.25 degree model carries two-cell
+    // ripple that draws as a wave in the contour at city zoom; three passes are
+    // a +-0.75 cell moving average, which takes the ripple out and leaves every
+    // 2-3 degree system exactly where it was.
+    std::vector<float> tmp(static_cast<size_t>(w) * h);
+    for (int pass = 0; pass < 3; ++pass) {
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const int xl = (x == 0) ? w - 1 : x - 1;
+                const int xr = (x + 1 == w) ? 0 : x + 1;
+                tmp[static_cast<size_t>(y) * w + x] =
+                    0.25f * field[static_cast<size_t>(y) * w + xl] +
+                    0.5f * field[static_cast<size_t>(y) * w + x] +
+                    0.25f * field[static_cast<size_t>(y) * w + xr];
+            }
+        }
+        for (int y = 0; y < h; ++y) {
+            const int yu = (y == 0) ? 0 : y - 1;
+            const int yd = (y + 1 == h) ? h - 1 : y + 1;
+            for (int x = 0; x < w; ++x) {
+                field[static_cast<size_t>(y) * w + x] =
+                    0.25f * tmp[static_cast<size_t>(yu) * w + x] +
+                    0.5f * tmp[static_cast<size_t>(y) * w + x] +
+                    0.25f * tmp[static_cast<size_t>(yd) * w + x];
+            }
+        }
+    }
+    std::vector<float> hpa(static_cast<size_t>(w) * h);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            float p = field[static_cast<size_t>(y) * w + x] * 0.01f;
             // GFS can return fill/NaN here; encoding those as 0 would read as
             // 880 hPa and paint a hole (that was the China gap).
-            if (!(hpa > 800.0f && hpa < 1100.0f)) hpa = 1013.0f;
-            const float v = std::clamp((hpa - 880.0f) / 180.0f, 0.0f, 1.0f);
-            const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
-            rgba[static_cast<size_t>(y) * w + x] = p8;
+            if (!(p > 800.0f && p < 1100.0f)) p = 1013.0f;
+            hpa[static_cast<size_t>(y) * w + x] = p;
         }
     }
     diag::event("gfs pressure apply");
-    gfs_pressure_tex_ = rgba;  // the labels sample the same bytes the shader does
-    earth.set_global_pressure(std::move(rgba), w, h);
-    diag::event("gfs pressure applied");
-    std::fprintf(stderr, "[weather] GFS pressure texture applied (0.25 deg)\n");
+    // Hand the renderer the field in hPa.  It uploads a 16-bit texture, so the
+    // contour the GPU draws is this field and not a 0.7 hPa quantisation of it;
+    // the label pass samples the same floats, which is why a label can sit on
+    // the line instead of near it.
+    gfs_pressure_values_ = hpa;
+    ++gfs_pressure_gen_;
+    earth.set_global_pressure(hpa, w, h);
 }
 
 void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
@@ -1632,6 +1688,42 @@ void DataHub::load_weather_cache(gfx::EarthRenderer &earth, const Camera &camera
     std::fprintf(stderr, "[weather] cached field adopted (%.0f min old)\n", age / 60.0);
 }
 
+// The pressure layer draws from the 0.25 degree MSLP field, and a warm start
+// has no live GFS cycle to trigger its fetch.  Adopt the cached body the same
+// way the grid is adopted, so the layer is on its real field from the first
+// frame instead of falling back to the coarse grid until the next cycle.
+void DataHub::load_cached_pressure(gfx::EarthRenderer &earth) {
+    if (!gfs_pressure_values_.empty() || data_dir_.empty()) return;
+    const std::string path = data_dir_ + "/cache/gfs/pressure_0p25.txt";
+    FILE *file = std::fopen(path.c_str(), "rb");
+    if (!file) return;
+    struct stat st {};
+    if (fstat(fileno(file), &st) != 0) {
+        std::fclose(file);
+        return;
+    }
+    const double age = std::max(0.0, platform::wall_seconds() - static_cast<double>(st.st_mtime));
+    if (age > 6.0 * 3600.0) {
+        std::fclose(file);
+        return;
+    }
+    std::vector<char> body(static_cast<size_t>(st.st_size));
+    const bool ok = !body.empty() && std::fread(body.data(), 1, body.size(), file) == body.size();
+    std::fclose(file);
+    if (!ok) return;
+    constexpr int w = 1440;
+    constexpr int h = 720;
+    std::vector<float> pressure;
+    std::string text(body.begin(), body.end());
+    body.clear();
+    body.shrink_to_fit();
+    if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) return;
+    apply_pressure_field(pressure, earth);
+    std::fprintf(stderr, "[pressure] cached 0.25 deg field adopted (%.0f min old)\n", age / 60.0);
+    (void)w;
+    (void)h;
+}
+
 void DataHub::handle_weather_point(FetchResult &result) {
     if (point_inflight_ > 0) --point_inflight_;
     status_.point_loading = false;
@@ -1947,6 +2039,9 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     if (!weather_cache_loaded_) {
         weather_cache_loaded_ = true;
         load_weather_cache(earth, camera);
+        // Same idea for the pressure layer's 0.25 degree field: a warm start
+        // has no live cycle to fetch it.
+        load_cached_pressure(earth);
     }
     const double t_drain = platform::monotonic_seconds();
     {

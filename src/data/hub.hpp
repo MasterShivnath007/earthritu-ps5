@@ -143,11 +143,15 @@ public:
     bool selected_pass(double now, double &rise_unix, double &peak_unix, double &set_unix,
                        double &peak_elevation) const;
     std::string tle_epoch_text() const;
-    // The 1440x720 8-bit pressure field exactly as it was uploaded to the
-    // renderer: the isobar labels sample this copy so their anchors sit on the
-    // contour lines the shader actually draws (the shader reads the same bytes
-    // through pressure_bicubic).
-    const std::vector<uint8_t> &gfs_pressure_texture() const { return gfs_pressure_tex_; }
+    // The 1440x720 pressure field in hPa, exactly what the renderer uploads:
+    // the isobar labels sample this copy so their anchors sit on the contour
+    // lines the shader actually draws (the shader reads the same values through
+    // pressure_bicubic).
+    const std::vector<float> &gfs_pressure_values() const { return gfs_pressure_values_; }
+    // Bumped whenever the field is replaced, so the label anchors rebuild when
+    // the 0.25 degree field lands after the coarse grid.
+    int gfs_pressure_generation() const { return gfs_pressure_gen_; }
+    void load_cached_pressure(gfx::EarthRenderer &earth);
 
 private:
     void drain_network(double now, gfx::EarthRenderer &earth);
@@ -248,7 +252,9 @@ private:
     int gfs_cloud_inflight_ = 0;
     int gfs_temp_inflight_ = 0;
     int gfs_pressure_inflight_ = 0;
-    std::vector<uint8_t> gfs_pressure_tex_;  // 1440x720 bytes the shader samples
+    std::vector<float> gfs_pressure_values_;  // 1440x720 hPa values the shader samples
+    int gfs_pressure_gen_ = 0;
+    void apply_pressure_field(const std::vector<float> &pressure, gfx::EarthRenderer &earth);
     double gfs_next_ = 0;
     double gis_next_ = 0;
     int gis_inflight_ = 0;

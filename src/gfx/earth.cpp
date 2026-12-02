@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <random>
 #include <set>
@@ -876,20 +877,136 @@ void EarthRenderer::load_coast_sdf() {
     std::fprintf(stderr, "[coast] sdf loaded %ux%u\n", w, h);
 }
 
-void EarthRenderer::set_global_pressure(std::vector<uint8_t> pixels, int width, int height) {
+namespace {
+// What precision the driver can hold a single-channel field in.  Probed once
+// with a 2x2 texture and a read-back: 16-bit unorm first, half float second,
+// 8-bit bytes last (which is what the old build always used, and what the
+// contour quantisation came from).
+int probe_single_channel_precision() {
+    const char *force = std::getenv("NIMBUS_PRESSURE_PRECISION");
+    if (force) {
+        const int v = std::atoi(force);
+        if (v == 8 || v == 15 || v == 16) return v;
+    }
+    {
+        const uint16_t src[4] = {0, 21845, 43690, 65535};
+        Texture2D probe;
+        if (probe.create_r16(2, 2, src, false)) {
+            uint16_t out[4] = {0, 0, 0, 0};
+            glBindTexture(GL_TEXTURE_2D, probe.id);
+            glPixelStorei(GL_PACK_ALIGNMENT, 2);
+            glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_UNSIGNED_SHORT, out);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            if (out[0] < 600 && out[1] > 21000 && out[1] < 22600 && out[2] > 43000 &&
+                out[2] < 44300 && out[3] > 64000) {
+                return 16;
+            }
+        }
+    }
+    {
+        const uint16_t half_one = 0x3C00;   // 1.0 in IEEE half
+        const uint16_t src[4] = {0, 0x3800, 0x3C00, half_one};   // 0, .5, 1, 1
+        uint16_t src2[4] = {0, 0x3800, 0x3C00, 0x3C00};
+        (void)src;
+        Texture2D probe;
+        if (probe.create_r16f(2, 2, src2, false)) {
+            float out[4] = {0, 0, 0, 0};
+            glBindTexture(GL_TEXTURE_2D, probe.id);
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            glGetTexImage(GL_TEXTURE_2D, 0, GL_RED, GL_FLOAT, out);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            if (out[1] > 0.49f && out[1] < 0.51f && out[2] > 0.99f && out[3] > 0.99f) {
+                return 15;
+            }
+        }
+    }
+    return 8;
+}
+
+uint16_t half_from_float(float f) {
+    uint32_t x = 0;
+    std::memcpy(&x, &f, sizeof(x));
+    const uint32_t sign = (x >> 16) & 0x8000u;
+    int exp = static_cast<int>((x >> 23) & 0xFFu) - 127 + 15;
+    uint32_t mant = x & 0x7FFFFFu;
+    if (exp <= 0) {
+        if (exp < -10) return static_cast<uint16_t>(sign);
+        mant |= 0x800000u;
+        const int shift = 14 - exp;
+        uint32_t m = mant >> shift;
+        if ((mant >> (shift - 1)) & 1u) ++m;
+        return static_cast<uint16_t>(sign | m);
+    }
+    if (exp >= 31) return static_cast<uint16_t>(sign | 0x7C00u);
+    uint32_t m = mant >> 13;
+    if (mant & 0x1000u) {
+        ++m;
+        if (m == 0x400u) {
+            m = 0;
+            if (++exp >= 31) return static_cast<uint16_t>(sign | 0x7C00u);
+        }
+    }
+    return static_cast<uint16_t>(sign | (static_cast<uint32_t>(exp) << 10) | m);
+}
+}  // namespace
+
+void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width, int height) {
     if (width <= 0 || height <= 0) return;
-    diag::eventf("pressure update begin %dx%d bytes=%zu", width, height, pixels.size());
-    // Update the R8 texture in place.  The old release/recreate path deleted a
-    // texture the driver might still reference, and glGenerateMipmap on the
-    // NPOT 1440x720 field is what the console did not survive.  A 15-minute
-    // refresh does not need a new texture object.
-    global_pressure_tex_.update_r8_image(width, height, pixels.data());
+    if (hpa.size() < static_cast<size_t>(width) * static_cast<size_t>(height)) return;
+    diag::eventf("pressure update begin %dx%d values=%zu", width, height, hpa.size());
+    if (pressure_precision_ == 0) pressure_precision_ = probe_single_channel_precision();
+    const size_t n = static_cast<size_t>(width) * static_cast<size_t>(height);
+    // Re-encode only when the field or the format changed; a 15 minute refresh
+    // does not need a new texture object (the driver did not survive deleting
+    // one it still references, and glGenerateMipmap on this NPOT field killed
+    // the console).
+    bool ok = false;
+    if (pressure_precision_ >= 16) {
+        static std::vector<uint16_t> enc;
+        enc.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
+            enc[i] = static_cast<uint16_t>(v * 65535.0f + 0.5f);
+        }
+        ok = global_pressure_tex_.update_r16_image(width, height, enc.data());
+    } else if (pressure_precision_ == 15) {
+        static std::vector<uint16_t> enc;
+        enc.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
+            enc[i] = half_from_float(v);
+        }
+        ok = global_pressure_tex_.update_r16f_image(width, height, enc.data());
+    } else {
+        static std::vector<uint8_t> enc;
+        enc.resize(n);
+        for (size_t i = 0; i < n; ++i) {
+            const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
+            enc[i] = static_cast<uint8_t>(v * 255.0f + 0.5f);
+        }
+        global_pressure_tex_.update_r8_image(width, height, enc.data());
+        ok = global_pressure_tex_.id != 0;
+    }
+    if (!ok) {
+        // Whatever the driver refused, fall back one step and try again.
+        pressure_precision_ = pressure_precision_ >= 16 ? 15 : 8;
+        diag::eventf("pressure texture rejected, retry at precision %d", pressure_precision_);
+        std::vector<uint8_t> enc(n);
+        for (size_t i = 0; i < n; ++i) {
+            const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
+            enc[i] = static_cast<uint8_t>(v * 255.0f + 0.5f);
+        }
+        global_pressure_tex_.update_r8_image(width, height, enc.data());
+    }
     global_pressure_tex_.set_filter(true, false);
     const GLenum err = glGetError();
-    diag::eventf("pressure tex id=%u %dx%d err=%u", global_pressure_tex_.id, width, height, err);
+    pressure_hi_res_ = global_pressure_tex_.id != 0;
+    diag::eventf("pressure tex id=%u %dx%d precision=%d err=%u", global_pressure_tex_.id, width,
+                 height, pressure_precision_, err);
     glFinish();
     diag::event("pressure tex finish");
-    std::fprintf(stderr, "[pressure] field loaded %dx%d\n", width, height);
+    std::fprintf(stderr, "[pressure] field loaded %dx%d precision %d\n", width, height,
+                 pressure_precision_);
 }
 
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
@@ -1948,7 +2065,13 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // Temperature at the model's own 0.25 degree resolution: four times the
     // detail of the 1 degree grid, sampled bicubically, coloured after the
     // interpolation.  Drawn instead of the coarse field, not on top of it.
-    if (false && layer == 2 && global_pressure_tex_.id != 0) {
+    // Isobars and their fill come from the 0.25 degree MSLP fetch, the same
+    // GFS cycle and forecast step as the 1 degree grid (the pressure request is
+    // enqueued from the same stage with gfs_index_), so the two describe one
+    // run.  Drawing the coarse grid here was what made the contours step at
+    // every 1 degree cell and what put the labels - which were always snapped
+    // against the fine field - off the line that was actually drawn.
+    if (layer == 2 && pressure_hi_res_ && global_pressure_tex_.id != 0) {
         // 80 % transparent dark screen: it takes the basemap down so the fill
         // colours and the isobars read at a glance.
         weather_shader_.set_float("uScrim", 1.0f);

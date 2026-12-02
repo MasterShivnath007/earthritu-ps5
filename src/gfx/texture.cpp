@@ -174,6 +174,55 @@ void Texture2D::update_r8_image(int w, int h, const void *pixels) {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+// 16-bit single-channel pressure field.  An 8-bit channel quantises the field
+// to 0.7 hPa, and the drawn isobar jumps by quantisation/|grad p| pixels: ~5 px
+// at city zoom, which is what read as a wavy contour.  16 bits puts that error
+// under a tenth of a pixel.  Both the unorm and the half-float form sample as
+// .r in 0..1 with hardware linear filtering, so the shader does not care which
+// one the driver accepted.
+bool Texture2D::create_r16f(int w, int h, const void *pixels, bool mipmaps) {
+    diag::ProfileScope scope("tex_create_r16f");
+    scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
+    release();
+    width = w;
+    height = h;
+    format = GL_RED;
+    glGenTextures(1, &id);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, w, h, 0, GL_RED, GL_HALF_FLOAT, pixels);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return id != 0;
+}
+
+bool Texture2D::update_r16_image(int w, int h, const void *pixels) {
+    diag::ProfileScope scope("tex_update_r16");
+    scope.set_detail("w=%d h=%d id=%u", w, h, id);
+    if (!id || width != w || height != h) {
+        return create_r16(w, h, pixels, false);
+    }
+    glBindTexture(GL_TEXTURE_2D, id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_SHORT, pixels);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return glGetError() == GL_NO_ERROR;
+}
+
+bool Texture2D::update_r16f_image(int w, int h, const void *pixels) {
+    diag::ProfileScope scope("tex_update_r16f");
+    scope.set_detail("w=%d h=%d id=%u", w, h, id);
+    if (!id || width != w || height != h) return create_r16f(w, h, pixels, false);
+    glBindTexture(GL_TEXTURE_2D, id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_HALF_FLOAT, pixels);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return glGetError() == GL_NO_ERROR;
+}
+
 void Texture2D::set_filter(bool linear, bool mipmaps) {
     diag::ProfileScope scope("tex_set_filter");
     scope.set_detail("id=%u linear=%d mips=%d", id, linear ? 1 : 0, mipmaps ? 1 : 0);
