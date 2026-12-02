@@ -470,7 +470,6 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
     }
 
     if (request.decode_image && result.ok) {
-        diag::eventf("tile decode begin bytes=%zu", result.body.size());
         diag::ProfileScope scope("tile_decode");
         scope.set_detail("bytes=%zu", result.body.size());
         int width = 0, height = 0, channels = 0;
@@ -485,7 +484,6 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
         result.height = height;
         result.pixels.assign(pixels, pixels + static_cast<size_t>(width) * height * 4);
         stbi_image_free(pixels);
-        diag::eventf("tile decode done %dx%d", width, height);
     }
     return result;
 }

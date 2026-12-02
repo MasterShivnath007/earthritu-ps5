@@ -1026,11 +1026,15 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     : 0.0;
     last_height_ = camera.height;
     if (height_delta > 0.0006) last_motion_ = now;
-    // Never create a tile texture while the camera is moving or within 180 ms
-    // of the last movement.  A single 256x256 create can take 80-90 ms on the
-    // console; time-slicing cannot hide that inside a frame, so the queue
-    // waits and the previous level / ancestors / globe stay visible.
-    if (!view_moving_ && now - last_motion_ > 0.18) pump_uploads(0.008);
+    // While moving, allow at most ONE texture per frame so the map keeps
+    // sharpening under the zoom instead of freezing at the previous level.
+    // pump_uploads pauses itself for 750 ms after any upload over 30 ms, so the
+    // driver's slow layout phase cannot turn this into a continuous stutter.
+    if (view_moving_ || now - last_motion_ <= 0.18) {
+        if (upload_queue_.size() > 8) pump_uploads(0.0015);
+    } else {
+        pump_uploads(0.008);
+    }
     const int previous_z = last_tile_z_;
     std::vector<TileNode> previous_nodes = std::move(visible_nodes_);
     visible_nodes_.clear();

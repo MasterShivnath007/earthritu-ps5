@@ -52,8 +52,8 @@ uniform float uPressureLayer;
 // interrupted inside each rect, so the value reads as part of the line:
 // -------- 1016 -------- rather than a box sitting next to it.
 uniform int uIsobarLabelCount;
-uniform vec4 uIsobarLabelRect[8];   // cx, cy, half-width, half-height (scene px)
-uniform vec2 uIsobarLabelRot[8];    // cos(angle), sin(angle) of the text run
+uniform vec4 uIsobarLabelRect[16];   // cx, cy, half-width, half-height (scene px)
+uniform vec2 uIsobarLabelRot[16];    // cos(angle), sin(angle) of the text run
 uniform float uPressureDebug;   // 1 = paint the field magenta, for coverage tests
 uniform vec3 uSunDir;
 uniform float uTime;
@@ -471,7 +471,7 @@ void main() {
         // label is all the cost there is - at most 8 iterations.
         if (uIsobarLabelCount > 0) {
             vec2 lp = gl_FragCoord.xy;
-            for (int li = 0; li < 8; ++li) {
+            for (int li = 0; li < 16; ++li) {
                 if (li >= uIsobarLabelCount) break;
                 vec2 dl = lp - uIsobarLabelRect[li].xy;
                 float ru = dl.x * uIsobarLabelRot[li].x - dl.y * uIsobarLabelRot[li].y;

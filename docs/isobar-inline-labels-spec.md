@@ -44,7 +44,7 @@ alpha += line * uContourAlpha;
 
 So "splitting the polyline" translates to **masking `line` inside each label's
 rotated screen rect**. Per label, per fragment, the cost is one rotated-rect
-test; the array is bounded at 8. The UI then draws the digits in the same rects
+test; the array is bounded at 16. The UI then draws the digits in the same rects
 — no backing quad, no field-coloured box: the gap shows the live field, exactly
 like the reference renderers.
 
@@ -89,20 +89,30 @@ Per frame, before the pressure pass draws:
 5. Convert to scene framebuffer pixels (`× ui_scale × render_scale`, **flip y**),
    pass `rects[]/rots[]` to the renderer.
 
-Budget: ≤8 labels × ~12 field samples + ~16 projections ≈ well under 0.2 ms.
+Angle: march ~0.5° along the contour each way, Newton-project both points back onto
+the rasterizer-faithful field, and use their chord.  The instantaneous gradient is
+noisy on an 8-bit field and rotates labels across bends; the chord does not.  Reject
+the anchor when the two halves fold (dot < 0.82, ~35° bend).
+
+Labels repeat along a line: up to 3 crossings per contour, spaced ≥4°/6°, and up to
+16 labels drawn on screen.  Font 14.5 px semibold, gap half-width = text/2 + 9,
+half-height = text/2 + 4.
+
+Budget: ≤16 labels × 2 projections per frame ≈ 0.02 ms measured; the anchor rebuild
+(with marching) runs only on data/band/sector/step change.
 No allocation beyond two small static vectors.
 
 ### 3.3 Shader break
 
 ```glsl
 uniform int uIsobarLabelCount;          // 0..8
-uniform vec4 uIsobarLabelRect[8];       // cx, cy, half-w, half-h (scene px, y up)
-uniform vec2 uIsobarLabelRot[8];        // cos(angle), sin(angle) of the text run
+uniform vec4 uIsobarLabelRect[16];      // cx, cy, half-w, half-h (scene px, y up)
+uniform vec2 uIsobarLabelRot[16];       // cos(angle), sin(angle) of the text run
 
 // inside the uLayer == 2 branch, after `line` is computed:
 if (uIsobarLabelCount > 0) {
     vec2 lp = gl_FragCoord.xy;
-    for (int li = 0; li < 8; ++li) {
+    for (int li = 0; li < 16; ++li) {
         if (li >= uIsobarLabelCount) break;
         vec2 dl = lp - uIsobarLabelRect[li].xy;
         float ru =  dl.x * uIsobarLabelRot[li].x - dl.y * uIsobarLabelRot[li].y;

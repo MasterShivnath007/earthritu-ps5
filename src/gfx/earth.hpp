@@ -291,7 +291,7 @@ private:
     double prev_until_ = 0.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
-    static constexpr int kMaxIsobarGaps = 8;
+    static constexpr int kMaxIsobarGaps = 16;
     float isobar_gap_rect_[kMaxIsobarGaps * 4] = {};
     float isobar_gap_rot_[kMaxIsobarGaps * 2] = {};
     int isobar_gap_count_ = 0;
