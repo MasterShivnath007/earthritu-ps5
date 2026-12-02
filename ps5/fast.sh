@@ -20,11 +20,11 @@ title=PPSA99060
 console=${NIMBUS_CONSOLE:-192.168.29.175}
 
 mode=all
-skip_zip=1
+skip_zip=1   # empty = build the distribution zip
 case ${1:-} in
     --build-only) mode=build ;;
     --install-only) mode=install ;;
-    --release) skip_zip=0 ;;
+    --release) skip_zip="" ;;
     "") ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
 esac

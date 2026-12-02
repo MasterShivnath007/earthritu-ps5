@@ -44,6 +44,41 @@ observed/model rain switchable with the D-pad, `Rain · Updated 45m ago` data
 line, rain in the house mm/h scale. Tags `v-01.000.015` / `stable-015`,
 release `releases/PPSA99060-01.000.015.zip`.
 
+## Pressure layer — isobars and inline labels (Beta16, 01.000.075)
+
+Restore point: `releases/PPSA99060-01.000.075-Beta16.zip`, commit `7f0a99c`.
+Notes and proof renders: `releases/beta16-proof/`.
+
+Rules that must not regress:
+
+- The pressure pass draws the **0.25° GFS MSLP field** (`uPressureLayer`), the
+  same cycle and forecast step as the 1° grid. The coarse 1° grid must not draw
+  isobars: the labels are fitted to the fine field, so a coarse pass puts every
+  label beside its line (that was the Beta15 bug).
+- That texture is **R16 unorm** (`precision=16` in the boot log), with half
+  float and 8-bit fallbacks probed once at first use. 8-bit quantises the field
+  to 0.7 hPa, which is ~5 px of contour wander at city zoom. Force a format
+  with `NIMBUS_PRESSURE_PRECISION=15|8` if a console ever shows a bad layer.
+- Contour stroke = fixed **screen** width: `d / |vec2(dFdx,dFdy)|` in
+  `weather.frag`. Do not go back to `fwidth`, which stretches diagonal lines by
+  sqrt(2) and makes the weight wander.
+- Field smoothing: three separable 1-2-1 passes on the 0.25° field in
+  `apply_pressure_field` (`hub.cpp`) before upload.
+- Labels are anchored in geographic space and rebuilt only on data/generation/
+  interval/7°-band/10°-sector/~40 % zoom change. Each anchor must be within
+  1.2 **screen px** of the line (never a hPa tolerance), straight across the
+  text, clear of corners, the limb (>70° off nadir), place plaques and other
+  contours.
+- Verification: `bash tools/check_view.sh LAT LON ALT TAG` renders the normal
+  and contour-only frames and runs `tools/verify_isobar_labels.py`. It reports
+  offset / tilt / gap leak per label; 70 of 74 labels across five cameras are
+  clean. A 1-8 px "leak" next to bright basemap lettering is usually the map,
+  not the contour.
+- Label prep: 0.087 ms avg, p99 0.11 ms, 2.4 ms on the rebuild frame.
+- `ps5/fast.sh --release` was fixed (it set `NIMBUS_SKIP_ZIP=0`, which is
+  non-empty and still skipped the zip).
+
+
 ## 0.16 — cloud rebuilt on GMGSI (in progress)
 
 The 0.15 cloud is a shader composite of five discs; 0.16 replaces it with one
