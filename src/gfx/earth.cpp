@@ -1505,51 +1505,72 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // lines across the view that rises with zoom, then the interval that
     // achieves it for this field.  Zoomed out you get the big systems; zoomed
     // in the same field is divided finer.
+    // The isobar interval is LOCKED to a zoom band.  Recomputing it from the
+    // visible field every frame made the whole contour pattern shift and blink
+    // while panning, and the per-frame sampling was work the console paid for
+    // on every frame of a drag.  It now changes only when the camera crosses a
+    // band boundary, or when new data arrives.
     float iso_step_global = 4.0f;
     {
         const double h = std::max(1.0, static_cast<double>(camera.height));
-        int target = 6;
-        if (h < 8000000.0) target = 8;
-        if (h < 4000000.0) target = 10;
-        if (h < 2000000.0) target = 14;
-        if (h < 800000.0) target = 18;
-        if (h < 250000.0) target = 24;
-        // Zoomed right in the field deserves more detail: 30 percent more lines
-        // than the band table alone would give.
-        if (h < 1500000.0) target = static_cast<int>(target * 1.3f);
-        // Range of the field actually on screen, not of the whole planet.  The
-        // global range is 55 hPa, so a locally flat region - most of India at
-        // 1013 hPa - produced an interval with no crossings at all and the
-        // contours vanished as you zoomed in.  Sampling the visible span keeps
-        // a fine interval where the field is flat.
-        const double rr = static_cast<double>(kEarthRadius);
-        const double visible_deg =
-            2.0 * std::acos(std::min(1.0, rr / (rr + h))) * 180.0 / kPi;
-        float lo_v = 1e9f, hi_v = -1e9f;
-        if (weather_valid_) {
-            for (int i = 0; i <= 8; ++i) {
-                for (int j = 0; j <= 8; ++j) {
-                    const double lat = camera.lat + (i / 8.0 - 0.5) * visible_deg;
-                    if (lat < -89.0 || lat > 89.0) continue;
-                    const double lon = camera.lon +
-                                       (j / 8.0 - 0.5) * visible_deg /
-                                           std::max(0.2, std::cos(lat * kDeg));
-                    if (!weather_.covers(lat, lon)) continue;
-                    const float pv = weather_.sample(lat, lon, weather_.pressure);
-                    lo_v = std::min(lo_v, pv);
-                    hi_v = std::max(hi_v, pv);
+        int band = 0;
+        const double edges[] = {1.0e5, 2.5e5, 5.0e5, 1.0e6, 2.0e6, 4.0e6, 8.0e6, 1.6e7};
+        for (double e : edges)
+            if (h > e) ++band;
+
+        static int cached_band = -1;
+        static double cached_stamp = -1.0;
+        static float cached_step = 4.0f;
+        const double stamp = weather_.updated_unix;
+        if (band != cached_band || stamp != cached_stamp) {
+            cached_band = band;
+            cached_stamp = stamp;
+            // band 0 is the closest zoom: many lines.  band 7 is the whole
+            // planet: few, or the globe turns into a moire.
+            int target = 30;
+            if (band >= 1) target = 24;
+            if (band >= 2) target = 18;
+            if (band >= 3) target = 14;
+            if (band >= 4) target = 10;
+            if (band >= 5) target = 8;
+            if (band >= 6) target = 6;
+            if (band >= 7) target = 5;
+            // Range of the field on screen at the moment the band is entered.
+            const double rr = static_cast<double>(kEarthRadius);
+            const double visible_deg =
+                2.0 * std::acos(std::min(1.0, rr / (rr + h))) * 180.0 / kPi;
+            float lo_v = 1e9f, hi_v = -1e9f;
+            if (weather_valid_) {
+                for (int i = 0; i <= 8; ++i) {
+                    for (int j = 0; j <= 8; ++j) {
+                        const double lat = camera.lat + (i / 8.0 - 0.5) * visible_deg;
+                        if (lat < -89.0 || lat > 89.0) continue;
+                        const double lon = camera.lon +
+                                           (j / 8.0 - 0.5) * visible_deg /
+                                               std::max(0.2, std::cos(lat * kDeg));
+                        if (!weather_.covers(lat, lon)) continue;
+                        const float pv = weather_.sample(lat, lon, weather_.pressure);
+                        lo_v = std::min(lo_v, pv);
+                        hi_v = std::max(hi_v, pv);
+                    }
                 }
             }
+            float span = (hi_v > lo_v) ? (hi_v - lo_v) : 0.0f;
+            if (!(span > 0.5f)) span = std::max(6.0f, weather_.pressure_max - weather_.pressure_min);
+            span = std::max(2.0f, span);
+            const float wanted = span / static_cast<float>(target);
+            static const float kSteps[] = {0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f,
+                                           8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
+            cached_step = kSteps[14];
+            for (float step : kSteps) {
+                if (step >= wanted) { cached_step = step; break; }
+            }
+            if (std::getenv("NIMBUS_PERF")) {
+                std::fprintf(stderr, "[pressure] band %d: interval %.1f hPa (span %.0f)\n",
+                             band, cached_step, span);
+            }
         }
-        float span = (hi_v > lo_v) ? (hi_v - lo_v) : 0.0f;
-        if (!(span > 0.5f)) span = std::max(6.0f, weather_.pressure_max - weather_.pressure_min);
-        span = std::max(2.0f, span);
-        const float wanted = span / static_cast<float>(target);
-        static const float kSteps[] = {0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
-        iso_step_global = kSteps[14];
-        for (float step : kSteps) {
-            if (step >= wanted) { iso_step_global = step; break; }
-        }
+        iso_step_global = cached_step;
     }
     weather_shader_.set_float("uContourStep", iso_step_global);
     {
