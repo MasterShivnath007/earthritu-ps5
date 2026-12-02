@@ -97,31 +97,37 @@ for name in ('elevation.bin', 'coast_sdf.bin', 'admin1.bin', 'admin1.tsv', 'bord
 ftp.cwd(base + '/tilepack')
 put('tilepack/regions.txt', 'regions.txt')
 
+def split_remote(remote):
+    directory, name = remote.rsplit('/', 1) if '/' in remote else ('', remote)
+    return base + ('/' + directory if directory else ''), name
+
+
 def store(local, remote, blocksize=256 * 1024):
     """Store an image, moving a running one aside if the console says busy.
 
     The PS5 cannot overwrite a running eboot/libc, but it can rename it: the
     process keeps the old inode and the next launch reads the new file.
     """
-    ftp.cwd(base)
+    workdir, name = split_remote(remote)
+    ftp.cwd(workdir)
     try:
         with open(local, 'rb') as handle:
-            ftp.storbinary('STOR ' + remote, handle, blocksize=blocksize)
+            ftp.storbinary('STOR ' + name, handle, blocksize=blocksize)
         return
     except ftplib.error_perm as exc:
         if 'busy' not in str(exc).lower():
             raise
-    backup = remote.replace('/', '_') + '.running'
+    backup = name + '.running'
     try:
         ftp.delete(backup)
     except Exception:
         pass
     try:
-        ftp.rename(remote, backup)
+        ftp.rename(name, backup)
     except Exception as exc:
         raise SystemExit(f'cannot move the running {remote} aside: {exc}')
     with open(local, 'rb') as handle:
-        ftp.storbinary('STOR ' + remote, handle, blocksize=blocksize)
+        ftp.storbinary('STOR ' + name, handle, blocksize=blocksize)
 
 
 for local, remote in (('/tmp/nimbus_eboot.self', 'eboot.bin'),
@@ -130,15 +136,17 @@ for local, remote in (('/tmp/nimbus_eboot.self', 'eboot.bin'),
     # the installed file first: if the converter skipped the write (same input
     # length), the remote is unchanged and the console would still run the old
     # build.  Verify the new file is an ELF and differs from the snapshot.
-    ftp.cwd(base)
+    workdir, name = split_remote(remote)
+    ftp.cwd(workdir)
     old = bytearray()
     try:
-        ftp.retrbinary('RETR ' + remote, old.extend, blocksize=256 * 1024)
+        ftp.retrbinary('RETR ' + name, old.extend, blocksize=256 * 1024)
     except Exception:
         old = bytearray()
     store(local, remote)
+    ftp.cwd(workdir)
     buf = bytearray()
-    ftp.retrbinary('RETR ' + remote, buf.extend, blocksize=256 * 1024)
+    ftp.retrbinary('RETR ' + name, buf.extend, blocksize=256 * 1024)
     if bytes(buf[:4]) != b'\x7fELF':
         raise SystemExit(f'install verify failed for {remote}: converter did not produce an ELF')
     if old and bytes(buf) == bytes(old):
