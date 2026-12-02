@@ -1181,7 +1181,7 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
     if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) return;
     constexpr int w = 1440;
     constexpr int h = 720;
-    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4);
+    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
         for (int x = 0; x < w; ++x) {
@@ -1191,8 +1191,7 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
             if (!(hpa > 800.0f && hpa < 1100.0f)) hpa = 1013.0f;
             const float v = std::clamp((hpa - 880.0f) / 180.0f, 0.0f, 1.0f);
             const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
-            const size_t i = (static_cast<size_t>(y) * w + x) * 4;
-            rgba[i] = p8; rgba[i + 1] = p8; rgba[i + 2] = p8; rgba[i + 3] = 255;
+            rgba[static_cast<size_t>(y) * w + x] = p8;
         }
     }
     earth.set_global_pressure(std::move(rgba), w, h);
@@ -1207,7 +1206,7 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
     if (!parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp)) return;
     constexpr int w = 1440;
     constexpr int h = 720;
-    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4);
+    std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
         for (int x = 0; x < w; ++x) {
@@ -1216,8 +1215,7 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
             const float c = temp[static_cast<size_t>(sy) * 1440 + x] - 273.15f;
             const float v = std::clamp((c + 90.0f) / 150.0f, 0.0f, 1.0f);
             const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
-            const size_t i = (static_cast<size_t>(y) * w + x) * 4;
-            rgba[i] = p8; rgba[i + 1] = p8; rgba[i + 2] = p8; rgba[i + 3] = 255;
+            rgba[static_cast<size_t>(y) * w + x] = p8;
         }
     }
     earth.set_global_temp(std::move(rgba), w, h);
@@ -1237,6 +1235,8 @@ void DataHub::handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth) {
     // there is nothing to stitch and no region that is left out.
     constexpr int w = 1440;
     constexpr int h = 720;
+    // The cloud texture is RGBA, unlike temperature and pressure: four bytes
+    // per texel, or the writer below overruns the buffer by three quarters.
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h * 4);
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);

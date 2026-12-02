@@ -146,21 +146,28 @@ void WeatherGrid::smooth_pressure() {
         return n ? sum / n : 0.0;
     };
     const double before = metric();
+    // Heap, not stack: 180 x 360 x 4 bytes is 259 KB and this runs on the
+    // thread that drains the network when new data arrives.  A stack smaller
+    // than that overflows here, which is why the app died the moment the
+    // temperature refresh landed.
+    static std::vector<float> tmp(static_cast<size_t>(kRows) * kCols);
     for (int pass = 0; pass < 2; ++pass) {
-        std::array<std::array<float, kCols>, kRows> tmp = pressure;
         for (int r = 0; r < kRows; ++r) {
             for (int c = 0; c < kCols; ++c) {
                 const int cl = c == 0 ? kCols - 1 : c - 1;
                 const int cr = c + 1 == kCols ? 0 : c + 1;
-                tmp[r][c] = 0.25f * pressure[r][cl] + 0.5f * pressure[r][c] +
-                            0.25f * pressure[r][cr];
+                tmp[static_cast<size_t>(r) * kCols + c] =
+                    0.25f * pressure[r][cl] + 0.5f * pressure[r][c] +
+                    0.25f * pressure[r][cr];
             }
         }
         for (int r = 0; r < kRows; ++r) {
             const int ru = r == 0 ? 0 : r - 1;
             const int rd = r + 1 == kRows ? kRows - 1 : r + 1;
             for (int c = 0; c < kCols; ++c) {
-                pressure[r][c] = 0.25f * tmp[ru][c] + 0.5f * tmp[r][c] + 0.25f * tmp[rd][c];
+                pressure[r][c] = 0.25f * tmp[static_cast<size_t>(ru) * kCols + c] +
+                                 0.5f * tmp[static_cast<size_t>(r) * kCols + c] +
+                                 0.25f * tmp[static_cast<size_t>(rd) * kCols + c];
             }
         }
     }
