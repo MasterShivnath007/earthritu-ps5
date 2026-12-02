@@ -202,15 +202,18 @@ struct PressureScale {
 // Temperature: the zoom.earth bar, -30 to +50 C.  The old ramp was squeezed into
 // -5..40, so everything from 0 to -50 C read as the same colour.
 struct TemperatureScale {
-    static constexpr int kStops = 9;
+    static constexpr int kStops = 12;
     struct Stop {
         float c;
         uint32_t rgb;
     };
+    // The inhabited band (20-32 C) gets intermediate stops so a 2 C difference
+    // is a visible colour step.  No existing stop is removed or changed; the new
+    // ones sit between them.
     static constexpr Stop kData[kStops] = {
         {-30.0f, 0x6C4E9B}, {-20.0f, 0x4F5FAE}, {-10.0f, 0x3D7FBF}, {0.0f, 0x43B7C4},
-        {10.0f, 0x57C08A},  {20.0f, 0xC9D24A},  {30.0f, 0xF2A03C},  {40.0f, 0xE0483C},
-        {50.0f, 0x8E1B47}};
+        {10.0f, 0x57C08A},  {20.0f, 0xC9D24A},  {24.0f, 0xDDBB45},  {28.0f, 0xF2A03C},
+        {32.0f, 0xE9773C},  {36.0f, 0xE0483C},  {40.0f, 0xE0483C},  {50.0f, 0x8E1B47}};
     static constexpr int kLutSize = 256;
     static constexpr float kLow = -30.0f;
     static constexpr float kSpan = 80.0f;

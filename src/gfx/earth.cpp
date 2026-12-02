@@ -1522,6 +1522,9 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uPressureMin", weather_.pressure_min);
     weather_shader_.set_float("uPressureMax", weather_.pressure_max);
     float layer_opacity = weather_opacity_;
+    // Temperature draws solid: at 0.85 the basemap diluted every difference,
+    // which is why 27 C and 29 C looked like the same yellow.
+    if (layer == 0) layer_opacity = 1.0f;
     if (layer == 1) layer_opacity = 0.75f;  // rainfall reads as a data layer
     // Pressure used to draw at 0.22, which is why the screen looked like lines
     // over a blank map whenever the fine field had not arrived: the fallback
