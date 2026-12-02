@@ -712,7 +712,7 @@ void EarthRenderer::load_elevation() {
     // (height + 500 m) * 6 so the whole 16-bit range is used.
     const std::string path = asset_dir_ + "/elevation.bin";
     std::FILE *file = std::fopen(path.c_str(), "rb");
-    if (!file) return;
+    if (!file) { std::fprintf(stderr, "[dem] cannot open %s\n", path.c_str()); return; }
     uint32_t w = 0, h = 0;
     if (std::fread(&w, 4, 1, file) != 1 || std::fread(&h, 4, 1, file) != 1) {
         std::fclose(file);
