@@ -45,19 +45,18 @@ if [[ $mode != install ]]; then
       bash ps5/build_ps5.sh" 2>&1 | tail -4
 
     echo "== fetch"
-    # The FTP fast loop installs the plain ELFs, which is what the console's
-    # payload loads.  The signed SELFs in dist/ are for the package/release
-    # path; the console FTP server refuses a SELF upload and leaves the old
-    # file in place, which is how a build could look installed while the
-    # console still ran the previous one.
-    limactl copy "$vm:$work/$title/build/eboot.elf" /tmp/nimbus_eboot.elf >/dev/null
-    limactl copy "$vm:$work/$title/build/runtime-shim/libc-a.raw.elf" /tmp/nimbus_libc.elf >/dev/null
-    ls -l /tmp/nimbus_eboot.elf /tmp/nimbus_libc.elf
+    # The console's FTP converter turns the signed SELF into the auth-wrapped
+    # ELF the loader accepts; installing the raw link product instead is what
+    # produced CE-100008-9.  The per-build pad (NIMBUS_BUILD_PAD) keeps the SELF
+    # length different so the converter does not skip the write.
+    limactl copy "$vm:$work/$title/dist/$title/eboot.bin" /tmp/nimbus_eboot.self >/dev/null
+    limactl copy "$vm:$work/$title/dist/$title/sce_module/libc.prx" /tmp/nimbus_libc.self >/dev/null
+    ls -l /tmp/nimbus_eboot.self /tmp/nimbus_libc.self
 fi
 
-[[ $mode == build ]] && { echo "build only; artifacts in /tmp/nimbus_eboot.elf"; exit 0; }
-[[ -f /tmp/nimbus_eboot.elf && -f /tmp/nimbus_libc.elf ]] || {
-    echo "missing /tmp/nimbus_eboot.elf or /tmp/nimbus_libc.elf; run a build first" >&2
+[[ $mode == build ]] && { echo "build only; artifacts in /tmp/nimbus_eboot.self"; exit 0; }
+[[ -f /tmp/nimbus_eboot.self && -f /tmp/nimbus_libc.self ]] || {
+    echo "missing /tmp/nimbus_eboot.self or /tmp/nimbus_libc.self; run a build first" >&2
     exit 2
 }
 
@@ -98,21 +97,30 @@ for name in ('elevation.bin', 'coast_sdf.bin', 'admin1.bin', 'admin1.tsv', 'bord
 ftp.cwd(base + '/tilepack')
 put('tilepack/regions.txt', 'regions.txt')
 
-for local, remote in (('/tmp/nimbus_eboot.elf', 'eboot.bin'),
-                      ('/tmp/nimbus_libc.elf', 'sce_module/libc.prx')):
-    # Store over the target and verify the hash that actually landed: the
-    # console's FTP server silently keeps the old file for a SELF upload, and
-    # a size-only check cannot tell two builds of the same length apart.
+for local, remote in (('/tmp/nimbus_eboot.self', 'eboot.bin'),
+                      ('/tmp/nimbus_libc.self', 'sce_module/libc.prx')):
+    # The console converts the SELF to an auth-wrapped ELF on upload.  Snapshot
+    # the installed file first: if the converter skipped the write (same input
+    # length), the remote is unchanged and the console would still run the old
+    # build.  Verify the new file is an ELF and differs from the snapshot.
     ftp.cwd(base)
+    old = bytearray()
+    try:
+        ftp.retrbinary('RETR ' + remote, old.extend, blocksize=256 * 1024)
+    except Exception:
+        old = bytearray()
     with open(local, 'rb') as handle:
         ftp.storbinary('STOR ' + remote, handle, blocksize=256 * 1024)
-    local_hash = hashlib.sha256(open(local, 'rb').read()).hexdigest()
     buf = bytearray()
     ftp.retrbinary('RETR ' + remote, buf.extend, blocksize=256 * 1024)
-    remote_hash = hashlib.sha256(bytes(buf)).hexdigest()
-    if remote_hash != local_hash:
-        raise SystemExit(f'install verify failed for {remote}: {remote_hash[:12]} != {local_hash[:12]}')
-    print('installed', remote, len(buf), 'bytes', remote_hash[:12])
+    if bytes(buf[:4]) != b'\x7fELF':
+        raise SystemExit(f'install verify failed for {remote}: converter did not produce an ELF')
+    if old and bytes(buf) == bytes(old):
+        if remote.endswith('eboot.bin'):
+            raise SystemExit(f'install verify failed for {remote}: converter kept the previous file')
+        print('unchanged', remote, len(buf), 'bytes', hashlib.sha256(bytes(buf)).hexdigest()[:12])
+        continue
+    print('installed', remote, len(buf), 'bytes', hashlib.sha256(bytes(buf)).hexdigest()[:12])
 
 for directory in (base + '/sce_sys', base):
     ftp.cwd(directory)

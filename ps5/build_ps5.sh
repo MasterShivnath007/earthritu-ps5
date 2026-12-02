@@ -206,8 +206,12 @@ group="$app/vendor/libnimbus_group.a"
     printf ')\n'
 } > "$group"
 
-cat > "$app/.env" <<'EOF'
-APP_DEFINITIONS = NIMBUS_PS5=1 GL_GLEXT_PROTOTYPES=1
+# The console's SELF -> ELF converter skips a write when the input SELF has
+# the same length as the previous one.  A per-build pad keeps the input length
+# different, so every build is actually converted and installed.
+build_pad=$(( $(date +%s) % 32768 + 256 ))
+cat > "$app/.env" <<EOF
+APP_DEFINITIONS = NIMBUS_PS5=1 GL_GLEXT_PROTOTYPES=1 NIMBUS_BUILD_PAD=$build_pad
 APP_INCLUDE_PATHS = src include third_party/stb third_party/sgp4
 APP_STATIC_ARCHIVES = vendor/libnimbus_group.a
 EOF

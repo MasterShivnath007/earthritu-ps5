@@ -15,6 +15,16 @@
 
 namespace {
 
+// The console's SELF -> ELF converter skips a write when the input SELF has
+// the same length as the one it converted last.  Successive builds of this app
+// link to the same length, so the auth-wrapped eboot would silently remain the
+// previous build.  build_ps5.sh sets NIMBUS_BUILD_PAD to a per-build size so
+// the input length always changes; the bytes are never read.
+#ifndef NIMBUS_BUILD_PAD
+#define NIMBUS_BUILD_PAD 4096
+#endif
+[[gnu::used]] const unsigned char kInstallPad[NIMBUS_BUILD_PAD] = {0x4e, 0x49, 0x4d, 0x42};
+
 nimbus::AppOptions parse_args(int argc, char **argv) {
     nimbus::AppOptions options;
     options.platform.width = 1600;
@@ -111,6 +121,9 @@ nimbus::AppOptions parse_args(int argc, char **argv) {
 }  // namespace
 
 int main(int argc, char **argv) {
+    // Keep the build-length marker in the linked image; it is never used.
+    volatile unsigned char install_pad_probe = kInstallPad[0];
+    (void)install_pad_probe;
 #if !defined(__APPLE__) && !defined(_WIN32)
     // Shader compilation costs about a second per program on this driver, and
     // a launch builds a dozen of them.  Point Mesa's disk cache at the app's
