@@ -736,43 +736,64 @@ void EarthRenderer::load_elevation() {
     dem_tex_.create_r8(static_cast<int>(w), static_cast<int>(h), fine.data(), false);
     dem_tex_.set_filter(true, false);
 
-    // Model-scale companion: 2 x 2 box average, so the shader can take the
-    // difference between the terrain and the cell average without a mip chain.
-    constexpr int kBlock = 2;   // 0.4 degrees: the model cell, not a continent
-    const int cw = std::max(1, static_cast<int>(w) / kBlock);
-    const int ch = std::max(1, static_cast<int>(h) / kBlock);
-    std::vector<float> coarse(static_cast<size_t>(cw) * ch, 0.0f);
-    for (int y = 0; y < ch; ++y) {
-        for (int x = 0; x < cw; ++x) {
-            float sum = 0.0f;
-            int n = 0;
-            for (int dy = 0; dy < kBlock; ++dy) {
-                const int yy = std::min(static_cast<int>(h) - 1, y * kBlock + dy);
-                for (int dx = 0; dx < kBlock; ++dx) {
-                    const int xx = std::min(static_cast<int>(w) - 1, x * kBlock + dx);
-                    const float t = fine[static_cast<size_t>(yy) * w + xx] / 255.0f;
-                    sum += t * t;      // back to metres, average, re-encode below
-                    ++n;
-                }
-            }
-            const float metres = (sum / std::max(1, n)) * 9000.0f;
-            coarse[static_cast<size_t>(y) * cw + x] =
-                std::sqrt(std::clamp(metres, 0.0f, 9000.0f) / 9000.0f);
+    // Model-scale companion.  This must be a CENTRED box average: the earlier
+    // 2 x 2 block was taken from the top-left corner, so it sampled half a cell
+    // away from the fine texel it was subtracted from.  On any slope that offset
+    // is a systematic bias - one side of every ridge read warm, the other cool -
+    // which is exactly the kind of false band that was showing along coasts.
+    //
+    // Radius 2 cells = a 1.0 degree window, the GFS cell the coarse field is
+    // built on.  Ocean is 0 m, so a coastal cell's mean includes the sea, which
+    // is what the model's 2 m temperature actually averages over.
+    const int radius = 2;
+    std::vector<float> metres(static_cast<size_t>(w) * h);
+    for (size_t i = 0; i < metres.size(); ++i) {
+        const float t = fine[i] / 255.0f;
+        metres[i] = t * t * 9000.0f;
+    }
+    // Separable centred box, clamped at the edges: O(N), no summed-area table.
+    std::vector<float> tmp(metres.size()), blurred(metres.size());
+    const float inv = 1.0f / static_cast<float>(2 * radius + 1);
+    for (int y = 0; y < static_cast<int>(h); ++y) {
+        const float *row = &metres[static_cast<size_t>(y) * w];
+        float *out = &tmp[static_cast<size_t>(y) * w];
+        float sum = 0.0f;
+        for (int k = -radius; k <= radius; ++k)
+            sum += row[std::clamp(k, 0, static_cast<int>(w) - 1)];
+        for (int x = 0; x < static_cast<int>(w); ++x) {
+            out[x] = sum * inv;
+            const int add = std::clamp(x + radius + 1, 0, static_cast<int>(w) - 1);
+            const int sub = std::clamp(x - radius, 0, static_cast<int>(w) - 1);
+            sum += row[add] - row[sub];
         }
     }
-    std::vector<uint8_t> coarse8(coarse.size());
-    for (size_t i = 0; i < coarse.size(); ++i)
-        coarse8[i] = static_cast<uint8_t>(std::clamp(coarse[i], 0.0f, 1.0f) * 255.0f + 0.5f);
-    dem_coarse_tex_.create_r8(cw, ch, coarse8.data(), false);
+    for (int x = 0; x < static_cast<int>(w); ++x) {
+        float sum = 0.0f;
+        for (int k = -radius; k <= radius; ++k)
+            sum += tmp[static_cast<size_t>(std::clamp(k, 0, static_cast<int>(h) - 1)) * w + x];
+        for (int y = 0; y < static_cast<int>(h); ++y) {
+            blurred[static_cast<size_t>(y) * w + x] = sum * inv;
+            const int add = std::clamp(y + radius + 1, 0, static_cast<int>(h) - 1);
+            const int sub = std::clamp(y - radius, 0, static_cast<int>(h) - 1);
+            sum += tmp[static_cast<size_t>(add) * w + x] - tmp[static_cast<size_t>(sub) * w + x];
+        }
+    }
+    std::vector<uint8_t> coarse8(blurred.size());
+    for (size_t i = 0; i < blurred.size(); ++i) {
+        const float t = std::sqrt(std::clamp(blurred[i], 0.0f, 9000.0f) / 9000.0f);
+        coarse8[i] = static_cast<uint8_t>(std::clamp(t, 0.0f, 1.0f) * 255.0f + 0.5f);
+    }
+    dem_coarse_tex_.create_r8(static_cast<int>(w), static_cast<int>(h), coarse8.data(), false);
     dem_coarse_tex_.set_filter(true, false);
-    std::fprintf(stderr, "[dem] elevation loaded %ux%u (coarse %dx%d, no mips)\n", w, h, cw, ch);
+    std::fprintf(stderr, "[dem] elevation loaded %ux%u (coarse %ux%u centred 1.0 deg, no mips)\n",
+                 w, h, w, h);
 }
 
 void EarthRenderer::load_coast_sdf() {
     // Coast signed distance field, built offline from Natural Earth land
     // polygons (public domain, naciscdn.org): distance to the nearest shore in
-    // grid cells, positive on land.  Stroke and shadow both read it, so they
-    // can never drift apart, and both are exact at every zoom.
+    // grid cells, positive on land.  The stroke reads it, so it is exact at
+    // every zoom.
     // Plain stdio, not <fstream>: the PS5 libc++ does not carry the locale
     // objects iostreams need, and linking them broke the console build.
     const std::string path = asset_dir_ + "/coast_sdf.bin";

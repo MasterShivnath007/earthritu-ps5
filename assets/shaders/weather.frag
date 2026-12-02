@@ -243,21 +243,18 @@ float temp_hi_bicubic(vec2 uv, vec2 size) {
 
 // ---------------------------------------------------------------------------
 // Coast rendering, one config block.  The coast is not a vector layer here:
-// it comes from the land/ocean mask, so stroke and shadow always line up and
-// both are sized in screen pixels - constant at every zoom.
+// it comes from the land/ocean mask, so the stroke always lines up with the
+// shore and is sized in screen pixels - constant at every zoom.
 uniform float uCoastFade;              // faint at world view, full up close
 uniform sampler2D uCoastSdf;           // sqrt-encoded distance to the shore
 uniform vec2 uCoastSdfSize;
 uniform float uCoastCellDeg;
 
-// Coast: config block.  Stroke and shadow read one distance field, sized in
-// screen pixels, so both stay exact at every zoom.
+// Coast: config block.  The stroke reads one distance field, sized in screen
+// pixels, so it stays exact at every zoom.
 const float kCoastStrokePx = 0.7;      // half-width of the line, screen px
 const vec3  kCoastStrokeCol = vec3(0.165, 0.129, 0.094);   // #2A2118
 const float kCoastStrokeAlpha = 0.80;
-const float kCoastShadowPx = 9.0;      // fade length inland, screen px
-const float kCoastShadowAlpha = 0.32;
-const float kCoastShadowOffsetPx = 0.0;
 float g_coast_cells = 0.0;             // written by coast_fx, kept for tests
 
 vec3 coast_fx(vec3 color, float strength) {
@@ -270,11 +267,12 @@ vec3 coast_fx(vec3 color, float strength) {
     g_coast_cells = cells;
     float d_uv = cells * uCoastCellDeg / 360.0;
     float uv_per_px = max(length(fwidth(vUV)), 1e-7);
-    float d_px = d_uv / uv_per_px - kCoastShadowOffsetPx;
+    float d_px = d_uv / uv_per_px;
 
-    // Shadow: land side only, a 9 px band that multiplies the local colour.
-    float shadow = d_px > 0.0 ? (1.0 - smoothstep(0.0, kCoastShadowPx, d_px)) : 0.0;
-    color *= 1.0 - kCoastShadowAlpha * shadow * uCoastFade * strength;
+    // No shadow.  A 9 px, 32 % darkening band on the land side of every shore
+    // was drawn over the weather field, so a 27 C coastal cell rendered as a
+    // darker olive than the same 27 C 20 km inland: false colour along every
+    // coastline, on every continent.  The stroke below is the whole effect now.
 
     // Stroke: 1.4 px wide at half depth, antialiased by the distance itself.
     float line = 1.0 - smoothstep(kCoastStrokePx - 0.3, kCoastStrokePx + 0.3, abs(d_px));
@@ -468,43 +466,6 @@ void main() {
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(luma), color, uLayer == 3 ? 1.0 : 1.18);
     color = clamp((color - 0.5) * (uLayer == 3 ? 1.0 : 1.06) + 0.5, 0.0, 1.0);
-
-    // The coast shadow has to sit on top of the field, otherwise a bright
-    // heatmap buries it: keep the land looking raised above the sea.  Two
-    // rings of taps give a soft falloff over roughly a hundred kilometres.
-    {
-        vec2 texel = vec2(1.0 / 2048.0, 1.0 / 1024.0);
-        float land_here = 1.0 - texture(uOceanMask, vUV).r;
-        float near_land = 0.0;
-        near_land += 1.0 - texture(uOceanMask, vUV + vec2(2.0, 0.0) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV - vec2(2.0, 0.0) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV + vec2(0.0, 2.0) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV - vec2(0.0, 2.0) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV + vec2(1.4, 1.4) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV - vec2(1.4, 1.4) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV + vec2(1.4, -1.4) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vUV - vec2(1.4, -1.4) * texel).r;
-        near_land /= 8.0;
-        float far_land = 0.0;
-        far_land += 1.0 - texture(uOceanMask, vUV + vec2(4.0, 0.0) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV - vec2(4.0, 0.0) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV + vec2(0.0, 4.0) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV - vec2(0.0, 4.0) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV + vec2(2.8, 2.8) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV - vec2(2.8, 2.8) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV + vec2(2.8, -2.8) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vUV - vec2(2.8, -2.8) * texel).r;
-        far_land /= 8.0;
-        float widest = 0.0;
-        widest += 1.0 - texture(uOceanMask, vUV + vec2(9.0, 0.0) * texel).r;
-        widest += 1.0 - texture(uOceanMask, vUV - vec2(9.0, 0.0) * texel).r;
-        widest += 1.0 - texture(uOceanMask, vUV + vec2(0.0, 9.0) * texel).r;
-        widest += 1.0 - texture(uOceanMask, vUV - vec2(0.0, 9.0) * texel).r;
-        widest /= 4.0;
-        // The coast shadow is gone: it put a dark ring along every shore and
-        // hid the data exactly where the land shape matters most.  The block
-        // above is kept only for the sampling pattern, nothing is applied.
-    }
 
     color = coast_fx(color, 1.0);
 
