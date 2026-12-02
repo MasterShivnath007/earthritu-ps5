@@ -1157,7 +1157,10 @@ void DataHub::handle_gfs_field(FetchResult &result) {
         request_temp.cache_key = "gfs/temp_0p25.txt";
         request_temp.max_cache_age = 1800.0;
         request_temp.max_bytes = 16 * 1024 * 1024;
-        if (net_.enqueue(std::move(request_temp))) ++gfs_temp_inflight_;
+        if (net_.enqueue(std::move(request_temp))) {
+            ++gfs_temp_inflight_;
+            diag::event("gfs temp request");
+        }
     }
     if (gfs_pressure_inflight_ == 0) {
         FetchRequest request_pressure;
@@ -1167,7 +1170,10 @@ void DataHub::handle_gfs_field(FetchResult &result) {
         request_pressure.cache_key = "gfs/pressure_0p25.txt";
         request_pressure.max_cache_age = 1800.0;
         request_pressure.max_bytes = 16 * 1024 * 1024;
-        if (net_.enqueue(std::move(request_pressure))) ++gfs_pressure_inflight_;
+        if (net_.enqueue(std::move(request_pressure))) {
+            ++gfs_pressure_inflight_;
+            diag::event("gfs pressure request");
+        }
     }
     finish_grid(now);
     std::fprintf(stderr, "[weather] GFS field applied (t=%d)\n", gfs_index_);
@@ -1175,10 +1181,18 @@ void DataHub::handle_gfs_field(FetchResult &result) {
 
 void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth) {
     if (gfs_pressure_inflight_ > 0) --gfs_pressure_inflight_;
-    if (!result.ok) return;
+    if (!result.ok) {
+        diag::event("gfs pressure fetch failed");
+        return;
+    }
+    diag::eventf("gfs pressure parse begin bytes=%zu", result.body.size());
     std::string text(result.body.begin(), result.body.end());
     std::vector<float> pressure;
-    if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) return;
+    if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) {
+        diag::event("gfs pressure parse failed");
+        return;
+    }
+    diag::event("gfs pressure parse done");
     constexpr int w = 1440;
     constexpr int h = 720;
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
@@ -1194,16 +1208,26 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
             rgba[static_cast<size_t>(y) * w + x] = p8;
         }
     }
+    diag::event("gfs pressure apply");
     earth.set_global_pressure(std::move(rgba), w, h);
+    diag::event("gfs pressure applied");
     std::fprintf(stderr, "[weather] GFS pressure texture applied (0.25 deg)\n");
 }
 
 void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
     if (gfs_temp_inflight_ > 0) --gfs_temp_inflight_;
-    if (!result.ok) return;
+    if (!result.ok) {
+        diag::event("gfs temp fetch failed");
+        return;
+    }
+    diag::eventf("gfs temp parse begin bytes=%zu", result.body.size());
     std::string text(result.body.begin(), result.body.end());
     std::vector<float> temp;
-    if (!parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp)) return;
+    if (!parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp)) {
+        diag::event("gfs temp parse failed");
+        return;
+    }
+    diag::event("gfs temp parse done");
     constexpr int w = 1440;
     constexpr int h = 720;
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
@@ -1218,7 +1242,9 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
             rgba[static_cast<size_t>(y) * w + x] = p8;
         }
     }
+    diag::event("gfs temp apply");
     earth.set_global_temp(std::move(rgba), w, h);
+    diag::event("gfs temp applied");
     std::fprintf(stderr, "[weather] GFS temperature texture applied (0.25 deg)\n");
 }
 

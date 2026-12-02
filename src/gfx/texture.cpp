@@ -141,6 +141,21 @@ void Texture2D::update_r8(int x, int y, int w, int h, const void *pixels) {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+void Texture2D::update_r8_image(int w, int h, const void *pixels) {
+    if (!id || width != w || height != h) {
+        create_r8(w, h, pixels, false);
+        return;
+    }
+    glBindTexture(GL_TEXTURE_2D, id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, pixels);
+    // No mip chain.  The 1440x720 field is NPOT and generating mips for it is
+    // what the console driver did not survive; linear minification is enough
+    // for a smooth meteorological field.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void Texture2D::set_filter(bool linear, bool mipmaps) {
     if (!id) return;
     glBindTexture(GL_TEXTURE_2D, id);

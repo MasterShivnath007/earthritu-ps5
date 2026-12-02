@@ -188,17 +188,21 @@ int main(int argc, char **argv) {
     }
     // The app owns the planet-sized weather grids and the renderer's caches:
     // several megabytes that must not live on the main thread stack.
+    const std::string trace_dir = nimbus::platform::data_dir();
+    nimbus::diag::start(trace_dir + "/nimbus-trace.log", trace_dir + "/crash.log");
+    nimbus::diag::event("app init begin 01.000.020 Beta11");
     auto app = std::make_unique<nimbus::App>();
     const double app_t0 = nimbus::platform::monotonic_seconds();
     if (!app->init(options)) {
+        nimbus::diag::event("app init failed");
         nimbus::platform::shutdown();
         return 1;
     }
-    std::fprintf(stderr, "[app] EarthRitu 01.000.020 Beta10\n");
+    nimbus::diag::event("app init done");
+    std::fprintf(stderr, "[app] EarthRitu 01.000.020 Beta11\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;
-    nimbus::diag::start(nimbus::platform::data_dir() + "/nimbus-trace.log");
     while (!app->wants_quit()) {
         nimbus::platform::Input input;
         nimbus::platform::poll(input);

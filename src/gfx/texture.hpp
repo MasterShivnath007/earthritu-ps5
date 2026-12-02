@@ -27,6 +27,7 @@ struct Texture2D {
     bool create_rg16(int w, int h, const void *pixels, bool mipmaps = false);
     void update_rgba(int w, int h, const void *pixels);
     void update_r8(int x, int y, int w, int h, const void *pixels);
+    void update_r8_image(int w, int h, const void *pixels);
     void set_filter(bool linear, bool mipmaps);
     void bind(int unit) const;
     void release();

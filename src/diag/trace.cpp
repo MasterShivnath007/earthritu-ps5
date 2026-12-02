@@ -2,9 +2,21 @@
 
 #include <atomic>
 #include <chrono>
+#include <csignal>
+#include <cstdarg>
 #include <cstdio>
 #include <mutex>
 #include <thread>
+
+#if defined(_WIN32)
+#include <io.h>
+#define NIMBUS_WRITE _write
+#define NIMBUS_FILENO _fileno
+#else
+#include <unistd.h>
+#define NIMBUS_WRITE ::write
+#define NIMBUS_FILENO ::fileno
+#endif
 
 namespace nimbus::diag {
 namespace {
@@ -26,11 +38,26 @@ struct Window {
     double drain_max = 0, sched_max = 0, sats_max = 0, prep_max = 0;
 };
 
+const auto g_t0 = std::chrono::steady_clock::now();
+
+double elapsed() {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - g_t0).count();
+}
+
 std::mutex g_mutex;
+std::mutex g_write_mutex;
 Window g_window;
 std::FILE *g_file = nullptr;
+std::FILE *g_crash_file = nullptr;
+int g_trace_fd = -1;
+int g_crash_fd = -1;
 std::atomic<bool> g_running{false};
 std::thread g_thread;
+
+// Two slots so the signal handler always reads a fully written string.  The
+// event thread fills the inactive slot and flips the index.
+char g_last_event[2][192] = {};
+std::atomic<unsigned> g_last_slot{0};
 
 Window take() {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -42,14 +69,13 @@ Window take() {
 
 void loop() {
     using namespace std::chrono_literals;
-    const auto t0 = std::chrono::steady_clock::now();
     int lines = 0;
     while (g_running.load(std::memory_order_relaxed)) {
         std::this_thread::sleep_for(1000ms);
         const Window w = take();
         if (!g_file || w.frames == 0) continue;
-        const double t =
-            std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const double t = elapsed();
+        std::lock_guard<std::mutex> lock(g_write_mutex);
         std::fprintf(g_file,
                      "t=%.1f frames=%llu upd=%.1f/%.0f rnd=%.1f/%.0f prs=%.1f/%.0f "
                      "poll=%.1f/%.0f uploads=%llu umax=%.0f queue=%zu tiles=%zu lvl=%d "
@@ -72,9 +98,57 @@ void loop() {
     }
 }
 
+void crash_handler(int sig, void *address) {
+    const unsigned slot = g_last_slot.load(std::memory_order_acquire);
+    char line[320];
+    const int n = std::snprintf(line, sizeof(line),
+                                "\nCRASH signal=%d addr=%p last=%s\n", sig, address,
+                                g_last_event[slot]);
+    if (n > 0) {
+        if (g_crash_fd >= 0)
+            NIMBUS_WRITE(g_crash_fd, line, static_cast<unsigned>(n));
+        if (g_trace_fd >= 0)
+            NIMBUS_WRITE(g_trace_fd, line, static_cast<unsigned>(n));
+    }
+}
+
+#if !defined(_WIN32)
+void crash_handler_sig(int sig, siginfo_t *info, void *) {
+    crash_handler(sig, info ? info->si_addr : nullptr);
+    // Restore the default disposition and let the system record the crash.
+    struct sigaction sa {};
+    sa.sa_handler = SIG_DFL;
+    sigemptyset(&sa.sa_mask);
+    sigaction(sig, &sa, nullptr);
+    raise(sig);
+}
+
+void install_handlers() {
+    struct sigaction sa {};
+    sa.sa_sigaction = crash_handler_sig;
+    sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    sigemptyset(&sa.sa_mask);
+    for (const int sig : {SIGSEGV, SIGABRT, SIGBUS, SIGILL, SIGFPE})
+        sigaction(sig, &sa, nullptr);
+}
+#else
+void crash_handler_win(int sig) {
+    crash_handler(sig, nullptr);
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+void install_handlers() {
+    signal(SIGSEGV, crash_handler_win);
+    signal(SIGABRT, crash_handler_win);
+    signal(SIGILL, crash_handler_win);
+    signal(SIGFPE, crash_handler_win);
+}
+#endif
+
 }  // namespace
 
-void start(const std::string &path) {
+void start(const std::string &path, const std::string &crash_path) {
     if (g_running.exchange(true)) return;
     g_file = std::fopen(path.c_str(), "w");
     if (!g_file) {
@@ -82,16 +156,56 @@ void start(const std::string &path) {
         return;
     }
     std::setvbuf(g_file, nullptr, _IOFBF, 1u << 16);
+    g_trace_fd = NIMBUS_FILENO(g_file);
+    g_crash_file = std::fopen(crash_path.c_str(), "w");
+    if (g_crash_file) {
+        std::setvbuf(g_crash_file, nullptr, _IOFBF, 1u << 14);
+        g_crash_fd = NIMBUS_FILENO(g_crash_file);
+    }
+    install_handlers();
     g_thread = std::thread(loop);
 }
 
 void stop() {
     if (!g_running.exchange(false)) return;
     if (g_thread.joinable()) g_thread.join();
+    std::lock_guard<std::mutex> lock(g_write_mutex);
+    if (g_crash_file) {
+        std::fclose(g_crash_file);
+        g_crash_file = nullptr;
+        g_crash_fd = -1;
+    }
     if (g_file) {
         std::fclose(g_file);
         g_file = nullptr;
+        g_trace_fd = -1;
     }
+}
+
+void event(const char *text) {
+    if (!text) return;
+    const unsigned slot = 1 - g_last_slot.load(std::memory_order_relaxed);
+    std::snprintf(g_last_event[slot], sizeof(g_last_event[slot]), "%s", text);
+    g_last_slot.store(slot, std::memory_order_release);
+    const double t = elapsed();
+    std::lock_guard<std::mutex> lock(g_write_mutex);
+    if (g_file) {
+        std::fprintf(g_file, "t=%.1f ev %s\n", t, text);
+        std::fflush(g_file);
+    }
+    if (g_crash_file) {
+        std::fprintf(g_crash_file, "t=%.1f ev %s\n", t, text);
+        std::fflush(g_crash_file);
+    }
+}
+
+void eventf(const char *fmt, ...) {
+    char buffer[192];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(buffer, sizeof(buffer), fmt, args);
+    va_end(args);
+    event(buffer);
 }
 
 void frame(double update_ms, double render_ms, double present_ms, double poll_ms) {

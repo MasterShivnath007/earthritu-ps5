@@ -13,8 +13,14 @@
 // private file.  No rendering, tile or upload code changes because of it.
 namespace nimbus::diag {
 
-void start(const std::string &path);
+void start(const std::string &path, const std::string &crash_path);
 void stop();
+
+// Event breadcrumbs.  Each call appends a line to the trace and to the crash
+// file, and keeps the text as the "last event" a signal handler can write.
+// Call these from the render/update thread only; they are not hot.
+void event(const char *text);
+void eventf(const char *fmt, ...);
 
 void frame(double update_ms, double render_ms, double present_ms, double poll_ms);
 void render_breakdown(double post_ms, double sky_ms, double earth_ms, double composite_ms,

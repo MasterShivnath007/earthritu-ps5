@@ -678,11 +678,14 @@ void EarthRenderer::refresh_global_rain(double now) {
     if (stat(path.c_str(), &st) != 0) return;
     const double stamp = static_cast<double>(st.st_mtime);
     if (stamp == rain_file_stamp_ && global_rain_tex_.id != 0) return;
+    diag::event("rain reload begin");
     Texture2D texture = load_r8(path);
     if (texture.id == 0) return;
     texture.set_filter(true, true);
+    glFinish();  // drain before the move assignment releases the old texture
     global_rain_tex_ = std::move(texture);
     rain_file_stamp_ = stamp;
+    diag::eventf("rain reload done %dx%d", global_rain_tex_.width, global_rain_tex_.height);
     std::fprintf(stderr, "[rain] frame loaded %dx%d\n", global_rain_tex_.width,
                  global_rain_tex_.height);
 }
@@ -695,13 +698,16 @@ void EarthRenderer::refresh_global_cloud(double now) {
     if (stat(path.c_str(), &st) != 0) return;
     const double stamp = static_cast<double>(st.st_mtime);
     if (stamp == cloud_file_stamp_ && global_cloud_tex_.id != 0) return;
+    diag::event("cloud reload begin");
     Texture2D texture = load_r8(path);
     if (texture.id == 0) return;
     // Trilinear with mipmaps: magnification stays smooth and minification does
     // not sparkle, which is what removes the blocky pixels when zooming in.
     texture.set_filter(true, true);
+    glFinish();  // drain before the move assignment releases the old texture
     global_cloud_tex_ = std::move(texture);
     cloud_file_stamp_ = stamp;
+    diag::eventf("cloud reload done %dx%d", global_cloud_tex_.width, global_cloud_tex_.height);
     std::fprintf(stderr, "[cloud] frame loaded %dx%d\n", global_cloud_tex_.width,
                  global_cloud_tex_.height);
 }
@@ -838,23 +844,31 @@ void EarthRenderer::load_coast_sdf() {
 
 void EarthRenderer::set_global_pressure(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
-    // Re-created, never updated in place: update_rgba would push RGBA bytes
-    // into a GL_R8 texture, which is a format mismatch the console driver does
-    // not forgive.  A refresh every 15 minutes can afford a fresh texture.
-    global_pressure_tex_.release();
-    global_pressure_tex_.create_r8(width, height, pixels.data(), true);
-    global_pressure_tex_.set_filter(true, true);
+    diag::eventf("pressure update begin %dx%d bytes=%zu", width, height, pixels.size());
+    // Update the R8 texture in place.  The old release/recreate path deleted a
+    // texture the driver might still reference, and glGenerateMipmap on the
+    // NPOT 1440x720 field is what the console did not survive.  A 15-minute
+    // refresh does not need a new texture object.
+    global_pressure_tex_.update_r8_image(width, height, pixels.data());
+    global_pressure_tex_.set_filter(true, false);
+    const GLenum err = glGetError();
+    diag::eventf("pressure tex id=%u %dx%d err=%u", global_pressure_tex_.id, width, height, err);
+    glFinish();
+    diag::event("pressure tex finish");
     std::fprintf(stderr, "[pressure] field loaded %dx%d\n", width, height);
 }
 
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
-    // Re-created, never updated in place: update_rgba would push RGBA bytes
-    // into a GL_R8 texture, which is a format mismatch the console driver does
-    // not forgive.  A refresh every 15 minutes can afford a fresh texture.
-    global_temp_tex_.release();
-    global_temp_tex_.create_r8(width, height, pixels.data(), true);
-    global_temp_tex_.set_filter(true, true);
+    diag::eventf("temp update begin %dx%d bytes=%zu", width, height, pixels.size());
+    // Same in-place R8 update as pressure: no texture deletion, no mip chain
+    // on the NPOT field.
+    global_temp_tex_.update_r8_image(width, height, pixels.data());
+    global_temp_tex_.set_filter(true, false);
+    const GLenum err = glGetError();
+    diag::eventf("temp tex id=%u %dx%d err=%u", global_temp_tex_.id, width, height, err);
+    glFinish();
+    diag::event("temp tex finish");
     std::fprintf(stderr, "[temp] field loaded %dx%d\n", width, height);
 }
 
@@ -885,6 +899,7 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     weather_ = grid;
     weather_valid_ = grid.valid;
     if (!weather_valid_) return;
+    diag::eventf("grid update begin %dx%d", 720, 360);
     std::vector<uint8_t> pixels;
     grid.build_texture(pixels, 720, 360);
     if (weather_tex_.width == 0) {
@@ -895,10 +910,14 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // Mipmaps: the field is magnified for a continent and minified for the
-    // globe, and without the chain the far view shimmers.
-    glGenerateMipmap(GL_TEXTURE_2D);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    // No mip chain on the NPOT field.  It is updated every 15 minutes and
+    // linear minification is enough; this avoids the NPOT mipmap path that
+    // the 1440x720 temperature field did not survive.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    const GLenum err = glGetError();
+    diag::eventf("grid tex id=%u err=%u", weather_tex_.id, err);
+    glFinish();
+    diag::event("grid tex finish");
     // The cloud texture is not built from this one-degree grid: it comes from
     // the same GFS field at the model's native 0.25 degrees (set_global_cloud),
     // so the layer keeps its detail when the camera moves in.
