@@ -97,6 +97,33 @@ for name in ('elevation.bin', 'coast_sdf.bin', 'admin1.bin', 'admin1.tsv', 'bord
 ftp.cwd(base + '/tilepack')
 put('tilepack/regions.txt', 'regions.txt')
 
+def store(local, remote, blocksize=256 * 1024):
+    """Store an image, moving a running one aside if the console says busy.
+
+    The PS5 cannot overwrite a running eboot/libc, but it can rename it: the
+    process keeps the old inode and the next launch reads the new file.
+    """
+    ftp.cwd(base)
+    try:
+        with open(local, 'rb') as handle:
+            ftp.storbinary('STOR ' + remote, handle, blocksize=blocksize)
+        return
+    except ftplib.error_perm as exc:
+        if 'busy' not in str(exc).lower():
+            raise
+    backup = remote.replace('/', '_') + '.running'
+    try:
+        ftp.delete(backup)
+    except Exception:
+        pass
+    try:
+        ftp.rename(remote, backup)
+    except Exception as exc:
+        raise SystemExit(f'cannot move the running {remote} aside: {exc}')
+    with open(local, 'rb') as handle:
+        ftp.storbinary('STOR ' + remote, handle, blocksize=blocksize)
+
+
 for local, remote in (('/tmp/nimbus_eboot.self', 'eboot.bin'),
                       ('/tmp/nimbus_libc.self', 'sce_module/libc.prx')):
     # The console converts the SELF to an auth-wrapped ELF on upload.  Snapshot
@@ -109,8 +136,7 @@ for local, remote in (('/tmp/nimbus_eboot.self', 'eboot.bin'),
         ftp.retrbinary('RETR ' + remote, old.extend, blocksize=256 * 1024)
     except Exception:
         old = bytearray()
-    with open(local, 'rb') as handle:
-        ftp.storbinary('STOR ' + remote, handle, blocksize=256 * 1024)
+    store(local, remote)
     buf = bytearray()
     ftp.retrbinary('RETR ' + remote, buf.extend, blocksize=256 * 1024)
     if bytes(buf[:4]) != b'\x7fELF':

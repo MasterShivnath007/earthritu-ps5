@@ -42,7 +42,7 @@ uniform float uContourStep;
 uniform float uContourAlpha;
 uniform sampler2D uPressureLut;
 uniform sampler2D uTempLut;   // -30..50 C, the reference bar
-uniform sampler2D uDemTex;    // 0.1 deg elevation, metres
+uniform sampler2D uDemTex;    // 0.2 deg elevation, metres
 uniform sampler2D uDemCoarse;  // 0.6 deg model-scale mean, metres
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
