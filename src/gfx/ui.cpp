@@ -252,6 +252,34 @@ void Ui::add_quad(const Rect &r, float local_x, float local_y, float half_w, flo
                radius, mode, texture);
 }
 
+void Ui::add_quad_rotated(float cx, float cy, float w, float h, float angle, Color c0,
+                          Color c1, float u0, float v0, float u1, float v1, float mode,
+                          GLuint texture) {
+    const float s = scale_;
+    const float x = cx * s, y = cy * s;
+    const float hw = w * s * 0.5f, hh = h * s * 0.5f;
+    const float ca = std::cos(angle), sa = std::sin(angle);
+    auto rot = [&](float lx, float ly, float &ox, float &oy) {
+        ox = x + lx * ca - ly * sa;
+        oy = y + lx * sa + ly * ca;
+    };
+    float x0, y0, x1, y1, x2, y2, x3, y3;
+    rot(-hw, -hh, x0, y0);
+    rot(hw, -hh, x1, y1);
+    rot(hw, hh, x2, y2);
+    rot(-hw, hh, x3, y3);
+    add_vertex(x0, y0, u0, v1, c0, 0, 0, 0, 0, 0, mode, texture);
+    add_vertex(x1, y1, u1, v1, c0, 0, 0, 0, 0, 0, mode, texture);
+    add_vertex(x2, y2, u1, v0, c1, 0, 0, 0, 0, 0, mode, texture);
+    add_vertex(x0, y0, u0, v1, c0, 0, 0, 0, 0, 0, mode, texture);
+    add_vertex(x2, y2, u1, v0, c1, 0, 0, 0, 0, 0, mode, texture);
+    add_vertex(x3, y3, u0, v0, c1, 0, 0, 0, 0, 0, mode, texture);
+}
+
+void Ui::quad_rotated(float cx, float cy, float w, float h, float angle, Color color) {
+    add_quad_rotated(cx, cy, w, h, angle, color, color, 0, 0, 1, 1, 0.0f, white_.id);
+}
+
 void Ui::rect(const Rect &r, Color color) {
     add_quad({r.x * scale_, r.y * scale_, r.w * scale_, r.h * scale_}, 0, 0, 0, 0, 0, color,
              color, 0, 0, 1, 1, 0.0f, white_.id);
@@ -458,6 +486,38 @@ void Ui::text_shadowed(const TextStyle &style, const std::string &utf8, float x,
     text(s, utf8, x + 1.0f, y + 1.5f);
     s.color = style.color;
     text(s, utf8, x, y);
+}
+
+void Ui::text_rotated(const TextStyle &style, const std::string &utf8, float cx, float cy,
+                      float angle) {
+    const int px = std::max(1, static_cast<int>(std::round(style.size * text_scale_ * scale_)));
+    const float s = scale_;
+    const float tw = text_width(style.font, style.size, utf8);
+    const float th = text_height(style.font, style.size);
+    const float baseline = cy - th * 0.5f + atlas_.ascent(style.font, px) / s;
+    std::vector<char32_t> codepoints;
+    decode_utf8(utf8, codepoints);
+    const float ca = std::cos(angle), sa = std::sin(angle);
+    float pen = cx - tw * 0.5f;
+    char32_t previous = 0;
+    for (char32_t cp : codepoints) {
+        if (previous) pen += atlas_.kerning(style.font, px, previous, cp) / s;
+        const Glyph g = atlas_.glyph(style.font, px, cp);
+        if (g.valid && g.width > 0) {
+            const float gx = pen + g.bearing_x / s;
+            const float gy = baseline + g.bearing_y / s;
+            const float gcx = gx + static_cast<float>(g.width) / (2.0f * s);
+            const float gcy = gy + static_cast<float>(g.height) / (2.0f * s);
+            const float dx = gcx - cx, dy = gcy - cy;
+            const float rcx = cx + dx * ca - dy * sa;
+            const float rcy = cy + dx * sa + dy * ca;
+            add_quad_rotated(rcx, rcy, static_cast<float>(g.width) / s,
+                             static_cast<float>(g.height) / s, angle, style.color, style.color,
+                             g.u0, g.v0, g.u1, g.v1, 1.0f, font_texture());
+        }
+        pen += g.advance / s + style.letter_spacing;
+        previous = cp;
+    }
 }
 
 void Ui::icon(const std::string &name, float center_x, float center_y, float size, Color color) {

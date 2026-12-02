@@ -99,11 +99,13 @@ nimbus::AppOptions parse_args(int argc, char **argv) {
         }
     }
     if (const char *zoom = std::getenv("NIMBUS_TEST_ZOOM")) {
-        double from = 0, to = 0, seconds = 0;
-        if (std::sscanf(zoom, "%lf,%lf,%lf", &from, &to, &seconds) == 3 && seconds > 0.0) {
+        double from = 0, to = 0, seconds = 0, delay = 0;
+        const int values = std::sscanf(zoom, "%lf,%lf,%lf,%lf", &from, &to, &seconds, &delay);
+        if (values >= 3 && seconds > 0.0) {
             options.test_zoom_from = from * 1000.0;
             options.test_zoom_to = to * 1000.0;
             options.test_zoom_seconds = seconds;
+            options.test_zoom_delay = std::max(0.0, delay);
         }
     }
     if (options.platform.screenshot) {
@@ -190,7 +192,7 @@ int main(int argc, char **argv) {
     // several megabytes that must not live on the main thread stack.
     const std::string trace_dir = nimbus::platform::data_dir();
     nimbus::diag::start(trace_dir + "/nimbus-trace.log", trace_dir + "/crash.log");
-    nimbus::diag::event("app init begin 01.000.020 Beta11");
+    nimbus::diag::event("app init begin 01.000.020 Beta12");
     auto app = std::make_unique<nimbus::App>();
     const double app_t0 = nimbus::platform::monotonic_seconds();
     if (!app->init(options)) {
@@ -199,11 +201,12 @@ int main(int argc, char **argv) {
         return 1;
     }
     nimbus::diag::event("app init done");
-    std::fprintf(stderr, "[app] EarthRitu 01.000.020 Beta11\n");
+    std::fprintf(stderr, "[app] EarthRitu 01.000.020 Beta12\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;
     while (!app->wants_quit()) {
+        nimbus::diag::ProfileScope frame_scope("frame");
         nimbus::platform::Input input;
         nimbus::platform::poll(input);
         if (input.quit) break;
@@ -211,11 +214,21 @@ int main(int argc, char **argv) {
         const double dt = std::min(0.1, std::max(0.0, now - previous));
         previous = now;
         const double frame_start = nimbus::platform::monotonic_seconds();
-        app->update(input, dt);
+        {
+            nimbus::diag::ProfileScope update_scope("app_update");
+            app->update(input, dt);
+        }
         const double update_done = nimbus::platform::monotonic_seconds();
-        app->render();
+        frame_scope.set_detail("h=%.0f", app->camera_height());
+        {
+            nimbus::diag::ProfileScope render_scope("app_render");
+            app->render();
+        }
         const double render_done = nimbus::platform::monotonic_seconds();
-        nimbus::platform::present();
+        {
+            nimbus::diag::ProfileScope present_scope("present");
+            nimbus::platform::present();
+        }
         const double present_done = nimbus::platform::monotonic_seconds();
         // Numbers only; the recorder thread writes one line a second to its own
         // file.  Nothing is written to stderr from the frame loop: on this

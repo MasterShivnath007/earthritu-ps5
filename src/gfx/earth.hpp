@@ -43,6 +43,15 @@ public:
     void set_basemap(int basemap) { basemap_ = basemap; }
     MapStyle style() const { return style_; }
     void set_weather_layer(int layer) { weather_layer_ = layer; }
+    float isobar_step() const { return isobar_step_; }
+    // The grid the weather texture was built from.  The UI labels must use
+    // this copy, not the hub's partially updated grid, or they drift off the
+    // rendered contours during a refresh.
+    const WeatherGrid &weather_grid() const { return weather_; }
+    // The weather field is drawn on a shell above the surface; labels must be
+    // projected at this radius or they sit inland of their contour by the
+    // shell parallax (about 30 px at 800 km).
+    float weather_offset() const { return weather_offset_m_; }
     int weather_layer() const { return weather_layer_; }
     void set_weather_opacity(float opacity) { weather_opacity_ = opacity; }
     void set_rain_source(int source) { rain_source_ = source; }
@@ -237,6 +246,7 @@ private:
     int rain_source_ = 1;  // 0 observed imagery, 1 model field (forecast default)
     float weather_offset_m_ = 0.0f;  // shell radius above the ground, metres
     float weather_opacity_ = 0.78f;
+    float isobar_step_ = 4.0f;  // the step the pressure shader is drawing with
     bool wind_visible_ = true;
     bool borders_visible_ = true;
     bool coastlines_visible_ = true;

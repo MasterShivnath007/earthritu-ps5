@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "app/astro.hpp"
+#include "diag/trace.hpp"
 #include "gfx/math.hpp"
 #include "gfx/rain_scale.hpp"
 
@@ -513,9 +514,11 @@ void App::draw_scale_bar() {
 }
 
 void App::draw_pressure_overlay() {
-    if (settings_.weather_layer != 2 || !hub_.grid().valid) return;
-
-    const WeatherGrid &g = hub_.grid();
+    diag::ProfileScope scope("pressure_overlay");
+    const WeatherGrid &g = earth_.weather_grid();
+    if (settings_.weather_layer != 2 || !g.valid) return;
+    const float weather_radius =
+        static_cast<float>(kEarthRadius) + std::max(0.0f, earth_.weather_offset());
     const float vw = ui_.virtual_width();
     const float vh = ui_.virtual_height();
 
@@ -527,7 +530,7 @@ void App::draw_pressure_overlay() {
     // update and cached - the field only changes every 15 minutes.
     static std::vector<Centre> cached_centres;
     static double cached_centres_stamp = -1.0;
-    const double centres_stamp = hub_.status().weather_updated;
+    const double centres_stamp = g.updated_unix;
     if (centres_stamp != cached_centres_stamp) {
         cached_centres_stamp = centres_stamp;
         cached_centres.clear();
@@ -566,7 +569,7 @@ void App::draw_pressure_overlay() {
     static std::vector<ScreenCentre> on_screen;
     on_screen.clear();
     for (const auto &c : cached_centres) {
-        const Vec3 point = latlon_to_unit(c.lat, c.lon) * static_cast<float>(kEarthRadius);
+        const Vec3 point = latlon_to_unit(c.lat, c.lon) * weather_radius;
         float px = 0, py = 0;
         if (!camera_.visible(point) || !camera_.project(point, px, py)) continue;
         if (px < 150 || py < 130 || px > vw - 150 || py > vh - 150) continue;
@@ -601,13 +604,37 @@ void App::draw_pressure_overlay() {
     // shader uses, snapped to the readable set.
     const float lo = g.pressure_min;
     const float hi = g.pressure_max;
-    const float span = std::max(6.0f, hi - lo);
-    static const float kSteps[] = {0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f,
-                                   8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
-    float interval = 32.0f;
-    for (float step : kSteps) {
-        if (step >= span / 10.0f) { interval = step; break; }
-    }
+    // The shader draws lines at lo + n * step.  Use that exact band-locked
+    // step, not a separate span rule: a label computed against a different
+    // interval can sit between two drawn contours and look like it floats.
+    float interval = earth_.isobar_step();
+    if (!(interval > 0.01f)) interval = 4.0f;
+
+    // Sample the exact field the shader uploads: 720x360, 8-bit pressure,
+    // bilinear.  The raw one-degree grid can put a crossing a cell away from
+    // the rendered line.
+    auto tex_sample = [&](float lat, float lon) {
+        constexpr int tw = 720, th = 360;
+        const float x = (lon + 180.0f) / 360.0f * tw - 0.5f;
+        const float y = (90.0f - lat) / 180.0f * th - 0.5f;
+        const int x0 = static_cast<int>(std::floor(x));
+        const int y0 = static_cast<int>(std::floor(y));
+        const float fx = x - static_cast<float>(x0), fy = y - static_cast<float>(y0);
+        auto texel = [&](int xx, int yy) {
+            xx = ((xx % tw) + tw) % tw;
+            yy = std::clamp(yy, 0, th - 1);
+            const float la = 90.0f - (yy + 0.5f) / th * 180.0f;
+            const float lo = -180.0f + (xx + 0.5f) / tw * 360.0f;
+            const float p = g.sample(la, lo, g.pressure);
+            const float q =
+                std::round(std::clamp((p - 880.0f) / 180.0f, 0.0f, 1.0f) * 255.0f);
+            return 880.0f + q / 255.0f * 180.0f;
+        };
+        const float v00 = texel(x0, y0), v10 = texel(x0 + 1, y0);
+        const float v01 = texel(x0, y0 + 1), v11 = texel(x0 + 1, y0 + 1);
+        return (v00 * (1.0f - fx) + v10 * fx) * (1.0f - fy) +
+               (v01 * (1.0f - fx) + v11 * fx) * fy;
+    };
 
     // One label per isobar, at its southernmost crossing.  The set is
     // recomputed only when the data or the interval changes, so the labels are
@@ -615,7 +642,7 @@ void App::draw_pressure_overlay() {
     // which is what made them blink.
     struct LabelPt { float lat, lon, value; };
     static std::vector<LabelPt> label_pts;
-    static int cached_interval = -1;
+    static float cached_interval = -1.0f;
     static double cached_stamp = -1.0;
     static int cached_band = -999;
     static int cached_sector = -999;
@@ -626,10 +653,10 @@ void App::draw_pressure_overlay() {
     // Longitude sector of 30 degrees: the southernmost crossing inside the
     // strip AND the sector is on screen, and it stays pinned while you pan.
     const int sector = static_cast<int>(std::floor(wrap_longitude(camera_.lon) / 30.0));
-    const double stamp = hub_.status().weather_updated;
-    if (static_cast<int>(interval) != cached_interval || stamp != cached_stamp ||
+    const double stamp = g.updated_unix;
+    if (std::fabs(interval - cached_interval) > 0.01f || stamp != cached_stamp ||
         band != cached_band || sector != cached_sector) {
-        cached_interval = static_cast<int>(interval);
+        cached_interval = interval;
         cached_stamp = stamp;
         cached_band = band;
         cached_sector = sector;
@@ -637,29 +664,93 @@ void App::draw_pressure_overlay() {
         const int row_south = std::max(1, static_cast<int>((band * 5.0 - g.lat0) / g.dlat));
         const int row_north =
             std::min(WeatherGrid::kRows - 2, row_south + static_cast<int>(30.0 / g.dlat));
-        for (float m = std::ceil(lo / interval) * interval; m <= hi && label_pts.size() < 24;
-             m += interval) {
-            // Rows run south (row 0) to north: the first crossing inside the
-            // strip is the southernmost point of that contour in view.
-            for (int row = row_south; row <= row_north; ++row) {
-                bool found = false;
-                const int col_lo = ((sector * 30 + 180) / g.dlon);
-                for (int ci = 0; ci < static_cast<int>(30.0 / g.dlon); ++ci) {
+        for (float m = lo; m <= hi && label_pts.size() < 32; m += interval) {
+            // Two crossings per contour, spaced along the line: the southern
+            // strip alone often shows only one end of a long isobar.  The
+            // crossing latitude is interpolated between the two grid rows, so
+            // the text sits on the line rather than half a cell off it.
+            int added = 0;
+            const int col_lo = ((sector * 30 + 180) / g.dlon);
+            for (int row = row_south; row <= row_north && added < 2; ++row) {
+                for (int ci = 0; ci < static_cast<int>(30.0 / g.dlon) && added < 2; ++ci) {
                     const int col = (col_lo + ci) % WeatherGrid::kCols;
                     const float here = g.pressure[row][col];
                     const float south = g.pressure[row - 1][col];
+                    bool found = false;
+                    float lat = 0.0f, lon = 0.0f;
                     if ((south < m && here >= m) || (south >= m && here < m)) {
-                        label_pts.push_back({static_cast<float>(g.lat0 + g.dlat * row),
-                                             static_cast<float>(g.lon0 + g.dlon * col), m});
+                        const float denom = here - south;
+                        const float t = std::fabs(denom) > 1e-5f ? (m - south) / denom : 0.5f;
+                        lat = static_cast<float>(g.lat0 + g.dlat * (row - 1 + t));
+                        lon = static_cast<float>(g.lon0 + g.dlon * col);
                         found = true;
-                        break;
+                    } else {
+                        const int west_col = (col - 1 + WeatherGrid::kCols) % WeatherGrid::kCols;
+                        const float west = g.pressure[row][west_col];
+                        if ((west < m && here >= m) || (west >= m && here < m)) {
+                            const float denom = here - west;
+                            const float t = std::fabs(denom) > 1e-5f ? (m - west) / denom : 0.5f;
+                            lat = static_cast<float>(g.lat0 + g.dlat * row);
+                            lon = static_cast<float>(g.lon0 + g.dlon * (col - 1 + t));
+                            found = true;
+                        }
                     }
+                    if (!found) continue;
+                    bool far = true;
+                    for (const auto &q : label_pts) {
+                        const float dlat = std::fabs(q.lat - lat);
+                        const float dlon = std::fabs(wrap_longitude(q.lon - lon));
+                        if (dlat < 5.0f && dlon < 7.0f) { far = false; break; }
+                    }
+                    if (!far) continue;
+                    // Snap the raw-grid crossing onto the uploaded texture
+                    // field.  Three Newton steps are enough at this grid
+                    // spacing, and the result is cached with the label set.
+                    {
+                        for (int iteration = 0; iteration < 3; ++iteration) {
+                            const float v = tex_sample(lat, lon);
+                            const float eps = 0.1f;
+                            const float dv_lat =
+                                (tex_sample(lat + eps, lon) - tex_sample(lat - eps, lon)) /
+                                (2.0f * eps);
+                            const float dv_lon =
+                                (tex_sample(lat, lon + eps) - tex_sample(lat, lon - eps)) /
+                                (2.0f * eps);
+                            const float grad2 = dv_lat * dv_lat + dv_lon * dv_lon;
+                            if (grad2 < 1e-6f) break;
+                            lat = std::clamp(lat - (v - m) * dv_lat / grad2, -89.0f, 89.0f);
+                            lon = wrap_longitude(lon - (v - m) * dv_lon / grad2);
+                        }
+                        // A short closed loop vanishes entirely under the text
+                        // gap.  Keep labels only for contours that run at least
+                        // a degree either way along the local tangent.
+                        const float eps = 0.1f;
+                        const float dv_lat =
+                            (tex_sample(lat + eps, lon) - tex_sample(lat - eps, lon)) /
+                            (2.0f * eps);
+                        const float dv_lon =
+                            (tex_sample(lat, lon + eps) - tex_sample(lat, lon - eps)) /
+                            (2.0f * eps);
+                        float tx = -dv_lat, ty = dv_lon;
+                        const float tlen = std::max(0.0001f, std::sqrt(tx * tx + ty * ty));
+                        tx /= tlen;
+                        ty /= tlen;
+                        const float ahead =
+                            tex_sample(lat + ty * 1.0f, wrap_longitude(lon + tx * 1.0f));
+                        const float behind =
+                            tex_sample(lat - ty * 1.0f, wrap_longitude(lon - tx * 1.0f));
+                        if (std::fabs(ahead - m) > 0.8f * interval &&
+                            std::fabs(behind - m) > 0.8f * interval)
+                            continue;
+                    }
+                    label_pts.push_back({lat, lon, m});
+                    ++added;
+                    if (label_pts.size() >= 32) break;
                 }
-                if (found) break;
             }
         }
         if (std::getenv("NIMBUS_PERF")) {
-            std::fprintf(stderr, "[pressure] label set rebuilt: %zu points, interval %.0f\n",
+            std::fprintf(stderr, "[pressure] label set rebuilt: %zu points, interval %.1f\n",
                          label_pts.size(), interval);
         }
 
@@ -668,29 +759,108 @@ void App::draw_pressure_overlay() {
     label_spots.clear();
     int labels = 0;
     for (const LabelPt &pt : label_pts) {
-        if (labels >= 8) break;
-        const Vec3 point = latlon_to_unit(pt.lat, pt.lon) * static_cast<float>(kEarthRadius);
+        if (labels >= 10) break;
+        const Vec3 point = latlon_to_unit(pt.lat, pt.lon) * weather_radius;
         float sx = 0, sy = 0;
         if (!camera_.visible(point) || !camera_.project(point, sx, sy)) continue;
         if (sx < 130 || sy < 120 || sx > vw - 130 || sy > vh - 140) continue;
+        // Screen-space snap.  The cached anchor is on the field's contour,
+        // but the shell projection and bilinear sampling can still leave it a
+        // few pixels off.  Solve the local pressure gradient in screen space
+        // and move the text onto the drawn line.  This is a dozen labels and
+        // one 2x2 solve; the set itself is not rebuilt.
+        {
+            const float eps = 0.05f;
+            const float v = tex_sample(pt.lat, pt.lon);
+            const float v_lat = tex_sample(pt.lat + eps, pt.lon);
+            const float v_lon = tex_sample(pt.lat, pt.lon + eps);
+            const Vec3 p_lat =
+                latlon_to_unit(pt.lat + eps, pt.lon) * weather_radius;
+            const Vec3 p_lon =
+                latlon_to_unit(pt.lat, pt.lon + eps) * weather_radius;
+            float sx_lat = 0, sy_lat = 0, sx_lon = 0, sy_lon = 0;
+            if (camera_.project(p_lat, sx_lat, sy_lat) &&
+                camera_.project(p_lon, sx_lon, sy_lon)) {
+                const float dvl = v_lat - v, dvn = v_lon - v;
+                const float j11 = sx_lat - sx, j12 = sx_lon - sx;
+                const float j21 = sy_lat - sy, j22 = sy_lon - sy;
+                const float det = j11 * j22 - j12 * j21;
+                if (std::fabs(det) > 1e-4f) {
+                    const float gsx = (dvl * j22 - dvn * j21) / det;
+                    const float gsy = (j11 * dvn - j12 * dvl) / det;
+                    const float g2 = gsx * gsx + gsy * gsy;
+                    if (g2 > 1e-7f) {
+                        float dx = (v - pt.value) * gsx / g2;
+                        float dy = (v - pt.value) * gsy / g2;
+                        const float len = std::sqrt(dx * dx + dy * dy);
+                        if (len > 30.0f) { dx *= 30.0f / len; dy *= 30.0f / len; }
+                        sx -= dx;
+                        sy -= dy;
+                    }
+                }
+            }
+        }
         bool near = false;
-        // Labels never yield to H/L badges: the exclusion was eating every label
-        // that shared a neighbourhood with a centre, and there are always
-        // centres on screen.  They can overlap; the pill is small and drawn last.
-        (void)placed;
         for (const auto &p : label_spots)
-            if (std::fabs(p.first - sx) < 130 && std::fabs(p.second - sy) < 90) near = true;
+            if (std::fabs(p.first - sx) < 120 && std::fabs(p.second - sy) < 70) near = true;
+        // The H/L badge is the higher-priority mark; an inline label never
+        // covers its letter or value.
+        for (const auto &p : placed)
+            if (std::fabs(p.first - sx) < 70 && std::fabs(p.second - sy) < 50) near = true;
         if (near) continue;
         label_spots.emplace_back(sx, sy);
         char text[8];
         std::snprintf(text, sizeof(text), "%.0f", pt.value);
-        const float tw3 = ui_.text_width(ui_.font_ui(), 10.5f, text);
-        const float ph = 15.0f;
-        const float pw = tw3 + 9.0f;
-        ui_.rounded_rect({sx - pw * 0.5f, sy - ph * 0.5f, pw, ph}, 4.0f,
-                         hex(0xFCFFFE, 0.82f));
-        ui_.text(style(ui_.font_ui(), 10.5f, hex(0x101A22, 0.95f), 0), text,
-                 Rect{sx - pw * 0.5f + 4.5f, sy - ph * 0.5f, pw - 9.0f, ph});
+
+        // Contour tangent at this cell: the gradient points across the isobar,
+        // so the line direction is its perpendicular.  Project a second point
+        // a quarter degree along that tangent to get the screen angle.
+        const float dp_lon = (tex_sample(pt.lat, pt.lon + 0.1f) -
+                              tex_sample(pt.lat, pt.lon - 0.1f)) /
+                             0.2f;
+        const float dp_lat = (tex_sample(pt.lat + 0.1f, pt.lon) -
+                              tex_sample(pt.lat - 0.1f, pt.lon)) /
+                             0.2f;
+        float tx = -dp_lat, ty = dp_lon;
+        const float tlen = std::max(0.0001f, std::sqrt(tx * tx + ty * ty));
+        tx /= tlen;
+        ty /= tlen;
+        float angle = 0.0f;
+        const Vec3 second = latlon_to_unit(std::clamp(pt.lat + ty * 0.25f, -89.0f, 89.0f),
+                                           wrap_longitude(pt.lon + tx * 0.25f)) *
+                            weather_radius;
+        float sx2 = 0, sy2 = 0;
+        if (camera_.visible(second) && camera_.project(second, sx2, sy2))
+            angle = std::atan2(sy2 - sy, sx2 - sx);
+        // Keep the text upright whichever way the tangent points.
+        if (angle > 1.5707963f) angle -= 3.1415926f;
+        if (angle < -1.5707963f) angle += 3.1415926f;
+
+        // Field-coloured gap under the text: the white isobar reads as broken
+        // on either side of the value instead of running through it.  The
+        // colour follows the same ramp and contrast as the pressure shader.
+        float cr, cg, cb;
+        PressureScale::colour_at(PressureScale::fraction(pt.value), cr, cg, cb);
+        cr *= 0.62f; cg *= 0.62f; cb *= 0.62f;
+        const float luma = 0.299f * cr + 0.587f * cg + 0.114f * cb;
+        cr = std::clamp((luma + (cr - luma) * 1.18f - 0.5f) * 1.06f + 0.5f, 0.0f, 1.0f);
+        cg = std::clamp((luma + (cg - luma) * 1.18f - 0.5f) * 1.06f + 0.5f, 0.0f, 1.0f);
+        cb = std::clamp((luma + (cb - luma) * 1.18f - 0.5f) * 1.06f + 0.5f, 0.0f, 1.0f);
+        // The field is composited in linear light and gamma-encoded by the
+        // post pass; the UI writes sRGB directly.  Encode the gap so it is the
+        // field colour, not a darker box.
+        auto to_srgb = [](float v) {
+            return v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f;
+        };
+        cr = to_srgb(cr);
+        cg = to_srgb(cg);
+        cb = to_srgb(cb);
+        const float tw3 = ui_.text_width(ui_.font_semibold(), 11.0f, text);
+        ui_.quad_rotated(sx, sy, tw3 + 7.0f, 13.5f, angle, gfx::Color{cr, cg, cb, 1.0f});
+        TextStyle shadow = style(ui_.font_semibold(), 11.0f, hex(0x000000, 0.48f), 0);
+        TextStyle label_style = style(ui_.font_semibold(), 11.0f, hex(0xFFFFFF, 0.98f), 0);
+        ui_.text_rotated(shadow, text, sx + 0.8f, sy + 1.0f, angle);
+        ui_.text_rotated(label_style, text, sx, sy, angle);
         ++labels;
     }
     // No per-frame logging: a stderr write every frame was slowing the
@@ -736,6 +906,7 @@ void App::draw_pressure_legend() {
 }
 
 void App::draw_temperature_legend() {
+    diag::ProfileScope scope("temperature_legend");
     // The wind layer borrows the same bar: 0-120 km/h on the wind ramp.
     const bool wind = settings_.weather_layer < 0 && settings_.wind_layer;
     if (!wind && (settings_.weather_layer != 0 || !hub_.grid().valid)) return;
@@ -771,6 +942,7 @@ void App::draw_temperature_legend() {
 }
 
 void App::draw_city_labels() {
+    diag::ProfileScope scope("city_labels");
     if (!settings_.labels) return;
     const float height = static_cast<float>(camera_.height);
     const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
@@ -1094,6 +1266,7 @@ void App::draw_city_labels() {
 }
 
 void App::draw_center_reticle() {
+    diag::ProfileScope scope("center_reticle");
     const float cx = ui_.virtual_width() * 0.5f;
     const float cy = ui_.virtual_height() * 0.5f;
     const Color color = camera_.flying ? kWarm : kAccent;
@@ -1165,6 +1338,7 @@ void App::draw_cyclones() {
 }
 
 void App::draw_globe_hud() {
+    diag::ProfileScope scope("globe_hud");
     const float w = ui_.virtual_width();
     const float h = ui_.virtual_height();
     label_rects_.push_back({0, 0, w, 120});

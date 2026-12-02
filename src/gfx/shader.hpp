@@ -32,6 +32,7 @@ public:
 private:
     GLuint program_ = 0;
     std::string name_;
+    mutable bool used_ = false;
     std::unordered_map<std::string, GLint> uniforms_;
 };
 

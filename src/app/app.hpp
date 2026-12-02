@@ -41,6 +41,7 @@ struct AppOptions {
     double test_zoom_from = 0.0;
     double test_zoom_to = 0.0;
     double test_zoom_seconds = 0.0;
+    double test_zoom_delay = 0.0;
 };
 
 class App {
@@ -52,6 +53,7 @@ public:
     bool wants_quit() const { return quit_; }
     bool capture_requested() const { return capture_requested_; }
     const std::string &capture_path() const { return options_.platform.screenshot_path; }
+    double camera_height() const { return camera_.height; }
 
 private:
     enum Screen { ScreenGlobe = 0, ScreenFlights = 1, ScreenSatellites = 2, ScreenSettings = 3 };

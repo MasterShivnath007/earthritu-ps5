@@ -930,6 +930,7 @@ void EarthRenderer::update_wind(const WeatherGrid &grid) {
 }
 
 void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double now) {
+    diag::ProfileScope scope("draw_base");
     earth_shader_.use();
     earth_shader_.set_mat4("uViewProj", camera.view_proj.m);
     const float base_radius = static_cast<float>(
@@ -975,6 +976,7 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
 
 std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool online,
                                                       int max_new, double now) {
+    diag::ProfileScope scope("prepare_tiles_inner");
     std::vector<TileRequest> requests;
     // From orbit the planet is the bundled day/night globe with its clouds and
     // city lights; imagery only takes over as the camera descends.
@@ -1247,10 +1249,14 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                      static_cast<int>(style_), z, base, visible_nodes_.size(), requests.size());
         ++dbg;
     }
+    scope.set_detail("z=%d vis=%d loaded=%d reqs=%zu queue=%zu", z, stats_.visible,
+                     stats_.loaded, requests.size(), upload_queue_.size());
     return requests;
 }
 
 void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, int width, int height) {
+    diag::ProfileScope scope("deliver_tile");
+    scope.set_detail("token=%llu %dx%d", static_cast<unsigned long long>(token), width, height);
     const auto pending = pending_.find(token);
     if (pending != pending_.end()) pending_.erase(pending);
     if (rgba.empty() || width <= 0 || height <= 0) {
@@ -1277,9 +1283,13 @@ void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, in
     queued.height = height;
     queued.pixels = std::move(rgba);
     upload_queue_.push_back(std::move(queued));
+    scope.set_detail("queued token=%llu %dx%d queue=%zu", static_cast<unsigned long long>(token),
+                     width, height, upload_queue_.size());
 }
 
 void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width, int height) {
+    diag::ProfileScope scope("deliver_tile_copy");
+    scope.set_detail("token=%llu %dx%d", static_cast<unsigned long long>(token), width, height);
     const auto pending = pending_.find(token);
     if (pending != pending_.end()) pending_.erase(pending);
     if (!rgba || width <= 0 || height <= 0) {
@@ -1302,6 +1312,8 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
     queued.height = height;
     queued.pixels.assign(rgba, rgba + static_cast<size_t>(width) * height * 4);
     upload_queue_.push_back(std::move(queued));
+    scope.set_detail("queued token=%llu %dx%d queue=%zu", static_cast<unsigned long long>(token),
+                     width, height, upload_queue_.size());
 }
 
 void EarthRenderer::abandon_tile(uint64_t token) {
@@ -1317,11 +1329,17 @@ void EarthRenderer::fail_tile(uint64_t token) {
 bool EarthRenderer::tile_loaded(uint64_t key) const { return tiles_.find(key) != tiles_.end(); }
 
 void EarthRenderer::pump_uploads(double budget_seconds) {
+    diag::ProfileScope scope("pump_uploads_inner");
+    scope.set_detail("budget=%.4f queue=%zu", budget_seconds, upload_queue_.size());
     const double start = platform::monotonic_seconds();
     // While the driver is in its slow layout phase, one upload costs 80-90 ms
     // and would drop the frame rate to ~10 fps.  Pausing keeps the scene at
     // full speed; the phase ends on its own and the queue drains fast after.
-    if (start < upload_pause_until_) return;
+    if (start < upload_pause_until_) {
+        scope.set_detail("paused queue=%zu", upload_queue_.size());
+        return;
+    }
+    int uploaded = 0;
     while (!upload_queue_.empty()) {
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
@@ -1335,7 +1353,12 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         // the driver rewrite a whole surface per tile and paged live tiles
         // out; this path is the one that was stable.
         const double t_upload = platform::monotonic_seconds();
-        slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        {
+            diag::ProfileScope item_scope("tile_texture");
+            item_scope.set_detail("token=%llu %dx%d", static_cast<unsigned long long>(item.token),
+                                  item.width, item.height);
+            slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+        }
         const double upload_ms = (platform::monotonic_seconds() - t_upload) * 1000.0;
         diag::upload(upload_ms, upload_queue_.size());
         if (upload_ms > 30.0) {
@@ -1344,8 +1367,11 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         }
         slot.last_used = platform::monotonic_seconds();
         tiles_[item.token] = std::move(slot);
+        ++uploaded;
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
     }
+    scope.set_detail("uploaded=%d queue=%zu budget=%.4f", uploaded, upload_queue_.size(),
+                     budget_seconds);
 }
 
 void EarthRenderer::trim_cache(double now) {
@@ -1384,6 +1410,7 @@ void EarthRenderer::trim_cache(double now) {
 }
 
 void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double now) {
+    diag::ProfileScope scope("draw_tiles");
     if (visible_nodes_.empty()) return;
     // Imagery fades in between 5000 km and 4100 km, so the hand-off from the
     // blue marble reads as a descent rather than a map swap.
@@ -1548,6 +1575,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
 }
 
 void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
+    diag::ProfileScope scope("draw_weather");
     // With no weather layer selected but wind switched on, the wind speed is
     // the field: the same terrain heatmap, read from the texture's alpha.
     const int layer = (weather_layer_ < 0 && wind_visible_) ? 3 : weather_layer_;
@@ -1700,6 +1728,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         }
         iso_step_global = cached_step;
     }
+    isobar_step_ = iso_step_global;
     weather_shader_.set_float("uContourStep", iso_step_global);
     {
         static float last_step = -1.0f;
@@ -1916,6 +1945,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
 }
 
 void EarthRenderer::draw_atmosphere(const Camera &camera, const SkyState &sky) {
+    diag::ProfileScope scope("draw_atmosphere");
     if (camera.height < 280000.0) return;
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
@@ -1938,6 +1968,7 @@ void EarthRenderer::draw_atmosphere(const Camera &camera, const SkyState &sky) {
 }
 
 void EarthRenderer::draw_lines(const Camera &camera, double now) {
+    diag::ProfileScope scope("draw_lines");
     if ((!borders_visible_ && !coastlines_visible_) || !line_mesh_ready()) return;
     double line_alpha = 1.0;
     if (!camera.orbit_mode) {
@@ -2417,6 +2448,7 @@ void EarthRenderer::update_particles(float dt, const Camera &camera) {
 }
 
 void EarthRenderer::draw_wind(const Camera &camera, float dt) {
+    diag::ProfileScope scope("draw_wind");
     if (!wind_visible_ || !wind_valid_) return;
     update_particles(dt, camera);
     if (particles_.empty()) return;
@@ -2678,6 +2710,7 @@ void EarthRenderer::draw_wind(const Camera &camera, float dt) {
 
 void EarthRenderer::render(const Camera &camera, const SkyState &sky, double now, float frame_dt,
                            bool draw_earth) {
+    diag::ProfileScope scope("earth_render");
     if (!ready_ || !draw_earth) return;
     glDisable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST);

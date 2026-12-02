@@ -43,6 +43,7 @@ static int ps5_ssl_callback(void) { return 0; }
 #include <unistd.h>
 #include <ctime>
 
+#include "diag/trace.hpp"
 #include "stb_image.h"
 
 namespace nimbus {
@@ -186,7 +187,11 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
                 const int got = sceHttpReadData(request, buffer.data(),
                                                 static_cast<int>(buffer.size()));
                 if (got == 0) break;
-                if (got < 0) {
+                // The SDK contract is "at most size bytes", but a bad return
+                // larger than the buffer would make the insert read past the
+                // 64 KiB buffer and corrupt the heap - which surfaced as a
+                // SIGILL minutes later in an unrelated allocation.
+                if (got < 0 || got > static_cast<int>(buffer.size())) {
                     error = "sceHttpReadData failed";
                     body.clear();
                     break;
@@ -340,7 +345,9 @@ bool NetClient::read_file(const std::string &path, std::vector<uint8_t> &out) co
     if (!file) return false;
     std::fseek(file, 0, SEEK_END);
     const long size = std::ftell(file);
-    if (size <= 0) { std::fclose(file); return false; }
+    // A truncated or corrupt cache header must not ask for an unbounded
+    // allocation; every real cache entry is under the 16 MiB request cap.
+    if (size <= 0 || size > 32L * 1024L * 1024L) { std::fclose(file); return false; }
     std::fseek(file, 0, SEEK_SET);
     out.resize(static_cast<size_t>(size));
     const size_t read = std::fread(out.data(), 1, out.size(), file);
@@ -420,14 +427,16 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
         }
     }
     if (have_cache && fresh_cache) {
-        result.body = cached;
+        // Move the 11 MiB GFS bodies instead of copying them; two concurrent
+        // fields plus the parse copy otherwise triple the peak.
+        result.body = std::move(cached);
         result.ok = true;
         result.from_cache = true;
         result.http_status = 200;
     } else {
         if (!online_) {
             if (have_cache) {
-                result.body = cached;
+                result.body = std::move(cached);
                 result.ok = true;
                 result.from_cache = true;
                 result.http_status = 200;
@@ -444,7 +453,7 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
             result.http_status = status;
             result.error = http_error;
             if (have_cache) {
-                result.body = cached;
+                result.body = std::move(cached);
                 result.ok = true;
                 result.from_cache = true;
                 result.http_status = 200;
@@ -461,6 +470,9 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
     }
 
     if (request.decode_image && result.ok) {
+        diag::eventf("tile decode begin bytes=%zu", result.body.size());
+        diag::ProfileScope scope("tile_decode");
+        scope.set_detail("bytes=%zu", result.body.size());
         int width = 0, height = 0, channels = 0;
         unsigned char *pixels = stbi_load_from_memory(
             result.body.data(), static_cast<int>(result.body.size()), &width, &height, &channels, 4);
@@ -473,6 +485,7 @@ FetchResult NetClient::perform(const FetchRequest &request) const {
         result.height = height;
         result.pixels.assign(pixels, pixels + static_cast<size_t>(width) * height * 4);
         stbi_image_free(pixels);
+        diag::eventf("tile decode done %dx%d", width, height);
     }
     return result;
 }
@@ -487,7 +500,17 @@ void NetClient::worker_main() {
             job = queue_.top();
             queue_.pop();
         }
+        // Large GFS text fetches are the only background work at the 15-minute
+        // refresh; log their worker-side start/finish so a crash before the
+        // main-thread parse still says which fetch was in flight.
+        const bool trace_fetch = job.request.kind != FetchKind::Tile;
+        if (trace_fetch)
+            diag::eventf("net fetch begin kind=%d", static_cast<int>(job.request.kind));
         FetchResult result = perform(job.request);
+        if (trace_fetch)
+            diag::eventf("net fetch done kind=%d ok=%d bytes=%zu",
+                         static_cast<int>(job.request.kind), result.ok ? 1 : 0,
+                         result.body.size());
         {
             std::lock_guard<std::mutex> lock(mutex_);
             active_urls_.erase(job.request.url);

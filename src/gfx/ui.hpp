@@ -97,6 +97,11 @@ public:
     void text(const TextStyle &style, const std::string &utf8, const Rect &box);
     void text_shadowed(const TextStyle &style, const std::string &utf8, float x, float y,
                        Color shadow = {0, 0, 0, 0.5f});
+    // Centred, rotated text and a solid rotated quad.  Used by the isobar
+    // labels, which follow the contour tangent instead of staying horizontal.
+    void text_rotated(const TextStyle &style, const std::string &utf8, float cx, float cy,
+                      float angle_radians);
+    void quad_rotated(float cx, float cy, float w, float h, float angle_radians, Color color);
     float text_width(int font, float size, std::string_view utf8) const;
     float text_height(int font, float size) const;
     void icon(const std::string &name, float center_x, float center_y, float size, Color color);
@@ -139,6 +144,8 @@ private:
     void add_quad(const Rect &r, float local_x, float local_y, float half_w, float half_h,
                   float radius, Color c0, Color c1, float u0, float v0, float u1, float v1,
                   float mode, GLuint texture);
+    void add_quad_rotated(float cx, float cy, float w, float h, float angle, Color c0, Color c1,
+                          float u0, float v0, float u1, float v1, float mode, GLuint texture);
     void add_vertex(float x, float y, float u, float v, Color color, float local_x, float local_y,
                     float half_w, float half_h, float radius, float mode, GLuint texture);
     void apply_clip();

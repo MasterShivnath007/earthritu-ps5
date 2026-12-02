@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <utility>
 
+#include "diag/trace.hpp"
+
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -32,12 +34,18 @@ Texture2D &Texture2D::operator=(Texture2D &&other) noexcept {
 }
 
 void Texture2D::release() {
-    if (id) glDeleteTextures(1, &id);
+    if (id) {
+        diag::ProfileScope scope("tex_release");
+        scope.set_detail("id=%u %dx%d", id, width, height);
+        glDeleteTextures(1, &id);
+    }
     id = 0;
     width = height = 0;
 }
 
 bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
+    diag::ProfileScope scope("tex_create_rgba");
+    scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
     height = h;
@@ -59,6 +67,8 @@ bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 bool Texture2D::create_r8(int w, int h, const void *pixels, bool mipmaps) {
+    diag::ProfileScope scope("tex_create_r8");
+    scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
     height = h;
@@ -81,6 +91,8 @@ bool Texture2D::create_r8(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 bool Texture2D::create_r16(int w, int h, const void *pixels, bool mipmaps) {
+    diag::ProfileScope scope("tex_create_r16");
+    scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
     height = h;
@@ -103,6 +115,8 @@ bool Texture2D::create_r16(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 bool Texture2D::create_rg16(int w, int h, const void *pixels, bool mipmaps) {
+    diag::ProfileScope scope("tex_create_rg16");
+    scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
     height = h;
@@ -124,6 +138,8 @@ bool Texture2D::create_rg16(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 void Texture2D::update_rgba(int w, int h, const void *pixels) {
+    diag::ProfileScope scope("tex_update_rgba");
+    scope.set_detail("w=%d h=%d id=%u", w, h, id);
     if (!id || width != w || height != h) {
         create_rgba(w, h, pixels, false);
         return;
@@ -142,6 +158,8 @@ void Texture2D::update_r8(int x, int y, int w, int h, const void *pixels) {
 }
 
 void Texture2D::update_r8_image(int w, int h, const void *pixels) {
+    diag::ProfileScope scope("tex_update_r8");
+    scope.set_detail("w=%d h=%d id=%u", w, h, id);
     if (!id || width != w || height != h) {
         create_r8(w, h, pixels, false);
         return;
@@ -157,6 +175,8 @@ void Texture2D::update_r8_image(int w, int h, const void *pixels) {
 }
 
 void Texture2D::set_filter(bool linear, bool mipmaps) {
+    diag::ProfileScope scope("tex_set_filter");
+    scope.set_detail("id=%u linear=%d mips=%d", id, linear ? 1 : 0, mipmaps ? 1 : 0);
     if (!id) return;
     glBindTexture(GL_TEXTURE_2D, id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linear ? GL_LINEAR : GL_NEAREST);
@@ -178,6 +198,8 @@ void Texture2D::bind(int unit) const {
 Framebuffer::~Framebuffer() { release(); }
 
 bool Framebuffer::create(int w, int h, bool hdr_color) {
+    diag::ProfileScope scope("fb_create");
+    scope.set_detail("w=%d h=%d hdr=%d", w, h, hdr_color ? 1 : 0);
     release();
     width = w;
     height = h;
@@ -223,6 +245,7 @@ void Framebuffer::unbind(int viewport_w, int viewport_h) const {
 }
 
 void Framebuffer::release() {
+    diag::ProfileScope scope("fb_release");
     if (depth) glDeleteRenderbuffers(1, &depth);
     depth = 0;
     color.release();
@@ -232,6 +255,8 @@ void Framebuffer::release() {
 }
 
 Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb) {
+    diag::ProfileScope scope("load_texture");
+    scope.set_detail("%s mips=%d", path.c_str(), mipmaps ? 1 : 0);
     int width = 0, height = 0, channels = 0;
     stbi_set_flip_vertically_on_load(0);
     unsigned char *pixels = stbi_load(path.c_str(), &width, &height, &channels, 4);

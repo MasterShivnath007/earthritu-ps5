@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <vector>
 
+#include "diag/trace.hpp"
+
 namespace nimbus::gfx {
 
 static GLuint compile(GLenum type, const char *source, const char *name) {
@@ -30,6 +32,8 @@ Shader::~Shader() {
 }
 
 bool Shader::build(const char *name, const char *vertex_source, const char *fragment_source) {
+    diag::ProfileScope scope("shader_build");
+    scope.set_detail("name=%s", name ? name : "?");
     name_ = name;
     const GLuint vs = compile(GL_VERTEX_SHADER, vertex_source, name);
     const GLuint fs = compile(GL_FRAGMENT_SHADER, fragment_source, name);
@@ -74,7 +78,17 @@ bool Shader::build_from_files(const char *name, const std::string &vertex_path,
     return build(name, vertex.c_str(), fragment.c_str());
 }
 
-void Shader::use() const { glUseProgram(program_); }
+void Shader::use() const {
+    if (!used_ && diag::profiling()) {
+        diag::ProfileScope scope("shader_first_use");
+        scope.set_detail("name=%s", name_.c_str());
+        glUseProgram(program_);
+        used_ = true;
+        return;
+    }
+    used_ = true;
+    glUseProgram(program_);
+}
 
 GLint Shader::uniform(const char *name) {
     const auto it = uniforms_.find(name);

@@ -283,8 +283,14 @@ void App::update(const platform::Input &input, double dt) {
     if (!initialized_) return;
     // The worker publishes a new cloud frame every hour; pick it up when it
     // changes without touching anything else.
-    earth_.refresh_global_cloud(platform::monotonic_seconds());
-    earth_.refresh_global_rain(platform::monotonic_seconds());
+    {
+        diag::ProfileScope scope("refresh_cloud");
+        earth_.refresh_global_cloud(platform::monotonic_seconds());
+    }
+    {
+        diag::ProfileScope scope("refresh_rain");
+        earth_.refresh_global_rain(platform::monotonic_seconds());
+    }
     if (search_keyboard_open_) {
         std::string text;
         const platform::KeyboardState state = platform::keyboard_poll(text);
@@ -306,8 +312,8 @@ void App::update(const platform::Input &input, double dt) {
     const int virtual_w = static_cast<int>(window_w_ / ui_scale + 0.5f);
     if (options_.test_zoom_seconds > 0.0) {
         static const double zoom_t0 = platform::monotonic_seconds();
-        const double t = std::clamp(
-            (platform::monotonic_seconds() - zoom_t0) / options_.test_zoom_seconds, 0.0, 1.0);
+        const double elapsed = platform::monotonic_seconds() - zoom_t0 - options_.test_zoom_delay;
+        const double t = std::clamp(elapsed / options_.test_zoom_seconds, 0.0, 1.0);
         camera_.height = options_.test_zoom_from +
                          (options_.test_zoom_to - options_.test_zoom_from) * t;
     }
@@ -392,8 +398,11 @@ void App::update(const platform::Input &input, double dt) {
         // Modals pause camera input, not the network: the search pane needs
         // its geocoding results while it is open.
         hub_.set_weather_wanted(settings_.weather_layer >= 0 || settings_.wind_layer);
-        hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_), online_,
-                    earth_);
+        {
+            diag::ProfileScope scope("hub_update_modal");
+            hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_),
+                        online_, earth_);
+        }
         return;
     }
 
@@ -411,9 +420,16 @@ void App::update(const platform::Input &input, double dt) {
     update_ambient(dt);
 
     // Camera must be valid before data projection and rendering.
-    camera_.update(virtual_w, 1080);
+    {
+        diag::ProfileScope scope("camera_update");
+        camera_.update(virtual_w, 1080);
+    }
     hub_.set_weather_wanted(settings_.weather_layer >= 0 || settings_.wind_layer);
-    hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_), online_, earth_);
+    {
+        diag::ProfileScope scope("hub_update");
+        hub_.update(platform::monotonic_seconds(), camera_, static_cast<int>(screen_), online_,
+                    earth_);
+    }
 
     if (hub_.point().valid) {
         // Keep the point card's local time in sync with the selected location.
@@ -1398,9 +1414,15 @@ void App::render() {
 
     const float render_scale = options_.platform.screenshot ? 1.0f : settings_.render_scale;
     const double t_begin = platform::monotonic_seconds();
-    post_.begin(window_w, window_h, render_scale);
+    {
+        diag::ProfileScope scope("post_begin");
+        post_.begin(window_w, window_h, render_scale);
+    }
     const double t_post_begin = platform::monotonic_seconds();
-    sky_.render(camera_, sky, star_alpha, surface, sky_time_);
+    {
+        diag::ProfileScope scope("sky_render");
+        sky_.render(camera_, sky, star_alpha, surface, sky_time_);
+    }
     const double t_sky = platform::monotonic_seconds();
     earth_.render(camera_, sky, sky_time_, 1.0f / 60.0f);
     const double t_earth = platform::monotonic_seconds();
@@ -1425,7 +1447,11 @@ void App::render() {
     if (camera_.height > 2.3e6) bloom_on_ = true;
     else if (camera_.height < 1.9e6) bloom_on_ = false;
     const bool bloom = settings_.bloom && bloom_on_;
-    post_.end(bloom, 1.18f, 0.55f);
+    {
+        diag::ProfileScope scope("post_end");
+        scope.set_detail("bloom=%d", bloom ? 1 : 0);
+        post_.end(bloom, 1.18f, 0.55f);
+    }
     // Lens flare: only when the sun is actually in front of the camera and
     // clear of the globe's disc.  The angle between the earth's centre and the
     // sun is compared with the earth's angular radius from the eye, so the
@@ -1457,12 +1483,21 @@ void App::render() {
                 flare = visible * edge_fade;
             }
         }
-        flare_.render(window_w, window_h, sun_x, sun_y, flare);
+        {
+            diag::ProfileScope scope("flare_render");
+            flare_.render(window_w, window_h, sun_x, sun_y, flare);
+        }
     }
     const double t_composite = platform::monotonic_seconds();
-    ui_.flush_atlas();
+    {
+        diag::ProfileScope scope("ui_flush_atlas");
+        ui_.flush_atlas();
+    }
     glDisable(GL_SCISSOR_TEST);
-    ui_.begin(window_w, window_h);
+    {
+        diag::ProfileScope scope("ui_begin");
+        ui_.begin(window_w, window_h);
+    }
     hits_.clear();
     label_rects_.clear();
 
@@ -1513,7 +1548,10 @@ void App::render() {
                      virtual_w - 86, 96);
         }
     }
-    ui_.end();
+    {
+        diag::ProfileScope scope("ui_end");
+        ui_.end();
+    }
     const double t_ui = platform::monotonic_seconds();
     // Stage maxima go to the recorder; no per-frame line to stderr.
     diag::render_breakdown((t_post_begin - t_begin) * 1000.0,

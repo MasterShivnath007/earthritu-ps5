@@ -22,6 +22,26 @@ void stop();
 void event(const char *text);
 void eventf(const char *fmt, ...);
 
+// High-resolution task timing, enabled by NIMBUS_PROFILE=1 or a profile.on
+// file next to the trace.  Inactive scopes cost one branch.
+bool profiling();
+double profile_now();
+
+class ProfileScope {
+public:
+    explicit ProfileScope(const char *name, const char *detail = nullptr);
+    ~ProfileScope();
+    ProfileScope(const ProfileScope &) = delete;
+    ProfileScope &operator=(const ProfileScope &) = delete;
+    void set_detail(const char *fmt, ...);
+
+private:
+    const char *name_ = nullptr;
+    char detail_[192] = {};
+    double start_ = 0.0;
+    bool active_ = false;
+};
+
 void frame(double update_ms, double render_ms, double present_ms, double poll_ms);
 void render_breakdown(double post_ms, double sky_ms, double earth_ms, double composite_ms,
                       double ui_ms);

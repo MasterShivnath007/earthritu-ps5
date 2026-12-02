@@ -1,3 +1,7 @@
+#if defined(__APPLE__) && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700
+#endif
+
 #include "diag/trace.hpp"
 
 #include <atomic>
@@ -5,6 +9,9 @@
 #include <csignal>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
 #include <mutex>
 #include <thread>
 
@@ -13,6 +20,7 @@
 #define NIMBUS_WRITE _write
 #define NIMBUS_FILENO _fileno
 #else
+#include <ucontext.h>
 #include <unistd.h>
 #define NIMBUS_WRITE ::write
 #define NIMBUS_FILENO ::fileno
@@ -52,6 +60,8 @@ std::FILE *g_crash_file = nullptr;
 int g_trace_fd = -1;
 int g_crash_fd = -1;
 std::atomic<bool> g_running{false};
+std::atomic<bool> g_profiling{false};
+std::FILE *g_profile_file = nullptr;
 std::thread g_thread;
 
 // Two slots so the signal handler always reads a fully written string.  The
@@ -90,11 +100,75 @@ void loop() {
                      w.holds, w.pauses, w.drain_max, w.sched_max, w.sats_max, w.prep_max,
                      w.post_max, w.sky_max, w.earth_max, w.comp_max, w.ui_max);
         std::fflush(g_file);
+        if (g_profile_file) std::fflush(g_profile_file);
         if (++lines >= 1800) {  // half an hour at one line a second
             std::fprintf(g_file, "trace limit reached\n");
             std::fflush(g_file);
             break;
         }
+    }
+}
+
+void crash_log_registers(void *uctx) {
+    uintptr_t rip = 0, rsp = 0, rbp = 0;
+#if defined(NIMBUS_PS5)
+    if (uctx) {
+        auto *uc = static_cast<ucontext_t *>(uctx);
+        rip = uc->uc_mcontext.mc_rip;
+        rsp = uc->uc_mcontext.mc_rsp;
+        rbp = uc->uc_mcontext.mc_rbp;
+    }
+#elif defined(__APPLE__)
+    if (uctx) {
+        auto *uc = static_cast<ucontext_t *>(uctx);
+#if defined(__arm64__) || defined(__aarch64__)
+        rip = uc->uc_mcontext->__ss.__pc;
+        rsp = uc->uc_mcontext->__ss.__sp;
+        rbp = uc->uc_mcontext->__ss.__fp;
+#else
+        rip = uc->uc_mcontext->__ss.__rip;
+        rsp = uc->uc_mcontext->__ss.__rsp;
+        rbp = uc->uc_mcontext->__ss.__rbp;
+#endif
+    }
+#else
+    (void)uctx;
+#endif
+    char line[512];
+    int n = std::snprintf(line, sizeof(line),
+                          "\nREG rip=0x%llx rsp=0x%llx rbp=0x%llx\n",
+                          static_cast<unsigned long long>(rip),
+                          static_cast<unsigned long long>(rsp),
+                          static_cast<unsigned long long>(rbp));
+    if (n > 0) {
+        if (g_crash_fd >= 0) NIMBUS_WRITE(g_crash_fd, line, static_cast<unsigned>(n));
+        if (g_trace_fd >= 0) NIMBUS_WRITE(g_trace_fd, line, static_cast<unsigned>(n));
+    }
+    // A short stack scan.  The PS5 title text is based at 0x400000; a return
+    // address in that range identifies the caller even with a stripped SELF.
+    // On macOS the PIE text is at 0x100000000.
+    if (rsp == 0) return;
+#if defined(NIMBUS_PS5)
+    const uintptr_t lo = 0x400000ULL, hi = 0x4000000ULL;
+#else
+    const uintptr_t lo = 0x100000000ULL, hi = 0x200000000ULL;
+#endif
+    const uintptr_t *sp = reinterpret_cast<const uintptr_t *>(rsp);
+    uintptr_t bt[8] = {};
+    int nb = 0;
+    for (int i = 0; i < 96 && nb < 8; ++i) {
+        const uintptr_t v = sp[i];
+        if (v >= lo && v < hi) bt[nb++] = v;
+    }
+    n = std::snprintf(line, sizeof(line), "BT");
+    for (int i = 0; i < nb && n > 0 && n < static_cast<int>(sizeof(line)) - 24; ++i)
+        n += std::snprintf(line + n, sizeof(line) - static_cast<size_t>(n), " 0x%llx",
+                           static_cast<unsigned long long>(bt[i]));
+    if (n > 0 && n < static_cast<int>(sizeof(line)) - 1) {
+        line[n++] = '\n';
+        line[n] = 0;
+        if (g_crash_fd >= 0) NIMBUS_WRITE(g_crash_fd, line, static_cast<unsigned>(n));
+        if (g_trace_fd >= 0) NIMBUS_WRITE(g_trace_fd, line, static_cast<unsigned>(n));
     }
 }
 
@@ -113,7 +187,8 @@ void crash_handler(int sig, void *address) {
 }
 
 #if !defined(_WIN32)
-void crash_handler_sig(int sig, siginfo_t *info, void *) {
+void crash_handler_sig(int sig, siginfo_t *info, void *uctx) {
+    crash_log_registers(uctx);
     crash_handler(sig, info ? info->si_addr : nullptr);
     // Restore the default disposition and let the system record the crash.
     struct sigaction sa {};
@@ -162,6 +237,20 @@ void start(const std::string &path, const std::string &crash_path) {
         std::setvbuf(g_crash_file, nullptr, _IOFBF, 1u << 14);
         g_crash_fd = NIMBUS_FILENO(g_crash_file);
     }
+    // Profiling is opt-in: NIMBUS_PROFILE=1 on desktop, or a profile.on file
+    // beside the trace on the console.  The file is truncated per run.
+    const char *env = std::getenv("NIMBUS_PROFILE");
+    const bool env_on = env && env[0] && std::strcmp(env, "0") != 0;
+    const std::size_t slash = path.find_last_of('/');
+    const std::string dir = slash == std::string::npos ? std::string(".") : path.substr(0, slash);
+    std::FILE *flag = std::fopen((dir + "/profile.on").c_str(), "r");
+    const bool flag_on = flag != nullptr;
+    if (flag) std::fclose(flag);
+    g_profiling.store(env_on || flag_on);
+    if (g_profiling.load()) {
+        g_profile_file = std::fopen((dir + "/profile.log").c_str(), "w");
+        if (g_profile_file) std::setvbuf(g_profile_file, nullptr, _IOFBF, 1u << 20);
+    }
     install_handlers();
     g_thread = std::thread(loop);
 }
@@ -175,11 +264,46 @@ void stop() {
         g_crash_file = nullptr;
         g_crash_fd = -1;
     }
+    if (g_profile_file) {
+        std::fflush(g_profile_file);
+        std::fclose(g_profile_file);
+        g_profile_file = nullptr;
+    }
+    g_profiling.store(false);
     if (g_file) {
         std::fclose(g_file);
         g_file = nullptr;
         g_trace_fd = -1;
     }
+}
+
+bool profiling() { return g_profiling.load(std::memory_order_relaxed); }
+double profile_now() { return elapsed(); }
+
+ProfileScope::ProfileScope(const char *name, const char *detail)
+    : name_(name), active_(profiling()) {
+    if (detail) std::snprintf(detail_, sizeof(detail_), "%s", detail);
+    if (active_) start_ = profile_now();
+}
+
+ProfileScope::~ProfileScope() {
+    if (!active_) return;
+    const double end = profile_now();
+    const auto tid = std::hash<std::thread::id>{}(std::this_thread::get_id());
+    std::lock_guard<std::mutex> lock(g_write_mutex);
+    if (!g_profile_file) return;
+    std::fprintf(g_profile_file,
+                 "t=%.3f thread=%llu task=%s start=%.3f dur_ms=%.2f detail=%s\n", end,
+                 static_cast<unsigned long long>(tid), name_ ? name_ : "?", start_,
+                 (end - start_) * 1000.0, detail_);
+}
+
+void ProfileScope::set_detail(const char *fmt, ...) {
+    if (!active_ || !fmt) return;
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(detail_, sizeof(detail_), fmt, args);
+    va_end(args);
 }
 
 void event(const char *text) {

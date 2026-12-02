@@ -56,6 +56,8 @@ long long days_from_civil(int year, int month, int day) {
 // "<name>.<name>[dims]" followed by one line per row of comma-separated values.
 bool parse_opendap_grid(const std::string &text, const std::string &name, int rows, int cols,
                         std::vector<float> &out) {
+    diag::ProfileScope scope("parse_grid");
+    scope.set_detail("name=%s rows=%d cols=%d bytes=%zu", name.c_str(), rows, cols, text.size());
     const std::string header = name + "." + name + "[";
     size_t pos = text.find(header);
     if (pos == std::string::npos) return false;
@@ -746,6 +748,7 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
 }
 
 void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
+    diag::ProfileScope scope("drain_network");
     FetchResult result;
     while (net_.poll(result)) {
         switch (result.kind) {
@@ -1195,6 +1198,7 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
     diag::event("gfs pressure parse done");
     constexpr int w = 1440;
     constexpr int h = 720;
+    diag::ProfileScope convert("gfs_pressure_convert");
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
@@ -1230,6 +1234,7 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
     diag::event("gfs temp parse done");
     constexpr int w = 1440;
     constexpr int h = 720;
+    diag::ProfileScope convert("gfs_temp_convert");
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
@@ -1932,6 +1937,7 @@ void DataHub::schedule_gis(double now, bool online) {
 
 void DataHub::update(double now, const Camera &camera, int screen, bool online,
                      gfx::EarthRenderer &earth) {
+    diag::ProfileScope update_scope("hub_update_total");
     last_frame_now_ = now;
     const double stage_start = platform::monotonic_seconds();
     net_.set_online(online);
@@ -1942,7 +1948,10 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
         load_weather_cache(earth, camera);
     }
     const double t_drain = platform::monotonic_seconds();
-    schedule(now, screen, online, earth, camera);
+    {
+        diag::ProfileScope scope("schedule");
+        schedule(now, screen, online, earth, camera);
+    }
     const double t_schedule = platform::monotonic_seconds();
     if (now >= satellites_next_ || satellites_next_ == 0) {
         compute_satellites(now);
@@ -1967,25 +1976,37 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     // Tiles are always offered to the cache-aware network layer; when offline
     // the worker still serves tiles already on disk.
     const double t_tiles0 = platform::monotonic_seconds();
-    const auto tile_requests = earth.prepare_tiles(camera, true, 32, now);
+    std::vector<gfx::TileRequest> tile_requests;
+    {
+        diag::ProfileScope scope("prepare_tiles");
+        tile_requests = earth.prepare_tiles(camera, true, 32, now);
+        scope.set_detail("reqs=%zu", tile_requests.size());
+    }
     // Numbers to the recorder instead of a line per slow frame.  prepare_tiles
     // includes the upload pump, so this is the stage that owns the zoom stall.
     diag::hub((t_drain - stage_start) * 1000.0, (t_schedule - t_drain) * 1000.0,
               (t_sats - t_schedule) * 1000.0,
               (platform::monotonic_seconds() - t_tiles0) * 1000.0);
-    for (const auto &tile : tile_requests) {
-        FetchRequest request;
-        request.token = tile.token;
-        request.kind = FetchKind::Tile;
-        request.url = tile.url;
-        request.cache_key = "tiles/" + tile.cache_key;
-        request.decode_image = true;
-        request.priority = 40;
-        request.max_bytes = 2 * 1024 * 1024;
-        request.max_cache_age = -1.0;
-        if (!net_.enqueue(std::move(request))) earth.abandon_tile(tile.token);
+    {
+        diag::ProfileScope scope("enqueue_tiles");
+        for (const auto &tile : tile_requests) {
+            FetchRequest request;
+            request.token = tile.token;
+            request.kind = FetchKind::Tile;
+            request.url = tile.url;
+            request.cache_key = "tiles/" + tile.cache_key;
+            request.decode_image = true;
+            request.priority = 40;
+            request.max_bytes = 2 * 1024 * 1024;
+            request.max_cache_age = -1.0;
+            if (!net_.enqueue(std::move(request))) earth.abandon_tile(tile.token);
+        }
+        scope.set_detail("reqs=%zu", tile_requests.size());
     }
-    earth.trim_cache(now);
+    {
+        diag::ProfileScope scope("trim_cache");
+        earth.trim_cache(now);
+    }
     ++frame_counter_;
     if (point_.valid && status_.point_updated > 0 && now - status_.point_updated > 900.0 &&
         point_inflight_ == 0) {
