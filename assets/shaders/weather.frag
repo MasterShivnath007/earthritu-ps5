@@ -47,6 +47,7 @@ uniform float uGisRain;
 uniform float uContourStep;
 uniform float uContourAlpha;
 uniform sampler2D uPressureLut;
+uniform sampler2D uTempLut;   // -30..50 C, the reference bar
 uniform sampler2D uPressureTex;
 uniform vec2 uPressureSize;
 uniform float uPressureLayer;
@@ -516,7 +517,8 @@ void main() {
         // space, where the same numbers read much lighter.
         color = pow(wind_color(data.a), vec3(2.2));
     } else if (uLayer == 0) {
-        color = temp_color(norm);
+        float tt = clamp((value - uTempMin) / max(0.0001, uTempMax - uTempMin), 0.0, 1.0);
+        color = texture(uTempLut, vec2(tt, 0.5)).rgb;
     } else if (uLayer == 1) {
         // Interpolate the rate first, then colour it: never interpolate colours.
         float rate = clamp(raw, 0.0, 1.0) * uRainMaxRate;

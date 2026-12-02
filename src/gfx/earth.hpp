@@ -138,6 +138,7 @@ private:
     Texture2D weather_tex_;
     Texture2D weather_cloud_tex_;
     Texture2D pressure_lut_tex_;
+    Texture2D temp_lut_tex_;
     Texture2D gis_cloud_tex_;
     Texture2D gis_rain_tex_;
     Texture2D gis_cloud_west_tex_;

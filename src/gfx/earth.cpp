@@ -324,6 +324,8 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
         rain_lut_tex_.create_rgba(RainScale::kLutSize, 1, lut.data(), false);
         RainScale::build_snow_lut(lut);
         snow_lut_tex_.create_rgba(RainScale::kLutSize, 1, lut.data(), false);
+        TemperatureScale::build_lut(lut);
+        temp_lut_tex_.create_rgba(TemperatureScale::kLutSize, 1, lut.data(), false);
         PressureScale::build_lut(lut);
         pressure_lut_tex_.create_rgba(PressureScale::kLutSize, 1, lut.data(), false);
     }
@@ -1450,8 +1452,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_int("uLayer", layer);
     // Absolute scale, not the field's own min/max: the colours then mean the
     // same thing everywhere and always match the legend.
-    weather_shader_.set_float("uTempMin", -5.0f);
-    weather_shader_.set_float("uTempMax", 40.0f);
+    weather_shader_.set_float("uTempMin", TemperatureScale::kLow);
+    weather_shader_.set_float("uTempMax", TemperatureScale::kLow + TemperatureScale::kSpan);
     weather_shader_.set_float("uHumidityMin", weather_.humidity_min);
     weather_shader_.set_float("uHumidityMax", weather_.humidity_max);
     weather_shader_.set_float("uPressureMin", weather_.pressure_min);
@@ -1584,6 +1586,9 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
                          iso_step_global, static_cast<double>(camera.height));
         }
     }
+    weather_shader_.set_int("uTempLut", 15);
+    glActiveTexture(GL_TEXTURE0 + 15);
+    glBindTexture(GL_TEXTURE_2D, temp_lut_tex_.id);
     weather_shader_.set_int("uPressureLut", 13);
     glActiveTexture(GL_TEXTURE0 + 13);
     glBindTexture(GL_TEXTURE_2D, pressure_lut_tex_.id);

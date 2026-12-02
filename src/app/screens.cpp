@@ -59,61 +59,11 @@ Color pressure_gradient(float t) {
 }  // namespace
 
 gfx::Color temperature_colour(float celsius) {
-    // The same 41-stop ramp the shader uses (-30..50 C, a stop every two
-    // degrees), so the legend, the city bubbles and the map agree.
-    static const float stops_t[41] = {-30.0f, -28.0f, -26.0f, -24.0f, -22.0f, -20.0f, -18.0f, -16.0f, -14.0f, -12.0f, -10.0f, -8.0f, -6.0f, -4.0f, -2.0f, 0.0f, 2.0f, 4.0f, 6.0f, 8.0f, 10.0f, 12.0f, 14.0f, 16.0f, 18.0f, 20.0f, 22.0f, 24.0f, 26.0f, 28.0f, 30.0f, 32.0f, 34.0f, 36.0f, 38.0f, 40.0f, 42.0f, 44.0f, 46.0f, 48.0f, 50.0f};
-    static const gfx::Color stops_c[41] = {
-        gfx::hex(0x1B1B4A),
-        gfx::hex(0x1D2058),
-        gfx::hex(0x1F2667),
-        gfx::hex(0x212D76),
-        gfx::hex(0x233585),
-        gfx::hex(0x253D92),
-        gfx::hex(0x26469F),
-        gfx::hex(0x2751AB),
-        gfx::hex(0x275DB5),
-        gfx::hex(0x276ABE),
-        gfx::hex(0x2778C6),
-        gfx::hex(0x2686CC),
-        gfx::hex(0x2595D0),
-        gfx::hex(0x28A3D1),
-        gfx::hex(0x2BB1CE),
-        gfx::hex(0x30BEC7),
-        gfx::hex(0x38CABC),
-        gfx::hex(0x42D5AE),
-        gfx::hex(0x4DDE9E),
-        gfx::hex(0x5AE58D),
-        gfx::hex(0x6AEA7B),
-        gfx::hex(0x7CEE69),
-        gfx::hex(0x91F057),
-        gfx::hex(0xA8F047),
-        gfx::hex(0xC0EE38),
-        gfx::hex(0xD8EA2D),
-        gfx::hex(0xEFE22A),
-        gfx::hex(0xF7D227),
-        gfx::hex(0xF7BE22),
-        gfx::hex(0xF6A81E),
-        gfx::hex(0xF4911A),
-        gfx::hex(0xF27A16),
-        gfx::hex(0xEF6213),
-        gfx::hex(0xE94A11),
-        gfx::hex(0xE03310),
-        gfx::hex(0xD31D10),
-        gfx::hex(0xC00E12),
-        gfx::hex(0xA80614),
-        gfx::hex(0x8A0412),
-        gfx::hex(0x6A0210),
-        gfx::hex(0x4A0009)};
-    // The ramp is spread over -5..40 C instead of -30..50: the 20-30 C band
-    // that covers most inhabited land then gets most of the colours, which is
-    // what makes the detailed field readable.  The shader uses the same domain
-    // (uTempMin/uTempMax), so map, legend and badges stay in step.
-    const float lo = -5.0f, hi = 40.0f;
-    float p = (celsius - lo) / (hi - lo) * 40.0f;
-    if (p <= 0.0f) return stops_c[0];
-    if (p >= 40.0f) return stops_c[40];
-    const int i = static_cast<int>(p);
-    return mix(stops_c[i], stops_c[i + 1], p - static_cast<float>(i));
+    // One table for map, legend and city chips: the zoom.earth bar over
+    // -30..+50 C.
+    float r = 0, g = 0, b = 0;
+    TemperatureScale::colour_at(TemperatureScale::fraction(celsius), r, g, b);
+    return gfx::Color{r, g, b, 1.0f};
 }
 
 gfx::Color wind_colour(float kmh) {
@@ -789,8 +739,8 @@ void App::draw_temperature_legend() {
     // The wind layer borrows the same bar: 0-120 km/h on the wind ramp.
     const bool wind = settings_.weather_layer < 0 && settings_.wind_layer;
     if (!wind && (settings_.weather_layer != 0 || !hub_.grid().valid)) return;
-    const float lo = wind ? 0.0f : -5.0f;
-    const float hi = wind ? 120.0f : 40.0f;
+    const float lo = wind ? 0.0f : -30.0f;
+    const float hi = wind ? 120.0f : 50.0f;
     const auto colour = wind ? &wind_colour : &temperature_colour;
     const float h = ui_.virtual_height();
     const float bar_w = 300.0f;
