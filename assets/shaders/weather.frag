@@ -538,7 +538,7 @@ void main() {
     } else if (uLayer == 2) {
         // One ramp for map and legend: 970..1045 hPa through a 256-entry table.
         float pt = clamp((value - 940.0) / 120.0, 0.0, 1.0);
-        color = texture(uPressureLut, vec2(pt, 0.5)).rgb;   // full colour, no glass
+        color = texture(uPressureLut, vec2(pt, 0.5)).rgb * 0.62;   // field held down so lines and streaks read
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
         // Isobars: constant screen width, antialiased by distance to the line,

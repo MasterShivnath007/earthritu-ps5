@@ -1462,7 +1462,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // over a blank map whenever the fine field had not arrived: the fallback
     // path in the console was nearly transparent.  A pressure map is a filled
     // map, so it draws at full strength.
-    else if (layer == 2) layer_opacity = 0.70f;   // lets the wind tint read through
+    // The tint sits on the bottom layer, under the field, so the isobars and the
+    // wind streaks stay on top of it.  For that tint to be seen at all the field
+    // has to be a wash rather than a coat of paint.
+    else if (layer == 2) layer_opacity = 0.85f;
     else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uScrim", 0.0f);
