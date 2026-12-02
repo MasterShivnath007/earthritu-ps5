@@ -1172,8 +1172,9 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
                          last_labels, gap_count);
             std::fprintf(stderr,
                          "[pressure] reject: off=%d edge=%d angle=%d place=%d near=%d "
-                         "boxes=%zu\n",
-                         rej_off, rej_edge, rej_angle, rej_place, rej_near, place_boxes_.size());
+                         "drawn=%d boxes=%zu\n",
+                         rej_off, rej_edge, rej_angle, rej_place, rej_near, drawn,
+                         place_boxes_.size());
         }
         for (const auto &l : pressure_screen_)
             std::fprintf(stderr, "[pressure] label sx=%.1f sy=%.1f hw=%.1f hh=%.1f ang=%.4f val=%.0f\n",
