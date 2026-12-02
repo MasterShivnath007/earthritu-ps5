@@ -1462,7 +1462,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // over a blank map whenever the fine field had not arrived: the fallback
     // path in the console was nearly transparent.  A pressure map is a filled
     // map, so it draws at full strength.
-    else if (layer == 2) layer_opacity = 0.85f;   // lets the 50 % glass read through
+    else if (layer == 2) layer_opacity = 0.70f;   // lets the wind tint read through
     else if (layer == 3) layer_opacity = std::min(0.94f, weather_opacity_ * 1.04f);
     weather_shader_.set_float("uOpacity", layer_opacity);
     weather_shader_.set_float("uScrim", 0.0f);
@@ -1517,7 +1517,33 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         // Zoomed right in the field deserves more detail: 30 percent more lines
         // than the band table alone would give.
         if (h < 1500000.0) target = static_cast<int>(target * 1.3f);
-        const float span = std::max(6.0f, weather_.pressure_max - weather_.pressure_min);
+        // Range of the field actually on screen, not of the whole planet.  The
+        // global range is 55 hPa, so a locally flat region - most of India at
+        // 1013 hPa - produced an interval with no crossings at all and the
+        // contours vanished as you zoomed in.  Sampling the visible span keeps
+        // a fine interval where the field is flat.
+        const double rr = static_cast<double>(kEarthRadius);
+        const double visible_deg =
+            2.0 * std::acos(std::min(1.0, rr / (rr + h))) * 180.0 / kPi;
+        float lo_v = 1e9f, hi_v = -1e9f;
+        if (weather_valid_) {
+            for (int i = 0; i <= 8; ++i) {
+                for (int j = 0; j <= 8; ++j) {
+                    const double lat = camera.lat + (i / 8.0 - 0.5) * visible_deg;
+                    if (lat < -89.0 || lat > 89.0) continue;
+                    const double lon = camera.lon +
+                                       (j / 8.0 - 0.5) * visible_deg /
+                                           std::max(0.2, std::cos(lat * kDeg));
+                    if (!weather_.covers(lat, lon)) continue;
+                    const float pv = weather_.sample(lat, lon, weather_.pressure);
+                    lo_v = std::min(lo_v, pv);
+                    hi_v = std::max(hi_v, pv);
+                }
+            }
+        }
+        float span = (hi_v > lo_v) ? (hi_v - lo_v) : 0.0f;
+        if (!(span > 0.5f)) span = std::max(6.0f, weather_.pressure_max - weather_.pressure_min);
+        span = std::max(2.0f, span);
         const float wanted = span / static_cast<float>(target);
         static const float kSteps[] = {0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 32.0f};
         iso_step_global = kSteps[14];
@@ -1560,6 +1586,17 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // cloud and the cells.  Without it, white cloud over bright imagery just
     // reads as haze.  Observed rain brings its own field and skips it.
     if (layer == 1 && !observed_rain) {
+        weather_shader_.set_float("uScrim", 1.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.40f);
+        sphere_.draw();
+        weather_shader_.set_float("uScrim", 0.0f);
+        weather_shader_.set_float("uScrimAlpha", 0.0f);
+    }
+
+    // Pressure with the wind on arrives with the same shade the temperature
+    // layer uses, and it is drawn BEFORE the field: the field pass carries the
+    // isobars, so they end up above the tint instead of being dimmed by it.
+    if (layer == 2 && wind_visible_) {
         weather_shader_.set_float("uScrim", 1.0f);
         weather_shader_.set_float("uScrimAlpha", 0.40f);
         sphere_.draw();
@@ -1682,18 +1719,6 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         // what gives it the saturated, colourful look.  Observed rain comes
         // from the worker already carrying its own opacity and draws once.
         if (layer == 1) sphere_.draw();
-    }
-
-    // Pressure with the wind on top gets the same shade the temperature layer
-    // uses: there was no live scrim on the pressure path at all - the 0.50 one
-    // sits in the fine-field branch that is gated off - so this is a fresh
-    // pass, at the temperature layer's own strength.
-    if (layer == 2 && wind_visible_) {
-        weather_shader_.set_float("uScrim", 1.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.40f);
-        sphere_.draw();
-        weather_shader_.set_float("uScrim", 0.0f);
-        weather_shader_.set_float("uScrimAlpha", 0.0f);
     }
 
     // Temperature layer with the wind on top: shade the field so the streaks
