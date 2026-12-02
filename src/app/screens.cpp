@@ -607,7 +607,9 @@ void App::draw_pressure_overlay() {
                 cached_centres.push_back({lat, lon, v, high});
             }
         }
-        std::fprintf(stderr, "[pressure] centres rebuilt: %zu\n", cached_centres.size());
+        if (std::getenv("NIMBUS_PERF")) {
+            std::fprintf(stderr, "[pressure] centres rebuilt: %zu\n", cached_centres.size());
+        }
     }
     // Project every cached centre, keep the ones on screen, strongest first.
     struct ScreenCentre { float sx, sy, value; bool high; };
@@ -706,9 +708,10 @@ void App::draw_pressure_overlay() {
                 if (found) break;
             }
         }
-        std::fprintf(stderr,
-                     "[pressure] label set rebuilt: %zu points, interval %.0f, band %d sector %d, rows %d..%d\n",
-                     label_pts.size(), interval, band, sector, row_south, row_north);
+        if (std::getenv("NIMBUS_PERF")) {
+            std::fprintf(stderr, "[pressure] label set rebuilt: %zu points, interval %.0f\n",
+                         label_pts.size(), interval);
+        }
 
     }
     static std::vector<std::pair<float, float>> label_spots;
@@ -742,11 +745,13 @@ void App::draw_pressure_overlay() {
     }
     // No per-frame logging: a stderr write every frame was slowing the
     // console to a crawl.  The counts are only logged when they change.
-    static int last_centres = -1, last_labels = -1;
-    if (drawn != last_centres || labels != last_labels) {
-        last_centres = drawn;
-        last_labels = labels;
-        std::fprintf(stderr, "[pressure] overlay centres=%d labels=%d\n", drawn, labels);
+    if (std::getenv("NIMBUS_PERF")) {
+        static int last_centres = -1, last_labels = -1;
+        if (drawn != last_centres || labels != last_labels) {
+            last_centres = drawn;
+            last_labels = labels;
+            std::fprintf(stderr, "[pressure] overlay centres=%d labels=%d\n", drawn, labels);
+        }
     }
     (void)rej_vis; (void)rej_bounds; (void)rej_close;
 }

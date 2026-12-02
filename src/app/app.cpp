@@ -1522,6 +1522,18 @@ void App::render() {
                            (t_composite - t_earth) * 1000.0,
                            (t_ui - t_composite) * 1000.0);
 
+    {
+        // One line every 30 s: if the app dies, the last line says how many
+        // tiles and textures it was holding.  Two lines a minute cost nothing.
+        static double last_watch = 0.0;
+        const double now = platform::monotonic_seconds();
+        if (now - last_watch > 30.0) {
+            last_watch = now;
+            const auto stats = earth_.tile_stats();
+            std::fprintf(stderr, "[watch] t=%.0fs tiles=%d visible=%d\n",
+                         now, stats.loaded, stats.visible);
+        }
+    }
     if (std::getenv("NIMBUS_PERF")) {
         static double acc = 0.0; static int n = 0; static double last = 0.0;
         const double now = platform::monotonic_seconds();

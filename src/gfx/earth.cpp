@@ -1228,6 +1228,23 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
 
 void EarthRenderer::trim_cache(double now) {
     diag::tiles(tiles_.size(), 0, last_tile_z_);
+    // Hard ceiling first, least-recently-used and never the ones on screen.
+    // The old rule only evicted tiles older than 60 s, so panning faster than
+    // that grew the cache without bound - one texture per tile - until the
+    // driver ran out and the app died a few minutes in.
+    if (tiles_.size() > 320) {
+        std::vector<std::pair<double, uint64_t>> candidates;
+        candidates.reserve(tiles_.size());
+        for (const auto &entry : tiles_) {
+            if (visible_set_.find(entry.first) != visible_set_.end()) continue;
+            candidates.emplace_back(entry.second.last_used, entry.first);
+        }
+        std::sort(candidates.begin(), candidates.end());
+        for (const auto &c : candidates) {
+            if (tiles_.size() <= 260) break;
+            tiles_.erase(c.second);
+        }
+    }
     if (tiles_.size() < 260) return;
     for (auto it = tiles_.begin(); it != tiles_.end();) {
         if (visible_set_.find(it->first) == visible_set_.end() &&
