@@ -1161,13 +1161,19 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
         const float hh = th * 0.5f + 4.0f;
         ++drawn;
         pressure_screen_.push_back({sx, sy, angle, hw, hh, pt.value});
-        if (!no_gaps && scene_w > 0 && scene_h > 0) {
-            const float cx = sx * ui_scale * render_scale;
-            const float cy = scene_h - sy * ui_scale * render_scale;
+        if (!no_gaps && scene_w > 0 && scene_h > 0 && vw > 0 && vh > 0) {
+            // Scene pixels per virtual pixel, measured from the sizes the
+            // renderer is actually using.  Deriving it from ui_scale x
+            // render_scale assumed those two agreed with the scene target; at
+            // 4K they did not, and the gaps landed away from the digits.
+            const float kx = static_cast<float>(scene_w) / static_cast<float>(vw);
+            const float ky = static_cast<float>(scene_h) / static_cast<float>(vh);
+            const float cx = sx * kx;
+            const float cy = scene_h - sy * ky;
             rects[gap_count * 4 + 0] = cx;
             rects[gap_count * 4 + 1] = cy;
-            rects[gap_count * 4 + 2] = hw * ui_scale * render_scale;
-            rects[gap_count * 4 + 3] = hh * ui_scale * render_scale;
+            rects[gap_count * 4 + 2] = hw * kx;
+            rects[gap_count * 4 + 3] = hh * ky;
             rots[gap_count * 2 + 0] = std::cos(angle);
             rots[gap_count * 2 + 1] = std::sin(angle);
             ++gap_count;

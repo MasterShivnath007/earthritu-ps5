@@ -1592,7 +1592,7 @@ namespace {
 // At 336 the pool ran dry within seconds and every later tile fell back to
 // creating and deleting a texture - the console log reached texture id 3920
 // in two minutes and the driver died on the churn.
-constexpr int kTilePoolMax = 384;
+constexpr int kTilePoolMax = 512;
 constexpr int kTileSize = 256;
 }  // namespace
 
@@ -1620,6 +1620,20 @@ GLuint EarthRenderer::acquire_tile_texture(uint64_t token, int w, int h, int &po
             if (entry.second.last_used < oldest) {
                 oldest = entry.second.last_used;
                 victim = entry.first;
+            }
+        }
+        if (victim == 0) {
+            // Everything is on screen this frame.  Rather than starve (the trace
+            // showed 659 starved uploads in one session, which is exactly the
+            // map that never sharpens), take the least recently used tile even
+            // if it is visible: one frame of one tile dropping to its ancestor
+            // is better than the whole level never arriving.
+            for (const auto &entry : tiles_) {
+                if (entry.second.pool_index < 0) continue;
+                if (entry.second.last_used < oldest) {
+                    oldest = entry.second.last_used;
+                    victim = entry.first;
+                }
             }
         }
         if (victim != 0) {
