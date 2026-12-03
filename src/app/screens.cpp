@@ -941,11 +941,15 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
                             std::fabs(v_here - m) / std::max(0.02f, gl) / std::max(1e-5f, ppv);
                         if (err_px > 1.2f) { ++n_snap; continue; }
                     }
-                    // A dead-flat field has no direction to march along and no
-                    // honest contour; anything above this draws a crisp line,
-                    // because the stroke width is fixed in pixels and the field
-                    // is 16 bit.
-                    if (gl < 0.06f) { ++n_grad; continue; }
+                    // Only place a label where the shader can actually draw the
+                    // line.  The stroke's width in pixels is d / |grad screen
+                    // value|, so in a flat field the line collapses to nothing
+                    // while the anchor is still mathematically on the contour -
+                    // that is a number floating beside no line, which is what a
+                    // row of labels over central India looked like.  Require the
+                    // field to change by at least 0.012 hPa per screen pixel.
+                    const float grad_per_px = gl * ppv;
+                    if (gl < 0.06f || grad_per_px < 0.012f) { ++n_grad; continue; }
                     // Near the limb the surface is compressed three or four to
                     // one: the contour is a smear and no label reads there.
                     {
@@ -1178,8 +1182,11 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
         std::snprintf(text, sizeof(text), "%.0f", pt.value);
         const float tw = ui_.text_width(ui_.font_semibold(), 14.5f, text);
         const float th = ui_.text_height(ui_.font_semibold(), 14.5f);
-        const float hw = tw * 0.5f + 9.0f;   // clean break either side of the digits
-        const float hh = th * 0.5f + 4.0f;
+        // 12 px of clearance each side: at 9 the digit shadow and the line's
+        // 1.3 px feather met, which read as a tick beside the number when the
+        // contour ran diagonally through the end of the gap.
+        const float hw = tw * 0.5f + 12.0f;
+        const float hh = th * 0.5f + 5.0f;
         ++drawn;
         pressure_screen_.push_back({sx, sy, angle, hw, hh, pt.value});
         if (!no_gaps && scene_w > 0 && scene_h > 0 && vw > 0 && vh > 0) {
