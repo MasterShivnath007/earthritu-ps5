@@ -31,9 +31,10 @@ bool SkyRenderer::init(const std::string &asset_dir) {
         return false;
     quad_ = make_quad();
     moon_ = load_texture(asset_dir + "/moon_disc.png", true, false);
-    // 6000x3000 is 69 MB of GPU memory for a dim background band; halving it
-    // twice is invisible on a TV and costs 17 MB.
-    milky_way_ = load_texture(asset_dir + "/milkyway.jpg", false, false, 3000);
+    // 3000x1500 (17 MB) instead of 6000x3000 (69 MB): a dim background band at
+    // TV distance, and the console driver traps on the runtime resize path, so
+    // the smaller size is baked into the asset.
+    milky_way_ = load_texture(asset_dir + "/milkyway.jpg", false, false);
     const uint8_t white[4] = {255, 255, 255, 255};
     white_.create_rgba(1, 1, white, false);
 
