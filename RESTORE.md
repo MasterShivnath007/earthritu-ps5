@@ -1,4 +1,28 @@
-# Restore — baseline 20261203-1504
+# Restore — 01.100.000 Final (2026-12-03)
+
+Current stable release. Restore exactly this version with:
+
+```bash
+git checkout v-01.100.000
+bash ps5/fast.sh                        # build + install on the console
+# then upload sce_sys/param.json (contentVersion 01.100.000) over FTP
+```
+
+From the bundle (independent of this working copy):
+
+```bash
+git clone ../01.100.000-20261203-2328.bundle /tmp/final-restore --branch v-01.100.000
+cmake -S /tmp/final-restore -B /tmp/final-restore/build-desktop -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/final-restore/build-desktop -j8
+```
+
+Artifacts: `releases/PPSA99060-01.100.000.zip` (57 MB,
+sha256 `b271004e625fe1931881cccfe3a9642597ae5c34e47876b8e9e5d573c24be3f0`),
+bundle sha256 `97425dacd681a72005fa8f4e13d848f391110eff4f31a82559d91376ae5f6f62`.
+Console install verified: `eboot.bin` 24,288,432 bytes, `contentVersion 01.100.000`,
+`weather.frag` byte-identical.
+
+# Restore — baseline 20261203-1504 (pre-performance work)
 
 Nimbus / EarthRitu, PS5 native homebrew (`PPSA99060`). C++17 + OpenGL 3.3
 (Mesa on the console, the system OpenGL on macOS for the desktop build).
