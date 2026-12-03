@@ -268,7 +268,7 @@ void App::apply_settings() {
     settings_.ambient_seconds = std::max(0, std::min(3600, settings_.ambient_seconds));
     switch (settings_.quality) {
         case 0: settings_.render_scale = 0.85f; break;
-        case 2: settings_.render_scale = 1.25f; break;
+        case 2: settings_.render_scale = 1.0f; break;   // was 1.25: the render averaged 15.7 ms
         default: settings_.render_scale = 1.0f; break;
     }
     online_ = !options_.offline;
