@@ -1214,6 +1214,24 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
                          label_pts.size(), gap_count, static_cast<double>(vw),
                          static_cast<double>(vh), scene_w, scene_h);
     }
+    {
+        static bool dumped = false;
+        if (!dumped && !label_pts.empty()) {
+            dumped = true;
+            diag::eventf("labels field: hi_res=%d values=%zu step=%.1f pmin=%.2f pmax=%.2f",
+                         hi_res ? 1 : 0, tex.size(), static_cast<double>(interval),
+                         static_cast<double>(g.pressure_min),
+                         static_cast<double>(g.pressure_max));
+            for (size_t i = 0; i < label_pts.size() && i < 3; ++i) {
+                diag::eventf("label[%zu] lat=%.4f lon=%.4f v=%.1f chord=%.4f/%.4f",
+                             i, static_cast<double>(label_pts[i].lat),
+                             static_cast<double>(label_pts[i].lon),
+                             static_cast<double>(label_pts[i].value),
+                             static_cast<double>(label_pts[i].alat),
+                             static_cast<double>(label_pts[i].blat));
+            }
+        }
+    }
     earth_.set_isobar_gaps(rects, rots, gap_count);
     if (std::getenv("NIMBUS_PERF")) {
         static int last_labels = -1;
