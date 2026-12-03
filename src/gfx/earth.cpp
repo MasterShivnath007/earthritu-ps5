@@ -249,6 +249,10 @@ std::string EarthRenderer::tile_cache(int layer, int z, int x, int y) const {
            std::to_string(y) + "." + layer_ext(layer);
 }
 
+namespace {
+int probe_single_channel_precision();
+}  // namespace
+
 bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_dir) {
     // Optional pack description written next to the tiles:
     //   lat0 lon0 lat1 lon1 max_zoom
@@ -309,6 +313,37 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
                                        asset_dir + "/shaders/line.frag"))
         return false;
 
+    // Every field texture is created HERE, once, before the first frame draws.
+    // Creating a 720x360 or 1440x720 texture inside a draw (or inside a data
+    // apply) trapped the console driver at a constant address in five different
+    // builds; the only thing those crashes had in common was glTexImage2D of a
+    // field texture mid-session.  With the storage allocated up front, the data
+    // paths only ever call glTexSubImage2D.
+    {
+        const std::vector<uint8_t> grid_zeros(720 * 360 * 4, 0);
+        weather_tex_[0].create_rgba(720, 360, grid_zeros.data(), false);
+        weather_tex_[1].create_rgba(720, 360, grid_zeros.data(), false);
+        const std::vector<uint8_t> temp_zeros(1440 * 720, 0);
+        global_temp_tex_[0].create_r8(1440, 720, temp_zeros.data(), false);
+        global_temp_tex_[1].create_r8(1440, 720, temp_zeros.data(), false);
+        if (pressure_precision_ == 0) pressure_precision_ = probe_single_channel_precision();
+        const std::vector<uint16_t> pres_zeros(1440 * 720, 0);
+        if (pressure_precision_ >= 16) {
+            global_pressure_tex_[0].create_r16(1440, 720, pres_zeros.data(), false);
+            global_pressure_tex_[1].create_r16(1440, 720, pres_zeros.data(), false);
+        } else if (pressure_precision_ == 15) {
+            global_pressure_tex_[0].create_r16f(1440, 720, pres_zeros.data(), false);
+            global_pressure_tex_[1].create_r16f(1440, 720, pres_zeros.data(), false);
+        } else {
+            const std::vector<uint8_t> p8(1440 * 720, 0);
+            global_pressure_tex_[0].create_r8(1440, 720, p8.data(), false);
+            global_pressure_tex_[1].create_r8(1440, 720, p8.data(), false);
+        }
+        diag::eventf("field textures pre-created grid=%d/%d temp=%d/%d pres=%d/%d prec=%d",
+                     weather_tex_[0].id, weather_tex_[1].id, global_temp_tex_[0].id,
+                     global_temp_tex_[1].id, global_pressure_tex_[0].id,
+                     global_pressure_tex_[1].id, pressure_precision_);
+    }
     sphere_ = make_sphere(1.0f, 256, 128);
     tile_grid_ = make_grid(16);
     quad_ = make_quad();
