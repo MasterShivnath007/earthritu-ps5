@@ -1428,6 +1428,7 @@ void App::render() {
     const float ui_scale = std::max(0.35f, static_cast<float>(window_h) / 1080.0f);
     const int virtual_w = static_cast<int>(window_w / ui_scale + 0.5f);
     const int virtual_h = 1080;
+    diag::mark("render.begin");
     camera_.update(virtual_w, virtual_h);
 
     const SkyState sky = compute_sky(sky_time_);
@@ -1439,6 +1440,8 @@ void App::render() {
 
     const float render_scale = options_.platform.screenshot ? 1.0f : settings_.render_scale;
     const double t_begin = platform::monotonic_seconds();
+    frame_stats_.pre_ms = (t_begin - perf_start) * 1000.0;
+    diag::mark("post.begin");
     {
         diag::ProfileScope scope("post_begin");
         post_.begin(window_w, window_h, render_scale);
@@ -1448,11 +1451,13 @@ void App::render() {
     update_pressure_labels(static_cast<float>(window_h) / 1080.0f, render_scale,
                            post_.scene_width(), post_.scene_height());
     const double t_post_begin = platform::monotonic_seconds();
+    diag::mark("sky");
     {
         diag::ProfileScope scope("sky_render");
         sky_.render(camera_, sky, star_alpha, surface, sky_time_);
     }
     const double t_sky = platform::monotonic_seconds();
+    diag::mark("earth");
     earth_.render(camera_, sky, sky_time_, 1.0f / 60.0f);
     const double t_earth = platform::monotonic_seconds();
 
@@ -1475,7 +1480,12 @@ void App::render() {
     // frame brighten and darken while zooming across that point.
     if (camera_.height > 2.3e6) bloom_on_ = true;
     else if (camera_.height < 1.9e6) bloom_on_ = false;
-    const bool bloom = settings_.bloom && bloom_on_;
+    // Bloom is four full-screen passes.  While the camera is moving the eye
+    // cannot see it and the frame budget cannot afford it, so it comes back
+    // the moment the view settles - the still image keeps every bit of the
+    // look, and panning/zooming keeps its frames.
+    const bool bloom = settings_.bloom && bloom_on_ && label_fade_ > 0.6f;
+    diag::mark("post.end");
     {
         diag::ProfileScope scope("post_end");
         scope.set_detail("bloom=%d", bloom ? 1 : 0);
@@ -1513,11 +1523,19 @@ void App::render() {
             }
         }
         {
-            diag::ProfileScope scope("flare_render");
-            flare_.render(window_w, window_h, sun_x, sun_y, flare);
+            // The flare pass costs nothing in the still image and has two
+            // full-screen passes of its own.  The stall log put a 4,950 ms
+            // frame inside this stage while the camera was moving, so it now
+            // draws only when the view has settled - same picture when you look
+            // at it, nothing to stall on while you navigate.
+            if (label_fade_ > 0.6f) {
+                diag::ProfileScope scope("flare_render");
+                flare_.render(window_w, window_h, sun_x, sun_y, flare);
+            }
         }
     }
     const double t_composite = platform::monotonic_seconds();
+    diag::mark("ui.atlas");
     {
         diag::ProfileScope scope("ui_flush_atlas");
         ui_.flush_atlas();
@@ -1581,8 +1599,33 @@ void App::render() {
         diag::ProfileScope scope("ui_end");
         ui_.end();
     }
+    // Textures released during this frame can be freed now: the frames that
+    // could still have referenced them have been drawn.
+    gfx::flush_deferred_deletes();
     const double t_ui = platform::monotonic_seconds();
     // Stage maxima go to the recorder; no per-frame line to stderr.
+    {
+        const auto stats = earth_.tile_stats();
+        FrameStats &fs = frame_stats_;
+        fs.post_ms = (t_post_begin - t_begin) * 1000.0;
+        fs.sky_ms = (t_sky - t_post_begin) * 1000.0;
+        fs.earth_ms = (t_earth - t_sky) * 1000.0;
+        fs.composite_ms = (t_composite - t_earth) * 1000.0;
+        fs.ui_ms = (t_ui - t_composite) * 1000.0;
+        fs.tiles = stats.loaded;
+        fs.visible = stats.visible;
+        fs.tiles_prepare_ms = earth_.last_prepare_ms();
+        fs.tiles_upload_ms = earth_.last_upload_ms();
+        fs.upload_max_ms = earth_.last_upload_max_ms();
+        fs.uploads = earth_.last_uploads();
+        fs.level = earth_.isobar_step() > 0 ? fs.level : fs.level;   // keep
+        fs.level = stats.level;
+        fs.queue = stats.queue;
+        fs.hub_drain_ms = hub_.last_drain_ms();
+        fs.hub_sched_ms = hub_.last_schedule_ms();
+        fs.sats_ms = hub_.last_satellites_ms();
+        fs.hub_prepare_ms = hub_.last_prepare_ms();
+    }
     diag::render_breakdown((t_post_begin - t_begin) * 1000.0,
                            (t_sky - t_post_begin) * 1000.0,
                            (t_earth - t_sky) * 1000.0,
@@ -1597,8 +1640,16 @@ void App::render() {
         if (now - last_watch > 30.0) {
             last_watch = now;
             const auto stats = earth_.tile_stats();
-            std::fprintf(stderr, "[watch] t=%.0fs tiles=%d visible=%d\n",
-                         now, stats.loaded, stats.visible);
+            // Texture churn is what killed the driver once (id 3920 in two
+            // minutes): the count must flatten out after the pool fills.
+            static int last_tex = -1;
+            const int tex = gfx::textures_created();
+            const int delta = last_tex < 0 ? 0 : tex - last_tex;
+            last_tex = tex;
+            std::fprintf(stderr,
+                         "[watch] t=%.0fs tiles=%d visible=%d tex=%d (+%d) pool=%d starved=%d\n",
+                         now, stats.loaded, stats.visible, tex, delta,
+                         earth_.tile_pool_size(), earth_.tile_pool_starved());
         }
     }
     if (std::getenv("NIMBUS_PERF")) {

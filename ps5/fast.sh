@@ -88,6 +88,7 @@ for name in sorted(os.listdir('assets/shaders')):
     put('assets/shaders/' + name, name)
 ftp.cwd(base + '/assets')
 for name in ('elevation.bin', 'coast_sdf.bin', 'admin1.bin', 'admin1.tsv', 'borders.bin',
+             'cities.tsv', 'countries.tsv',
              'capitals.tsv', 'stars.bin', 'constellations.bin', 'milkyway.jpg',
              'admin1_capitals.tsv', 'waternames.tsv', 'earth_night.jpg',
              'earthritu_wordmark.png', 'earthritu_loading.jpg', 'basemap_imagery.jpg',

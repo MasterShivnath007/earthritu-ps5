@@ -36,6 +36,15 @@ private:
     std::string name_;
     mutable bool used_ = false;
     std::unordered_map<std::string, GLint> uniforms_;
+    // Last value written per uniform.  The tile pass sets ~14 uniforms for each
+    // of ~180 tiles and most of them never change between tiles; with no cache
+    // that was 2,500 driver calls a frame, which is most of the 12 ms the earth
+    // pass costs at rest.
+    struct Cached {
+        int count = 0;
+        float v[16] = {};
+    };
+    std::unordered_map<GLint, Cached> values_;
 };
 
 std::string read_text_file(const std::string &path);

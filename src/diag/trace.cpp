@@ -57,7 +57,15 @@ std::mutex g_write_mutex;
 Window g_window;
 std::FILE *g_file = nullptr;
 std::FILE *g_crash_file = nullptr;
+std::FILE *g_stall_file = nullptr;
 int g_trace_fd = -1;
+
+// Stage breadcrumbs.  Written by the frame thread on every stage boundary,
+// read by the recorder thread to describe a freeze that never returns.
+std::atomic<const char *> g_stage{nullptr};
+std::atomic<double> g_stage_since{0.0};
+std::atomic<double> g_last_frame{0.0};
+std::atomic<unsigned long long> g_stall_lines{0};
 int g_crash_fd = -1;
 std::atomic<bool> g_running{false};
 std::atomic<bool> g_profiling{false};
@@ -80,8 +88,27 @@ Window take() {
 void loop() {
     using namespace std::chrono_literals;
     int lines = 0;
+    double last_hang_note = 0.0;
     while (g_running.load(std::memory_order_relaxed)) {
-        std::this_thread::sleep_for(1000ms);
+        std::this_thread::sleep_for(200ms);
+        // Freeze watchdog: the frame thread has not finished a frame for over
+        // a second, so it is stuck inside whatever stage it last marked.
+        {
+            const double now = profile_now();
+            const double last = g_last_frame.load(std::memory_order_relaxed);
+            const double since = g_stage_since.load(std::memory_order_relaxed);
+            if (last > 0.0 && now - last > 1.0 && now - last_hang_note > 0.6 && g_stall_file) {
+                const char *stage = g_stage.load(std::memory_order_relaxed);
+                last_hang_note = now;
+                std::lock_guard<std::mutex> lock(g_write_mutex);
+                std::fprintf(g_stall_file,
+                             "t=%.1f hang  no frame for %.0f ms, stuck in %s for %.0f ms\n",
+                             elapsed(), (now - last) * 1000.0, stage ? stage : "?",
+                             (now - since) * 1000.0);
+                std::fflush(g_stall_file);
+            }
+        }
+        if (static_cast<int>(elapsed() * 5.0) % 5 != 0) continue;   // ~1 Hz summary
         const Window w = take();
         if (!g_file || w.frames == 0) continue;
         const double t = elapsed();
@@ -223,9 +250,57 @@ void install_handlers() {
 
 }  // namespace
 
+void mark(const char *stage) {
+    g_stage.store(stage, std::memory_order_relaxed);
+    g_stage_since.store(profile_now(), std::memory_order_relaxed);
+}
+
+void stallf(const char *fmt, ...) {
+    if (!g_stall_file) return;
+    if (g_stall_lines.load(std::memory_order_relaxed) > 6000) return;
+    g_stall_lines.fetch_add(1, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lock(g_write_mutex);
+    std::fprintf(g_stall_file, "t=%.1f ", elapsed());
+    va_list args;
+    va_start(args, fmt);
+    std::vfprintf(g_stall_file, fmt, args);
+    va_end(args);
+    std::fputc('\n', g_stall_file);
+    std::fflush(g_stall_file);
+}
+
+void frame_report(const FrameReport &r) {
+    g_last_frame.store(profile_now(), std::memory_order_relaxed);
+    // Threshold: one frame at 60 Hz is 16.7 ms.  Anything over 24 ms is a
+    // visible hitch; over 100 ms is a freeze.  The tile uploads of a normal
+    // pan stay under 2 ms, so a line here is always real.
+    const bool slow = r.total_ms >= 24.0 || r.present_ms >= 24.0 || r.earth_ms >= 24.0 ||
+                      r.ui_ms >= 24.0 || r.hub_drain_ms >= 24.0 || r.tiles_upload_ms >= 24.0;
+    if (!slow || !g_stall_file) return;
+    if (g_stall_lines.load(std::memory_order_relaxed) > 6000) return;   // bound the file
+    g_stall_lines.fetch_add(1, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> lock(g_write_mutex);
+    std::fprintf(g_stall_file,
+                 "t=%.1f slow total=%.0f upd=%.1f hub=%.1f/%.1f/%.1f/%.1f tiles=%.1f/%.1f "
+                 "rnd=%.1f pre=%.1f post=%.1f sky=%.1f earth=%.1f comp=%.1f ui=%.1f | tiles=%d/%d "
+                 "up=%d umax=%.1f q=%zu lvl=%d tex=%d h=%.0fkm\n",
+                 elapsed(), r.total_ms, r.update_ms, r.hub_drain_ms, r.hub_sched_ms, r.sats_ms,
+                 r.hub_prepare_ms, r.tiles_prepare_ms, r.tiles_upload_ms, r.present_ms,
+                 r.render_ms, r.pre_ms, r.post_ms, r.sky_ms, r.earth_ms, r.composite_ms, r.ui_ms,
+                 r.tiles, r.visible, r.uploads,
+                 r.upload_max_ms, r.queue, r.level, r.textures, r.height_km);
+    std::fflush(g_stall_file);
+}
+
 void start(const std::string &path, const std::string &crash_path) {
     if (g_running.exchange(true)) return;
     g_file = std::fopen(path.c_str(), "w");
+    {
+        std::string stall = path;
+        const std::size_t slash = stall.find_last_of('/');
+        const std::string dir = slash == std::string::npos ? std::string() : stall.substr(0, slash + 1);
+        g_stall_file = std::fopen((dir + "nimbus-stalls.log").c_str(), "w");
+    }
     if (!g_file) {
         g_running.store(false);
         return;
@@ -333,6 +408,7 @@ void eventf(const char *fmt, ...) {
 }
 
 void frame(double update_ms, double render_ms, double present_ms, double poll_ms) {
+    g_last_frame.store(profile_now(), std::memory_order_relaxed);
     std::lock_guard<std::mutex> lock(g_mutex);
     ++g_window.frames;
     g_window.upd_sum += update_ms;

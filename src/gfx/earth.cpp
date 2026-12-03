@@ -549,7 +549,6 @@ void EarthRenderer::warm_up() {
     weather_shader_.set_int("uData", 0);
     weather_shader_.set_float("uLayer", 0.0f);
     sphere_.draw();
-    glFinish();
 }
 
 void EarthRenderer::release() { ready_ = false; }
@@ -717,7 +716,8 @@ void EarthRenderer::refresh_global_rain(double now) {
     Texture2D texture = load_r8(path);
     if (texture.id == 0) return;
     texture.set_filter(true, true);
-    glFinish();  // drain before the move assignment releases the old texture
+    // release() defers the delete by three frames, so the move is safe without a
+    // pipeline drain.  A glFinish here froze the app for ~0.5 s every hour.
     global_rain_tex_ = std::move(texture);
     rain_file_stamp_ = stamp;
     diag::eventf("rain reload done %dx%d", global_rain_tex_.width, global_rain_tex_.height);
@@ -739,7 +739,7 @@ void EarthRenderer::refresh_global_cloud(double now) {
     // Trilinear with mipmaps: magnification stays smooth and minification does
     // not sparkle, which is what removes the blocky pixels when zooming in.
     texture.set_filter(true, true);
-    glFinish();  // drain before the move assignment releases the old texture
+    // Same as the rain frame: the old texture is freed by the deferred list.
     global_cloud_tex_ = std::move(texture);
     cloud_file_stamp_ = stamp;
     diag::eventf("cloud reload done %dx%d", global_cloud_tex_.width, global_cloud_tex_.height);
@@ -952,10 +952,14 @@ uint16_t half_from_float(float f) {
 
 void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    const double update_start = platform::monotonic_seconds();
     if (hpa.size() < static_cast<size_t>(width) * static_cast<size_t>(height)) return;
     diag::eventf("pressure update begin %dx%d values=%zu", width, height, hpa.size());
     if (pressure_precision_ == 0) pressure_precision_ = probe_single_channel_precision();
     const size_t n = static_cast<size_t>(width) * static_cast<size_t>(height);
+    // The back buffer is the one the last drawn frame did not sample.
+    const int back = 1 - pressure_tex_cur_;
+    Texture2D &dst = global_pressure_tex_[back];
     // Re-encode only when the field or the format changed; a 15 minute refresh
     // does not need a new texture object (the driver did not survive deleting
     // one it still references, and glGenerateMipmap on this NPOT field killed
@@ -968,7 +972,7 @@ void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width
             const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
             enc[i] = static_cast<uint16_t>(v * 65535.0f + 0.5f);
         }
-        ok = global_pressure_tex_.update_r16_image(width, height, enc.data());
+        ok = dst.update_r16_image(width, height, enc.data());
     } else if (pressure_precision_ == 15) {
         static std::vector<uint16_t> enc;
         enc.resize(n);
@@ -976,7 +980,7 @@ void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width
             const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
             enc[i] = half_from_float(v);
         }
-        ok = global_pressure_tex_.update_r16f_image(width, height, enc.data());
+        ok = dst.update_r16f_image(width, height, enc.data());
     } else {
         static std::vector<uint8_t> enc;
         enc.resize(n);
@@ -984,8 +988,8 @@ void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width
             const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
             enc[i] = static_cast<uint8_t>(v * 255.0f + 0.5f);
         }
-        global_pressure_tex_.update_r8_image(width, height, enc.data());
-        ok = global_pressure_tex_.id != 0;
+        dst.update_r8_image(width, height, enc.data());
+        ok = dst.id != 0;
     }
     if (!ok) {
         // Whatever the driver refused, fall back one step and try again.
@@ -996,17 +1000,22 @@ void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width
             const float v = std::clamp((hpa[i] - 880.0f) / 180.0f, 0.0f, 1.0f);
             enc[i] = static_cast<uint8_t>(v * 255.0f + 0.5f);
         }
-        global_pressure_tex_.update_r8_image(width, height, enc.data());
+        dst.update_r8_image(width, height, enc.data());
     }
-    global_pressure_tex_.set_filter(true, false);
+    dst.set_filter(true, false);
     const GLenum err = glGetError();
-    pressure_hi_res_ = global_pressure_tex_.id != 0;
-    diag::eventf("pressure tex id=%u %dx%d precision=%d err=%u", global_pressure_tex_.id, width,
-                 height, pressure_precision_, err);
-    glFinish();
-    diag::event("pressure tex finish");
-    std::fprintf(stderr, "[pressure] field loaded %dx%d precision %d\n", width, height,
-                 pressure_precision_);
+    pressure_hi_res_ = dst.id != 0;
+    if (pressure_hi_res_) pressure_tex_cur_ = back;   // the new frame samples this one
+    // No glFinish: this updates a texture that is not being deleted, and the
+    // driver's own serialisation is enough.  The finish used to block the CPU
+    // for hundreds of milliseconds while a frame queue full of tile uploads
+    // drained, which is what a data refresh looked like on screen.
+    diag::eventf("pressure tex id=%u %dx%d precision=%d err=%u in %.1f ms",
+                 global_pressure_tex_[pressure_tex_cur_].id, width, height,
+                 pressure_precision_, err,
+                 (platform::monotonic_seconds() - update_start) * 1000.0);
+    std::fprintf(stderr, "[pressure] field loaded %dx%d precision %d in %.1f ms\n", width, height,
+                 pressure_precision_, (platform::monotonic_seconds() - update_start) * 1000.0);
 }
 
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
@@ -1014,12 +1023,13 @@ void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int 
     diag::eventf("temp update begin %dx%d bytes=%zu", width, height, pixels.size());
     // Same in-place R8 update as pressure: no texture deletion, no mip chain
     // on the NPOT field.
-    global_temp_tex_.update_r8_image(width, height, pixels.data());
-    global_temp_tex_.set_filter(true, false);
+    const int back = 1 - temp_tex_cur_;
+    Texture2D &dst = global_temp_tex_[back];
+    dst.update_r8_image(width, height, pixels.data());
+    dst.set_filter(true, false);
+    if (dst.id != 0) temp_tex_cur_ = back;
     const GLenum err = glGetError();
-    diag::eventf("temp tex id=%u %dx%d err=%u", global_temp_tex_.id, width, height, err);
-    glFinish();
-    diag::event("temp tex finish");
+    diag::eventf("temp tex id=%u %dx%d err=%u", dst.id, width, height, err);
     std::fprintf(stderr, "[temp] field loaded %dx%d\n", width, height);
 }
 
@@ -1050,15 +1060,21 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     weather_ = grid;
     weather_valid_ = grid.valid;
     if (!weather_valid_) return;
+    diag::event("grid texture build begin");
     diag::eventf("grid update begin %dx%d", 720, 360);
     std::vector<uint8_t> pixels;
     grid.build_texture(pixels, 720, 360);
-    if (weather_tex_.width == 0) {
-        weather_tex_.create_rgba(720, 360, pixels.data(), false);
-    } else {
-        weather_tex_.update_rgba(720, 360, pixels.data());
-    }
-    glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
+    diag::event("grid texture build done");
+    // Both buffers exist from init, so a data refresh never creates a texture
+    // and samples it in the same frame.  Creating one here was the last thing
+    // the crash log ever recorded, three builds running.
+    if (weather_tex_[0].width == 0) weather_tex_[0].create_rgba(720, 360, pixels.data(), false);
+    if (weather_tex_[1].width == 0) weather_tex_[1].create_rgba(720, 360, pixels.data(), false);
+    const int back = 1 - weather_tex_cur_;
+    Texture2D &dst = weather_tex_[back];
+    dst.update_rgba(720, 360, pixels.data());
+    if (dst.id != 0) weather_tex_cur_ = back;   // next frame samples the new pixels
+    glBindTexture(GL_TEXTURE_2D, dst.id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     // No mip chain on the NPOT field.  It is updated every 15 minutes and
@@ -1066,9 +1082,7 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     // the 1440x720 temperature field did not survive.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     const GLenum err = glGetError();
-    diag::eventf("grid tex id=%u err=%u", weather_tex_.id, err);
-    glFinish();
-    diag::event("grid tex finish");
+    diag::eventf("grid tex id=%u err=%u", dst.id, err);
     // The cloud texture is not built from this one-degree grid: it comes from
     // the same GFS field at the model's native 0.25 degrees (set_global_cloud),
     // so the layer keeps its detail when the camera moves in.
@@ -1129,6 +1143,12 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
 
 std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool online,
                                                       int max_new, double now) {
+    const double tile_prepare_start = platform::monotonic_seconds();
+    struct PrepareTimer {
+        EarthRenderer &self;
+        double start;
+        ~PrepareTimer() { self.last_prepare_ms_ = (platform::monotonic_seconds() - start) * 1000.0; }
+    } prepare_timer{*this, tile_prepare_start};
     diag::ProfileScope scope("prepare_tiles_inner");
     std::vector<TileRequest> requests;
     // From orbit the planet is the bundled day/night globe with its clouds and
@@ -1160,9 +1180,10 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     const GroundBox box = screen_ground_box(camera);
     const double mpp = std::max(0.05, camera.meters_per_pixel());
     const double cos_lat = std::max(0.08, std::cos(camera.lat * kDeg));
-    // Aim one level sharper than the textbook 1:1 ratio: a 256 px tile on a
-    // 4K panel is otherwise stretched by more than 2x and reads as blur.
-    const double ideal = std::log2(156543.03392 * cos_lat / mpp) + 2.0;
+    // One step sharper than a 1:1 tile-to-pixel mapping: enough to keep a
+    // 4K panel crisp, without the two steps that quadrupled the tile count and
+    // made the earth pass cost 12 ms a frame (most of a 60 Hz budget).
+    const double ideal = std::log2(156543.03392 * cos_lat / mpp) + 1.0;
     int z = std::clamp(static_cast<int>(std::lround(ideal)), 3, 18);
     // Keep the tile count sane on a TV connection: one level coarser is four
     // times fewer requests and still reads well at sitting distance.
@@ -1174,7 +1195,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         const int layer_id = basemap_ == 1 ? 9 : 5;
         const int inside_cap = pack_cap(camera.lat, camera.lon, layer_id);
         const int cap = inside_cap >= 0 ? inside_cap : outside_cap;
-        z = std::min(z, cap);
+        // The shipped pack holds the world to z8.  Capping the level there made
+        // every close zoom a blurred z8 tile - the pack was the ceiling, not a
+        // floor.  Keep the pack as the instant cover (missing tiles draw their
+        // ancestor, which is a z8 pack tile) and let the network supply the
+        // sharper levels above it.
+        const int extra = online ? 3 : 0;
+        z = std::min(z, cap + extra);
     }
     const double now_seconds = platform::monotonic_seconds();
 
@@ -1326,6 +1353,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     }
     stats_.loaded = loaded;
     stats_.pending = static_cast<int>(pending_.size());
+    stats_.level = z;
+    stats_.queue = upload_queue_.size();
     if (z != last_probe_z_) {
         last_probe_z_ = z;
         std::fprintf(stderr, "[tiles] z=%d h=%.0fkm loaded=%d visible=%d resident=%zu\n", z,
@@ -1528,7 +1557,105 @@ bool EarthRenderer::key_useful(uint64_t key) const {
     return false;
 }
 
+// --- tile texture pool -----------------------------------------------------
+// The cache is bounded at 320 tiles but the *texture objects* used to be made
+// and destroyed one per tile, so every pan and every level change asked the
+// driver for a new surface.  On the console that layout is 80-90 ms in the good
+// case; one trace frame spent 8.6 s in it, and a data refresh spent 1.7 s.
+// A fixed pool means the driver lays out 320 surfaces once, and after that an
+// upload is a plain glTexSubImage2D into memory it already owns.
+namespace {
+// The cache holds up to 320 resident tiles and a crowded level really does
+// show 322 at once (the trace showed tiles=322), so the pool has to cover the
+// whole cache plus the few indices that are still in their release delay.
+// At 336 the pool ran dry within seconds and every later tile fell back to
+// creating and deleting a texture - the console log reached texture id 3920
+// in two minutes and the driver died on the churn.
+constexpr int kTilePoolMax = 384;
+constexpr int kTileSize = 256;
+}  // namespace
+
+GLuint EarthRenderer::acquire_tile_texture(uint64_t token, int w, int h, int &pool_index) {
+    pool_index = -1;
+    if (w != kTileSize || h != kTileSize) return 0;   // odd size: one-off texture
+    if (!tile_pool_free_.empty()) {
+        pool_index = tile_pool_free_.back();
+        tile_pool_free_.pop_back();
+        return tile_pool_[static_cast<size_t>(pool_index)].id;
+    }
+    if (static_cast<int>(tile_pool_.size()) >= kTilePoolMax) {
+        // Pool full.  Reclaim the least recently used tile that is NOT drawn
+        // this frame: during a level change the previous level's tiles are
+        // protected and the new level then has nowhere to go, which is the
+        // stall-and-flicker the pool was supposed to end.  A tile outside
+        // visible_set_ was not sampled by this frame, so its surface can take
+        // the new pixels now instead of waiting three frames.
+        uint64_t victim = 0;
+        double oldest = 1e18;
+        for (const auto &entry : tiles_) {
+            if (entry.first == token) continue;
+            if (visible_set_.find(entry.first) != visible_set_.end()) continue;
+            if (entry.second.pool_index < 0) continue;
+            if (entry.second.last_used < oldest) {
+                oldest = entry.second.last_used;
+                victim = entry.first;
+            }
+        }
+        if (victim != 0) {
+            const int idx = tiles_[victim].pool_index;
+            tiles_[victim].pool_index = -1;
+            tiles_[victim].tex_id = 0;
+            tiles_.erase(victim);
+            pool_index = idx;
+            return tile_pool_[static_cast<size_t>(idx)].id;
+        }
+        return 0;
+    }
+    Texture2D texture;
+    if (!texture.create_rgba(kTileSize, kTileSize, nullptr, false)) return 0;
+    texture.set_filter(true, false);
+    tile_pool_.push_back(std::move(texture));
+    pool_index = static_cast<int>(tile_pool_.size()) - 1;
+    return tile_pool_[static_cast<size_t>(pool_index)].id;
+}
+
+void EarthRenderer::release_tile_texture(TileSlot &slot) {
+    if (slot.pool_index >= 0) {
+        // Not immediately: a frame already queued may still be sampling it.
+        tile_pool_pending_.emplace_back(slot.pool_index, tile_frame_ + 3);
+        slot.pool_index = -1;
+    } else if (slot.tex_id != 0) {
+        gfx::defer_delete(slot.tex_id);   // one-off texture from an odd size
+    }
+    slot.tex_id = 0;
+}
+
+void EarthRenderer::drop_tile(uint64_t key) {
+    const auto it = tiles_.find(key);
+    if (it == tiles_.end()) return;
+    release_tile_texture(it->second);
+    tiles_.erase(it);
+}
+
 void EarthRenderer::pump_uploads(double budget_seconds) {
+    last_uploads_ = 0;
+    last_upload_max_ms_ = 0;
+    const double upload_stage_start = platform::monotonic_seconds();
+    struct UploadTimer {
+        EarthRenderer &self;
+        double start;
+        ~UploadTimer() { self.last_upload_ms_ = (platform::monotonic_seconds() - start) * 1000.0; }
+    } upload_timer{*this, upload_stage_start};
+    ++tile_frame_;
+    for (size_t i = 0; i < tile_pool_pending_.size();) {
+        if (static_cast<int>(tile_pool_pending_[i].second) <= static_cast<int>(tile_frame_)) {
+            tile_pool_free_.push_back(tile_pool_pending_[i].first);
+            tile_pool_pending_[i] = tile_pool_pending_.back();
+            tile_pool_pending_.pop_back();
+        } else {
+            ++i;
+        }
+    }
     diag::ProfileScope scope("pump_uploads_inner");
     scope.set_detail("budget=%.4f queue=%zu", budget_seconds, upload_queue_.size());
     const double start = platform::monotonic_seconds();
@@ -1557,11 +1684,32 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             diag::ProfileScope item_scope("tile_texture");
             item_scope.set_detail("token=%llu %dx%d", static_cast<unsigned long long>(item.token),
                                   item.width, item.height);
-            slot.texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+            slot.tex_id = acquire_tile_texture(item.token, item.width, item.height,
+                                              slot.pool_index);
+            if (slot.tex_id != 0) {
+                glBindTexture(GL_TEXTURE_2D, slot.tex_id);
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, item.width, item.height, GL_RGBA,
+                                GL_UNSIGNED_BYTE, item.pixels.data());
+                glBindTexture(GL_TEXTURE_2D, 0);
+            } else if (item.width != kTileSize || item.height != kTileSize) {
+                // Odd size (never seen from the pack or Esri): one texture.
+                Texture2D texture;
+                texture.create_rgba(item.width, item.height, item.pixels.data(), false);
+                slot.tex_id = texture.id;
+                texture.id = 0;   // ownership moves to the slot
+            } else {
+                // Pool dry: put the tile back and try next frame.  Creating a
+                // texture here is exactly the churn that killed the driver.
+                upload_queue_.push_front(std::move(item));
+                queued_set_.insert(upload_queue_.front().token);
+                ++pool_starved_;
+                break;
+            }
         }
         const double upload_ms = (platform::monotonic_seconds() - t_upload) * 1000.0;
-        diag::upload(upload_ms, upload_queue_.size());
-        if (slot.texture.id == 0) {
+    diag::upload(upload_ms, upload_queue_.size());
+        if (slot.tex_id == 0) {
             // A failed create used to enter tiles_ with id 0, and the tile
             // shader sampled the default texture: an opaque black square.
             failed_[item.token] = platform::monotonic_seconds() + 2.0;
@@ -1572,7 +1720,13 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             diag::pause();
         }
         slot.last_used = platform::monotonic_seconds();
-        tiles_[item.token] = std::move(slot);
+        const auto existing = tiles_.find(item.token);
+        if (existing != tiles_.end()) {
+            release_tile_texture(existing->second);
+            existing->second = slot;
+        } else {
+            tiles_.emplace(item.token, slot);
+        }
         ++uploaded;
         if (platform::monotonic_seconds() - start >= budget_seconds) break;
     }
@@ -1603,6 +1757,7 @@ void EarthRenderer::trim_cache(double now) {
     for (auto it = tiles_.begin(); it != tiles_.end();) {
         if (visible_set_.find(it->first) == visible_set_.end() &&
             now - it->second.last_used > 60.0) {
+            release_tile_texture(it->second);
             it = tiles_.erase(it);
         } else {
             ++it;
@@ -1718,7 +1873,7 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         tile_shader_.set_vec3("uDeepColor", 0.05f, 0.16f, 0.30f);
         tile_shader_.set_float("uFlatMap", basemap_ == 1 ? 1.0f : 0.0f);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, found->second.texture.id);
+        glBindTexture(GL_TEXTURE_2D, found->second.tex_id);
         if (overlay) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1856,8 +2011,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uRainAlphaWet", RainScale::kRainAlphaWet);
     weather_shader_.set_float("uRainMaxRate", 40.0f);
     weather_shader_.set_float("uCloudMaxAlpha", kCloudMaxAlpha);
-    weather_shader_.set_vec2("uDataSize", static_cast<float>(weather_tex_.width),
-                             static_cast<float>(weather_tex_.height));
+    weather_shader_.set_vec2("uDataSize", static_cast<float>(weather_tex_[weather_tex_cur_].width),
+                             static_cast<float>(weather_tex_[weather_tex_cur_].height));
     glActiveTexture(GL_TEXTURE0 + 8);
     glBindTexture(GL_TEXTURE_2D, rain_lut_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 9);
@@ -1969,7 +2124,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
     weather_shader_.set_float("uTime", static_cast<float>(sky.unix_time));
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, weather_tex_.id);
+    glBindTexture(GL_TEXTURE_2D, weather_tex_[weather_tex_cur_].id);
     glActiveTexture(GL_TEXTURE0 + 1);
     glBindTexture(GL_TEXTURE_2D, ocean_.id);
     // Observed rain can arrive two ways: the worker's rate frame, or NASA's
@@ -2071,7 +2226,9 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // run.  Drawing the coarse grid here was what made the contours step at
     // every 1 degree cell and what put the labels - which were always snapped
     // against the fine field - off the line that was actually drawn.
-    if (layer == 2 && pressure_hi_res_ && global_pressure_tex_.id != 0) {
+    Texture2D &pressure_tex = global_pressure_tex_[pressure_tex_cur_];
+    Texture2D &temp_tex = global_temp_tex_[temp_tex_cur_];
+    if (layer == 2 && pressure_hi_res_ && pressure_tex.id != 0) {
         // 80 % transparent dark screen: it takes the basemap down so the fill
         // colours and the isobars read at a glance.
         weather_shader_.set_float("uScrim", 1.0f);
@@ -2084,31 +2241,31 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         weather_shader_.set_float("uScrim", 0.0f);
         weather_shader_.set_float("uScrimAlpha", 0.0f);
         weather_shader_.set_int("uPressureTex", 14);
-        weather_shader_.set_vec2("uPressureSize", static_cast<float>(global_pressure_tex_.width),
-                                 static_cast<float>(global_pressure_tex_.height));
+        weather_shader_.set_vec2("uPressureSize", static_cast<float>(pressure_tex.width),
+                                 static_cast<float>(pressure_tex.height));
         weather_shader_.set_float("uPressureLayer", 1.0f);
         static double last_log = 0.0;
         const double t_now = platform::monotonic_seconds();
         if (t_now - last_log > 5.0) {
             last_log = t_now;
             std::fprintf(stderr, "[pressure] draw tex=%u h=%.0f\n",
-                         global_pressure_tex_.id, camera.height);
+                         pressure_tex.id, camera.height);
         }
         // Contour interval follows the zoom: 12 hPa from orbit, 8 continental,
         // 4 close in and 2 at city scale, so the lines thin out as you pull back.
         weather_shader_.set_float("uContourStep", iso_step_global);
         weather_shader_.set_float("uOpacity", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 14);
-        glBindTexture(GL_TEXTURE_2D, global_pressure_tex_.id);
+        glBindTexture(GL_TEXTURE_2D, pressure_tex.id);
         sphere_.draw();
         weather_shader_.set_float("uPressureLayer", 0.0f);
-    } else if (layer == 0 && global_temp_tex_.id != 0) {
+    } else if (layer == 0 && temp_tex.id != 0) {
         weather_shader_.set_int("uTempTex", 11);
-        weather_shader_.set_vec2("uTempSize", static_cast<float>(global_temp_tex_.width),
-                                 static_cast<float>(global_temp_tex_.height));
+        weather_shader_.set_vec2("uTempSize", static_cast<float>(temp_tex.width),
+                                 static_cast<float>(temp_tex.height));
         weather_shader_.set_float("uTempLayer", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 11);
-        glBindTexture(GL_TEXTURE_2D, global_temp_tex_.id);
+        glBindTexture(GL_TEXTURE_2D, temp_tex.id);
         sphere_.draw();
         weather_shader_.set_float("uTempLayer", 0.0f);
     } else if (layer != 1 || !observed_rain) {
@@ -2150,8 +2307,8 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_float("uRainAlphaWet", RainScale::kRainAlphaWet);
     weather_shader_.set_float("uRainMaxRate", 40.0f);
     weather_shader_.set_float("uCloudMaxAlpha", kCloudMaxAlpha);
-    weather_shader_.set_vec2("uDataSize", static_cast<float>(weather_tex_.width),
-                             static_cast<float>(weather_tex_.height));
+    weather_shader_.set_vec2("uDataSize", static_cast<float>(weather_tex_[weather_tex_cur_].width),
+                             static_cast<float>(weather_tex_[weather_tex_cur_].height));
     glActiveTexture(GL_TEXTURE0 + 8);
     glBindTexture(GL_TEXTURE_2D, rain_lut_tex_.id);
     glActiveTexture(GL_TEXTURE0 + 9);

@@ -55,6 +55,14 @@ struct Framebuffer {
     void release();
 };
 
+// Frees the textures release() put aside, once the frames that could still
+// reference them have been drawn.  Call once per frame.
+void flush_deferred_deletes();
+// Put a raw texture id on the same deferred list (used by the tile pool).
+void defer_delete(GLuint id);
+// Texture names requested this session (diagnostics).
+int textures_created();
+
 Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb = false);
 bool write_png(const std::string &path, int width, int height, const void *rgba);
 

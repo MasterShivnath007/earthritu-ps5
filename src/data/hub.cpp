@@ -800,38 +800,40 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::GisCloud:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    earth.set_cloud_image(std::move(result.pixels), result.width, result.height);
+                    deferred_images_.push_back({PendingImage::Cloud, std::move(result.pixels),
+                                                result.width, result.height});
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudWest:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    earth.set_cloud_image_west(std::move(result.pixels), result.width, result.height);
+                    deferred_images_.push_back({PendingImage::West, std::move(result.pixels),
+                                                result.width, result.height});
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudIodc:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    earth.set_cloud_image_iodc(std::move(result.pixels), result.width,
-                                               result.height);
+                    deferred_images_.push_back({PendingImage::Iodc, std::move(result.pixels),
+                                                result.width, result.height});
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudMeteosat:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    earth.set_cloud_image_meteosat(std::move(result.pixels), result.width,
-                                                   result.height);
+                    deferred_images_.push_back({PendingImage::Meteosat, std::move(result.pixels),
+                                                result.width, result.height});
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudHimawari:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    earth.set_cloud_image_himawari(std::move(result.pixels), result.width,
-                                                   result.height);
+                    deferred_images_.push_back({PendingImage::Himawari, std::move(result.pixels),
+                                                result.width, result.height});
                     status_.gis_updated = now;
                 }
                 break;
@@ -1450,11 +1452,14 @@ void DataHub::apply_lattice(const WeatherLattice &lattice, double now) {
 }
 
 void DataHub::finish_grid(double now) {
+    diag::event("grid finish begin");
     for (int chunk = 0; chunk < WeatherGrid::kChunks; ++chunk) grid_.mark_chunk(chunk);
     // Smooth before the ranges are measured, so the legend, the contours and the
     // H/L values all see the same field.
     grid_.smooth_pressure();
+    diag::event("grid smooth done");
     grid_.finalize();
+    diag::eventf("grid finalize done valid=%d", grid_.valid ? 1 : 0);
     if (!grid_.valid) return;
     grid_.updated_unix = now;
     status_.weather_live = true;
@@ -1462,7 +1467,9 @@ void DataHub::finish_grid(double now) {
     status_.weather_error.clear();
     status_.weather_loading = false;
     weather_fetched_at_ = now;
+    diag::event("grid cache write begin");
     save_weather_cache();
+    diag::event("grid finish done");
 }
 
 // ---------------------------------------------------------------------------
@@ -1722,6 +1729,31 @@ void DataHub::load_cached_pressure(gfx::EarthRenderer &earth) {
     std::fprintf(stderr, "[pressure] cached 0.25 deg field adopted (%.0f min old)\n", age / 60.0);
     (void)w;
     (void)h;
+}
+
+// One satellite frame per frame.  The first of each kind is applied at once
+// (there is nothing on screen yet); later ones wait for a quiet frame.
+void DataHub::apply_deferred_image(gfx::EarthRenderer &earth) {
+    if (deferred_images_.empty()) return;
+    DeferredImage img = std::move(deferred_images_.front());
+    deferred_images_.pop_front();
+    switch (img.kind) {
+        case PendingImage::Cloud:
+            earth.set_cloud_image(std::move(img.pixels), img.width, img.height);
+            break;
+        case PendingImage::West:
+            earth.set_cloud_image_west(std::move(img.pixels), img.width, img.height);
+            break;
+        case PendingImage::Iodc:
+            earth.set_cloud_image_iodc(std::move(img.pixels), img.width, img.height);
+            break;
+        case PendingImage::Meteosat:
+            earth.set_cloud_image_meteosat(std::move(img.pixels), img.width, img.height);
+            break;
+        case PendingImage::Himawari:
+            earth.set_cloud_image_himawari(std::move(img.pixels), img.width, img.height);
+            break;
+    }
 }
 
 void DataHub::handle_weather_point(FetchResult &result) {
@@ -2036,6 +2068,7 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     net_.set_online(online);
     schedule_gis(now, online);
     drain_network(now, earth);
+    apply_deferred_image(earth);
     if (!weather_cache_loaded_) {
         weather_cache_loaded_ = true;
         load_weather_cache(earth, camera);

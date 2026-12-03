@@ -53,7 +53,7 @@ Singapore	Singapore		SG	1.294979	103.853875	5183700	1
 Luanda	Angola	Luanda	AO	-8.83634	13.232481	5172900	1
 Baghdad	Iraq	Baghdad	IQ	33.340594	44.391923	5054000	1
 Barcelona	Spain	Cataluña	ES	41.385245	2.181425	4920000	1
-Haora	India	West Bengal	IN	22.58039	88.329947	4841638	0
+Howrah	India	West Bengal	IN	22.58039	88.329947	4841638	0
 Dallas	United States of America	Texas	US	32.82197	-96.841963	4798000	0
 Shenyeng	China	Liaoning	CN	41.806925	123.448028	4787000	1
 Khartoum	Sudan	Khartoum	SD	15.590024	32.532233	4754000	1
@@ -294,7 +294,7 @@ Luzhou	China	Sichuan	CN	28.881926	105.378071	1537000	0
 Perth	Australia	Western Australia	AU	-31.953069	115.838053	1532000	1
 Toluca	Mexico	México	MX	19.332328	-99.671945	1531000	1
 Leeds	United Kingdom	West Yorkshire	GB	53.831953	-1.581963	1529000	0
-Vishakhapatnam	India	Andhra Pradesh	IN	17.731961	83.303036	1529000	0
+Visakhapatnam	India	Andhra Pradesh	IN	17.731961	83.303036	1529000	0
 Kōbe	Japan	Hyogo	JP	34.679988	135.169982	1528478	1
 Multan	Pakistan	Punjab	PK	30.201923	71.453062	1522000	0
 Kochi	India	Kerala	IN	10.016953	76.22197	1519000	0
@@ -760,7 +760,7 @@ Kumamoto	Japan	Kumamoto	JP	32.800929	130.700642	718232	1
 Lianyungang	China	Jiangsu	CN	34.600432	119.170028	715600	0
 Acapulco	Mexico	Guerrero	MX	16.849991	-99.915979	715584	0
 Kandahar	Afghanistan	Kandahar	AF	31.61002	65.694946	715542	1
-Dehra Dun	India	Uttaranchal	IN	30.320409	78.050006	714223	1
+Dehradun	India	Uttaranchal	IN	30.320409	78.050006	714223	1
 Jeonju	South Korea	Jeollabuk-do	KR	35.831416	127.140394	711424	1
 Samarkand	Uzbekistan	Samarkand	UZ	39.670019	66.944999	708000	1
 Qingyuan	China	Guangdong	CN	23.7004	113.030093	706717	0
@@ -825,7 +825,7 @@ Izhevsk	Russia	Udmurt	RU	56.85003	53.230022	631038	1
 Pasadena	United States of America	Texas	US	29.660863	-95.147743	628492	0
 Zhuozhou	China	Beijing	CN	39.540053	115.789976	628000	0
 San Mateo	United States of America	California	US	37.556918	-122.313062	626406	0
-Raurkela	India	Orissa	IN	22.230412	84.829954	625831	0
+Rourkela	India	Orissa	IN	22.230412	84.829954	625831	0
 Québec	Canada	Québec	CA	46.839969	-71.24561	624177	1
 Poznań	Poland	Greater Poland	PL	52.405753	16.89994	623997	1
 Bur Said	Egypt	Bur Sa`id	EG	31.25999	32.290008	623864	1
@@ -3225,7 +3225,7 @@ Maizuru	Japan	Kyoto	JP	35.450406	135.333331	92465	0
 Villa María	Argentina	Córdoba	AR	-32.410026	-63.260025	92453	0
 Santiago de Compostela	Spain	Galicia	ES	42.882898	-8.541091	92430	1
 Itaituba	Brazil	Pará	BR	-4.258617	-55.925021	92308	0
-Dhangarhi	Nepal	Achham	NP	28.694997	80.593003	92294	1
+Dhangadhi	Nepal	Achham	NP	28.694997	80.593003	92294	1
 Tubarão	Brazil	Santa Catarina	BR	-28.480033	-49.020016	92275	0
 Calais	France	Nord-Pas-de-Calais	FR	50.950416	1.833314	92201	0
 Ciudad Guzman	Mexico	Jalisco	MX	19.710411	-103.46	92161	0
@@ -3794,7 +3794,7 @@ Binga	Congo (Kinshasa)	Cquateur	CD	2.383406	20.419983	64639	0
 Houma	United States of America	Louisiana	US	29.595931	-90.719486	64592	0
 Puerto Madryn	Argentina	Chubut	AR	-42.770013	-65.04002	64555	0
 Parintins	Brazil	Amazonas	BR	-2.610036	-56.74001	64428	0
-Nepalganj	Nepal	Banke	NP	28.050341	81.616661	64400	1
+Nepalgunj	Nepal	Banke	NP	28.050341	81.616661	64400	1
 Tikhoretsk	Russia	Krasnodar	RU	45.853104	40.137746	64387	0
 Port Charlotte	United States of America	Florida	US	27.000043	-82.105697	64279	0
 Taloqan	Afghanistan	Takhar	AF	36.729999	69.540004	64256	1

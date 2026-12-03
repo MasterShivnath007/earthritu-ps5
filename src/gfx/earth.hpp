@@ -32,6 +32,8 @@ struct TileStats {
     int pending = 0;
     int visible = 0;
     int zoom = 0;
+    int level = 0;
+    std::size_t queue = 0;
 };
 
 class EarthRenderer {
@@ -101,6 +103,11 @@ public:
     // A request the network refused: forget it so the next frame asks again.
     void abandon_tile(uint64_t token);
     TileStats tile_stats() const { return stats_; }
+    // Last frame's tile work, for the stall recorder.
+    double last_prepare_ms() const { return last_prepare_ms_; }
+    double last_upload_ms() const { return last_upload_ms_; }
+    double last_upload_max_ms() const { return last_upload_max_ms_; }
+    int last_uploads() const { return last_uploads_; }
     void trim_cache(double now);
     // Uploads at most a few milliseconds' worth of queued tiles.
     void pump_uploads(double budget_seconds);
@@ -113,7 +120,13 @@ public:
 private:
     bool line_mesh_ready() const;
     struct TileSlot {
-        Texture2D texture;   // one texture per tile: the proven-stable path
+        // One texture per tile, as the frozen design requires - but the texture
+        // object itself is recycled from a fixed pool.  Creating a texture per
+        // tile made the console driver lay out a new surface each time: 80-90 ms
+        // routinely and 8.6 s in the worst frame of one trace, all inside a
+        // single pump_uploads call.
+        GLuint tex_id = 0;
+        int pool_index = -1;   // >= 0: owned by tile_pool_, never deleted here
         double last_used = 0;
     };
     struct TileNode {
@@ -159,7 +172,18 @@ private:
     Texture2D night_;
     Texture2D clouds_;
     Texture2D ocean_;
-    Texture2D weather_tex_;
+    // Fields that are refreshed while the app runs are double buffered: the new
+    // pixels go into the texture the last drawn frame did NOT sample, and the
+    // buffers are swapped when the upload is complete.  Writing into a texture
+    // the GPU still had queued is what the glFinish calls around these updates
+    // were guarding - at the cost of a 0.5-1.7 s freeze on every refresh, and
+    // still with a crash reported minutes later.
+    Texture2D weather_tex_[2];
+    Texture2D global_temp_tex_[2];
+    Texture2D global_pressure_tex_[2];
+    int weather_tex_cur_ = 0;
+    int temp_tex_cur_ = 0;
+    int pressure_tex_cur_ = 0;
     Texture2D weather_cloud_tex_;
     Texture2D pressure_lut_tex_;
     Texture2D temp_lut_tex_;
@@ -171,8 +195,6 @@ private:
     Texture2D gis_cloud_iodc_tex_;
     Texture2D global_cloud_tex_;
     Texture2D global_rain_tex_;
-    Texture2D global_temp_tex_;
-    Texture2D global_pressure_tex_;
     bool pressure_hi_res_ = false;
     int pressure_precision_ = 0;   // 0 unprobed, 16 unorm, 15 half float, 8 byte
     Texture2D coast_sdf_tex_;
@@ -203,6 +225,25 @@ private:
     std::unordered_set<uint64_t> queued_set_;
     std::unordered_map<uint64_t, Pending> pending_;
     std::unordered_map<uint64_t, double> failed_;
+    // Fixed pool of 256x256 RGBA tile textures, recycled through a free list.
+    // The pool bounds how many surfaces the driver ever has to lay out.
+    std::vector<Texture2D> tile_pool_;
+    std::vector<int> tile_pool_free_;
+    std::vector<std::pair<int, unsigned>> tile_pool_pending_;   // index, frame to free
+    unsigned tile_frame_ = 0;
+    // Diagnostics: how often the pool ran dry and how many tile textures exist.
+    int pool_starved_ = 0;
+    double last_prepare_ms_ = 0, last_upload_ms_ = 0, last_upload_max_ms_ = 0;
+    int last_uploads_ = 0;
+public:
+    int tile_pool_starved() const { return pool_starved_; }
+    int tile_pool_size() const { return static_cast<int>(tile_pool_.size()); }
+private:
+    int tile_textures_live_ = 0;
+    GLuint acquire_tile_texture(uint64_t token, int w, int h, int &pool_index);
+    void release_tile_texture(TileSlot &slot);
+    void drop_tile(uint64_t key);
+
     std::vector<TileNode> visible_nodes_;
     std::unordered_set<uint64_t> visible_set_;
     TileStats stats_{};

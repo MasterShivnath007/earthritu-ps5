@@ -262,6 +262,20 @@ private:
     // Screen boxes claimed by city, region, water and country labels this frame:
     // the isobar labels stay out of them.
     std::vector<gfx::Rect> place_boxes_;
+
+public:
+    // Last frame's stage breakdown, for the stall recorder.
+    struct FrameStats {
+        double pre_ms = 0, post_ms = 0, sky_ms = 0, earth_ms = 0, composite_ms = 0, ui_ms = 0;
+        double hub_drain_ms = 0, hub_sched_ms = 0, sats_ms = 0, hub_prepare_ms = 0;
+        double tiles_prepare_ms = 0, tiles_upload_ms = 0, upload_max_ms = 0;
+        int tiles = 0, visible = 0, uploads = 0, level = 0;
+        std::size_t queue = 0;
+    };
+    const FrameStats &frame_stats() const { return frame_stats_; }
+
+private:
+    FrameStats frame_stats_;
     double boot_elapsed_ = 0.0;
     double idle_seconds_ = 0.0;
     double last_save_ = 0.0;

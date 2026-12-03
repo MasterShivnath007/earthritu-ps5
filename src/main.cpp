@@ -192,7 +192,7 @@ int main(int argc, char **argv) {
     // several megabytes that must not live on the main thread stack.
     const std::string trace_dir = nimbus::platform::data_dir();
     nimbus::diag::start(trace_dir + "/nimbus-trace.log", trace_dir + "/crash.log");
-    nimbus::diag::event("app init begin 01.000.020 Beta16");
+    nimbus::diag::event("app init begin 01.000.020 Beta25");
     auto app = std::make_unique<nimbus::App>();
     const double app_t0 = nimbus::platform::monotonic_seconds();
     if (!app->init(options)) {
@@ -201,7 +201,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     nimbus::diag::event("app init done");
-    std::fprintf(stderr, "[app] EarthRitu 01.000.020 Beta16\n");
+    std::fprintf(stderr, "[app] EarthRitu 01.000.020 Beta25\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;
@@ -214,6 +214,7 @@ int main(int argc, char **argv) {
         const double dt = std::min(0.1, std::max(0.0, now - previous));
         previous = now;
         const double frame_start = nimbus::platform::monotonic_seconds();
+        nimbus::diag::mark("update");
         {
             nimbus::diag::ProfileScope update_scope("app_update");
             app->update(input, dt);
@@ -225,6 +226,7 @@ int main(int argc, char **argv) {
             app->render();
         }
         const double render_done = nimbus::platform::monotonic_seconds();
+        nimbus::diag::mark("present");
         {
             nimbus::diag::ProfileScope present_scope("present");
             nimbus::platform::present();
@@ -238,6 +240,28 @@ int main(int argc, char **argv) {
                             (render_done - update_done) * 1000.0,
                             (present_done - render_done) * 1000.0,
                             (frame_start - poll_start) * 1000.0);
+        // Full breakdown of this frame.  The recorder writes it out only when
+        // the frame was slow, so the stall log names the stage that ate the
+        // 500-2000 ms the user sees as a freeze.
+        {
+            const auto &fs = app->frame_stats();
+            const double total_ms = (present_done - frame_start) * 1000.0;
+            // Only when the frame was slow: a normal pan never writes a line.
+            if (total_ms >= 24.0 || (present_done - render_done) * 1000.0 >= 24.0 ||
+                fs.earth_ms >= 24.0 || fs.ui_ms >= 24.0 || fs.tiles_upload_ms >= 24.0) {
+                nimbus::diag::stallf(
+                    "slow total=%.0f upd=%.0f rnd=%.0f pres=%.0f pre=%.1f post=%.1f sky=%.1f "
+                    "earth=%.1f comp=%.1f ui=%.1f hub=%.1f/%.1f/%.1f/%.1f tiles=%.1f/%.1f "
+                    "| tiles=%d/%d up=%d umax=%.1f q=%zu lvl=%d tex=%d h=%.0fkm",
+                    total_ms, (update_done - frame_start) * 1000.0,
+                    (render_done - update_done) * 1000.0, (present_done - render_done) * 1000.0,
+                    fs.pre_ms, fs.post_ms, fs.sky_ms, fs.earth_ms, fs.composite_ms, fs.ui_ms,
+                    fs.hub_drain_ms, fs.hub_sched_ms, fs.sats_ms, fs.hub_prepare_ms,
+                    fs.tiles_prepare_ms, fs.tiles_upload_ms, fs.tiles, fs.visible, fs.uploads,
+                    fs.upload_max_ms, fs.queue, fs.level, nimbus::gfx::textures_created(),
+                    app->camera_height() / 1000.0);
+            }
+        }
         poll_start = present_done;
     }
     nimbus::diag::stop();

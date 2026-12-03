@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <deque>
 #include <vector>
 
 #include "app/astro.hpp"
@@ -148,6 +149,11 @@ public:
     // lines the shader actually draws (the shader reads the same values through
     // pressure_bicubic).
     const std::vector<float> &gfs_pressure_values() const { return gfs_pressure_values_; }
+    // Last update()'s stage timings, for the stall recorder.
+    double last_drain_ms() const { return last_drain_ms_; }
+    double last_schedule_ms() const { return last_schedule_ms_; }
+    double last_satellites_ms() const { return last_satellites_ms_; }
+    double last_prepare_ms() const { return last_prepare_ms_; }
     // Bumped whenever the field is replaced, so the label anchors rebuild when
     // the 0.25 degree field lands after the coarse grid.
     int gfs_pressure_generation() const { return gfs_pressure_gen_; }
@@ -254,6 +260,18 @@ private:
     int gfs_pressure_inflight_ = 0;
     std::vector<float> gfs_pressure_values_;  // 1440x720 hPa values the shader samples
     int gfs_pressure_gen_ = 0;
+    // Satellite cloud frames wait their turn: six of them land in one drain and
+    // uploading ten megabytes of textures in a single frame is what trapped the
+    // driver right after the grid texture step.
+    enum class PendingImage { Cloud, West, Iodc, Meteosat, Himawari };
+    struct DeferredImage {
+        PendingImage kind;
+        std::vector<uint8_t> pixels;
+        int width = 0, height = 0;
+    };
+    std::deque<DeferredImage> deferred_images_;
+    void apply_deferred_image(gfx::EarthRenderer &earth);
+    double last_drain_ms_ = 0, last_schedule_ms_ = 0, last_satellites_ms_ = 0, last_prepare_ms_ = 0;
     void apply_pressure_field(const std::vector<float> &pressure, gfx::EarthRenderer &earth);
     double gfs_next_ = 0;
     double gis_next_ = 0;

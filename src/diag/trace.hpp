@@ -43,6 +43,27 @@ private:
 };
 
 void frame(double update_ms, double render_ms, double present_ms, double poll_ms);
+
+// Where the frame is right now.  Cheap (two relaxed stores); the watchdog in
+// the recorder thread uses it to name the stage a freeze is stuck in, which is
+// the only way to see inside a frame that never returns.
+void mark(const char *stage);
+
+// Everything about one frame.  Written to the stall log when the frame is slow,
+// so a freeze leaves a line naming the stage that ate the time.
+struct FrameReport {
+    double total_ms = 0, update_ms = 0, render_ms = 0, present_ms = 0, poll_ms = 0;
+    double hub_drain_ms = 0, hub_sched_ms = 0, sats_ms = 0, hub_prepare_ms = 0;
+    double tiles_prepare_ms = 0, tiles_upload_ms = 0, upload_max_ms = 0;
+    double pre_ms = 0, post_ms = 0, sky_ms = 0, earth_ms = 0, composite_ms = 0, ui_ms = 0;
+    int tiles = 0, visible = 0, uploads = 0, level = 0, textures = 0;
+    std::size_t queue = 0;
+    double height_km = 0;
+};
+void frame_report(const FrameReport &report);
+// A stall line written straight from the frame loop; the compiler checks the
+// format against the arguments, so the fields can never drift.
+void stallf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void render_breakdown(double post_ms, double sky_ms, double earth_ms, double composite_ms,
                       double ui_ms);
 void upload(double ms, std::size_t queue_depth);

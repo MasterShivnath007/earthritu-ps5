@@ -98,14 +98,51 @@ GLint Shader::uniform(const char *name) {
     return location;
 }
 
-void Shader::set_int(const char *name, int value) { glUniform1i(uniform(name), value); }
-void Shader::set_float(const char *name, float value) { glUniform1f(uniform(name), value); }
-void Shader::set_vec2(const char *name, float x, float y) { glUniform2f(uniform(name), x, y); }
+void Shader::set_int(const char *name, int value) {
+    const GLint loc = uniform(name);
+    Cached &c = values_[loc];
+    if (c.count == 1 && c.v[0] == static_cast<float>(value)) return;
+    c.count = 1;
+    c.v[0] = static_cast<float>(value);
+    glUniform1i(loc, value);
+}
+void Shader::set_float(const char *name, float value) {
+    const GLint loc = uniform(name);
+    Cached &c = values_[loc];
+    if (c.count == 1 && c.v[0] == value) return;
+    c.count = 1;
+    c.v[0] = value;
+    glUniform1f(loc, value);
+}
+void Shader::set_vec2(const char *name, float x, float y) {
+    const GLint loc = uniform(name);
+    Cached &c = values_[loc];
+    if (c.count == 2 && c.v[0] == x && c.v[1] == y) return;
+    c.count = 2;
+    c.v[0] = x;
+    c.v[1] = y;
+    glUniform2f(loc, x, y);
+}
 void Shader::set_vec3(const char *name, float x, float y, float z) {
-    glUniform3f(uniform(name), x, y, z);
+    const GLint loc = uniform(name);
+    Cached &c = values_[loc];
+    if (c.count == 3 && c.v[0] == x && c.v[1] == y && c.v[2] == z) return;
+    c.count = 3;
+    c.v[0] = x;
+    c.v[1] = y;
+    c.v[2] = z;
+    glUniform3f(loc, x, y, z);
 }
 void Shader::set_vec4(const char *name, float x, float y, float z, float w) {
-    glUniform4f(uniform(name), x, y, z, w);
+    const GLint loc = uniform(name);
+    Cached &c = values_[loc];
+    if (c.count == 4 && c.v[0] == x && c.v[1] == y && c.v[2] == z && c.v[3] == w) return;
+    c.count = 4;
+    c.v[0] = x;
+    c.v[1] = y;
+    c.v[2] = z;
+    c.v[3] = w;
+    glUniform4f(loc, x, y, z, w);
 }
 void Shader::set_vec2_array(const char *name, const float *values, int count) {
     if (program_ == 0 || count <= 0) return;

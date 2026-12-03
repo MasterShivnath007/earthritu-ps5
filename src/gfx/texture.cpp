@@ -1,7 +1,9 @@
 #include "gfx/texture.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <utility>
+#include <vector>
 
 #include "diag/trace.hpp"
 
@@ -11,6 +13,38 @@
 #include "stb_image_write.h"
 
 namespace nimbus::gfx {
+
+namespace {
+struct DeferredTexture {
+    GLuint id = 0;
+    int frames = 0;
+};
+// Main thread only, which is where every texture is created and released.
+std::vector<DeferredTexture> g_deferred;
+// How many texture names this session has asked the driver for.  The tile pool
+// means this should flatten out once the pool is full; if it keeps climbing,
+// something is creating textures behind our back.
+std::atomic<int> g_textures_created{0};
+}  // namespace
+
+int textures_created() { return g_textures_created.load(std::memory_order_relaxed); }
+
+void defer_delete(GLuint id) {
+    if (id) g_deferred.push_back({id, 3});
+}
+
+void flush_deferred_deletes() {
+    for (size_t i = 0; i < g_deferred.size();) {
+        if (--g_deferred[i].frames <= 0) {
+            GLuint id = g_deferred[i].id;
+            glDeleteTextures(1, &id);
+            g_deferred[i] = g_deferred.back();
+            g_deferred.pop_back();
+        } else {
+            ++i;
+        }
+    }
+}
 
 Texture2D::~Texture2D() { release(); }
 
@@ -37,14 +71,25 @@ void Texture2D::release() {
     if (id) {
         diag::ProfileScope scope("tex_release");
         scope.set_detail("id=%u %dx%d", id, width, height);
-        glDeleteTextures(1, &id);
+        // Defer: the console's GL layer did not survive deleting a texture the
+        // GPU still had queued (that is what the glFinish calls around the
+        // cloud/rain swaps were guarding), and a glFinish on every reload cost
+        // half a second.  Three frames is the depth of the swap chain, so the
+        // id is unreferenced by the time it is deleted.
+        defer_delete(id);
     }
     id = 0;
     width = height = 0;
 }
 
+
 bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
     diag::ProfileScope scope("tex_create_rgba");
+    g_textures_created.fetch_add(1, std::memory_order_relaxed);
+    // Drop anything left over from earlier calls: an error read after this one
+    // has to belong to this upload, or the log points at the wrong texture.
+    while (glGetError() != GL_NO_ERROR) {
+    }
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
@@ -53,6 +98,12 @@ bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
     glGenTextures(1, &id);
     glBindTexture(GL_TEXTURE_2D, id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    {
+        const GLenum create_err = glGetError();
+        if (create_err != GL_NO_ERROR) {
+            diag::eventf("tex create FAILED %dx%d err=%u id=%u", w, h, create_err, id);
+        }
+    }
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -68,6 +119,7 @@ bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
 
 bool Texture2D::create_r8(int w, int h, const void *pixels, bool mipmaps) {
     diag::ProfileScope scope("tex_create_r8");
+    g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
@@ -92,6 +144,7 @@ bool Texture2D::create_r8(int w, int h, const void *pixels, bool mipmaps) {
 
 bool Texture2D::create_r16(int w, int h, const void *pixels, bool mipmaps) {
     diag::ProfileScope scope("tex_create_r16");
+    g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
@@ -116,6 +169,7 @@ bool Texture2D::create_r16(int w, int h, const void *pixels, bool mipmaps) {
 
 bool Texture2D::create_rg16(int w, int h, const void *pixels, bool mipmaps) {
     diag::ProfileScope scope("tex_create_rg16");
+    g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
@@ -182,6 +236,7 @@ void Texture2D::update_r8_image(int w, int h, const void *pixels) {
 // one the driver accepted.
 bool Texture2D::create_r16f(int w, int h, const void *pixels, bool mipmaps) {
     diag::ProfileScope scope("tex_create_r16f");
+    g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
     release();
     width = w;
