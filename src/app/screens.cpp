@@ -519,9 +519,19 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     earth_.set_isobar_gaps(nullptr, nullptr, 0);
     pressure_screen_.clear();
     pressure_centres_screen_.clear();
-    if (settings_.weather_layer != 2 || label_fade_ < 0.01f) return;
+    if (settings_.weather_layer != 2 || label_fade_ < 0.01f) {
+        static int dbg = 0;
+        if (dbg++ < 2)
+            std::fprintf(stderr, "[lbl] exit A layer=%d fade=%.3f\n", settings_.weather_layer,
+                         static_cast<double>(label_fade_));
+        return;
+    }
     const WeatherGrid &g = earth_.weather_grid();
-    if (!g.valid) return;
+    if (!g.valid) {
+        static int dbg = 0;
+        if (dbg++ < 2) std::fprintf(stderr, "[lbl] exit B grid invalid\n");
+        return;
+    }
     // Isobars are drawn from the 0.25 degree GFS texture when it has arrived
     // (Catmull-Rom pass), otherwise from the 720x360 grid texture (bilinear
     // fallback).  The label sampler below models whichever pass is active.
@@ -536,6 +546,11 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
         static_cast<float>(kEarthRadius) + static_cast<float>(std::clamp(h * 0.0018, 3000.0, 12000.0));
     const float vw = ui_.virtual_width();
     const float vh = ui_.virtual_height();
+    // The first frames after a resize report a virtual width of 2: every label
+    // is then rejected by the margins, and a gap rect scaled by scene_w/vw would
+    // be a screen-sized hole.  Nothing valid can be placed before the UI knows
+    // its size.
+    if (vw < 64.0f || vh < 64.0f) return;
 
     // Catmull-Rom on the 1440x720 bytes the shader uploads - the same taps,
     // the same weights as pressure_bicubic, so an anchor snapped onto this
@@ -1178,6 +1193,13 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
             rots[gap_count * 2 + 1] = std::sin(angle);
             ++gap_count;
         }
+    }
+    {
+        static int dbg = 0;
+        if (dbg++ < 2)
+            std::fprintf(stderr, "[lbl] anchors=%zu drawn=%d vw=%.0f vh=%.0f scene=%dx%d\n",
+                         label_pts.size(), gap_count, static_cast<double>(vw),
+                         static_cast<double>(vh), scene_w, scene_h);
     }
     earth_.set_isobar_gaps(rects, rots, gap_count);
     if (std::getenv("NIMBUS_PERF")) {
