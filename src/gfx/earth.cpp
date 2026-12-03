@@ -1096,28 +1096,14 @@ void EarthRenderer::update_weather(const WeatherGrid &grid) {
     weather_valid_ = grid.valid;
     if (!weather_valid_) return;
     diag::event("grid texture build begin");
-    diag::eventf("grid update begin %dx%d", 720, 360);
     std::vector<uint8_t> pixels;
     grid.build_texture(pixels, 720, 360);
-    diag::event("grid texture build done");
-    // Both buffers exist from init, so a data refresh never creates a texture
-    // and samples it in the same frame.  Creating one here was the last thing
-    // the crash log ever recorded, three builds running.
-    if (weather_tex_[0].width == 0) weather_tex_[0].create_rgba(720, 360, pixels.data(), false);
-    if (weather_tex_[1].width == 0) weather_tex_[1].create_rgba(720, 360, pixels.data(), false);
-    const int back = 1 - weather_tex_cur_;
-    Texture2D &dst = weather_tex_[back];
-    dst.update_rgba(720, 360, pixels.data());
-    if (dst.id != 0) weather_tex_cur_ = back;   // next frame samples the new pixels
-    glBindTexture(GL_TEXTURE_2D, dst.id);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // No mip chain on the NPOT field.  It is updated every 15 minutes and
-    // linear minification is enough; this avoids the NPOT mipmap path that
-    // the 1440x720 temperature field did not survive.
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    const GLenum err = glGetError();
-    diag::eventf("grid tex id=%u err=%u", dst.id, err);
+    // Keep the bytes; the GL work happens at the start of the next draw.  Doing
+    // it here put a texture create + upload into the same frame as six satellite
+    // image uploads, and the driver trapped immediately afterwards every time.
+    pending_grid_pixels_ = std::move(pixels);
+    grid_tex_pending_ = true;
+    diag::event("grid texture queued");
     // The cloud texture is not built from this one-degree grid: it comes from
     // the same GFS field at the model's native 0.25 degrees (set_global_cloud),
     // so the layer keeps its detail when the camera moves in.
@@ -1971,6 +1957,17 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
 }
 
 void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
+    if (grid_tex_pending_ && !pending_grid_pixels_.empty()) {
+        grid_tex_pending_ = false;
+        const int back = 1 - weather_tex_cur_;
+        Texture2D &dst = weather_tex_[back];
+        if (dst.width == 0) dst.create_rgba(720, 360, pending_grid_pixels_.data(), false);
+        else dst.update_rgba(720, 360, pending_grid_pixels_.data());
+        if (dst.id != 0) weather_tex_cur_ = back;
+        pending_grid_pixels_.clear();
+        pending_grid_pixels_.shrink_to_fit();
+        diag::eventf("grid tex applied id=%u err=%u", dst.id, glGetError());
+    }
     diag::ProfileScope scope("draw_weather");
     // With no weather layer selected but wind switched on, the wind speed is
     // the field: the same terrain heatmap, read from the texture's alpha.

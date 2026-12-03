@@ -1657,13 +1657,17 @@ void App::render() {
             const int tex = gfx::textures_created();
             const int delta = last_tex < 0 ? 0 : tex - last_tex;
             last_tex = tex;
-            std::fprintf(stderr,
-                         "[watch] t=%.0fs tiles=%d/%d tex=%d(+%d) gpu=%.1fMB/%d pool=%d "
-                         "starved=%d fbo=%d\n",
-                         now, stats.loaded, stats.visible, tex, delta,
-                         nimbus::gfx::texture_bytes() / (1024.0 * 1024.0),
-                         nimbus::gfx::texture_count(), earth_.tile_pool_size(),
-                         earth_.tile_pool_starved(), nimbus::gfx::framebuffer_count());
+            char watch[220];
+            std::snprintf(watch, sizeof(watch),
+                          "[watch] t=%.0fs tiles=%d/%d tex=%d(+%d) gpu=%.1fMB/%d pool=%d "
+                          "starved=%d fbo=%d",
+                          now, stats.loaded, stats.visible, tex, delta,
+                          nimbus::gfx::texture_bytes() / (1024.0 * 1024.0),
+                          nimbus::gfx::texture_count(), earth_.tile_pool_size(),
+                          earth_.tile_pool_starved(), nimbus::gfx::framebuffer_count());
+            // stderr is discarded on the console; the trace file is the only log
+            // that survives, so the numbers go there.
+            diag::event(watch);
         }
     }
     if (std::getenv("NIMBUS_PERF")) {

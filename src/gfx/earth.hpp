@@ -195,6 +195,11 @@ private:
     Texture2D gis_cloud_iodc_tex_;
     Texture2D global_cloud_tex_;
     Texture2D global_rain_tex_;
+    // The grid texture is uploaded at the top of the next draw, never in the
+    // same frame as a burst of fetches: that burst is where the driver trapped,
+    // three builds running, always right after this upload.
+    std::vector<uint8_t> pending_grid_pixels_;
+    bool grid_tex_pending_ = false;
     bool pressure_hi_res_ = false;
     int pressure_precision_ = 0;   // 0 unprobed, 16 unorm, 15 half float, 8 byte
     Texture2D coast_sdf_tex_;
