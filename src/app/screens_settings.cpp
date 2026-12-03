@@ -44,7 +44,8 @@ TextStyle style(int font, float size, Color color, int align = 0) {
 const char *kSettingLabels[] = {
     "Home location", "Basemap", "Temperature", "Wind speed", "Distance",
     "Clock", "Default layer", "Wind streamlines", "Borders", "Clouds",
-    "City labels", "Auto orbit", "Screensaver", "Bloom", "Render quality",
+    "City labels", "Labels while panning", "Labels while zooming", "Auto orbit",
+    "Screensaver", "Bloom", "Render quality",
     "Performance overlay", "Data saver", "Refresh live data", "Controls & help",
     "Data sources",
 };
@@ -53,6 +54,8 @@ const char *kSettingDescriptions[] = {
     "Where every launch begins", "Bundled, or a tile source", "Celsius or Fahrenheit",
     "km/h or mph", "Kilometres or miles", "24-hour or 12-hour", "Weather on launch",
     "Animated 10 m flow", "Country outlines", "Real cloud layer", "Names and temperatures",
+    "Keep isobar and city labels on while panning",
+    "Keep isobar and city labels on while zooming",
     "Slow drift when idle", "Screensaver timeout", "Cinematic glow", "Resolution and effects",
     "Frame rate overlay", "Longer refresh intervals", "Reload weather now", "Controller map",
     "Credits and licenses",
@@ -60,7 +63,8 @@ const char *kSettingDescriptions[] = {
 
 const char *kSettingIcons[] = {
     "map-pin", "layers", "thermometer", "wind", "navigation", "clock", "gauge",
-    "wind", "globe", "cloud", "map-pin", "orbit", "moon", "sun", "sliders-horizontal",
+    "wind", "globe", "cloud", "map-pin", "map-pin", "map-pin", "orbit", "moon", "sun",
+    "sliders-horizontal",
     "activity", "radio", "refresh-cw", "info", "github",
 };
 }  // namespace
@@ -69,8 +73,8 @@ gfx::Rect App::settings_row_rect(int index) const {
     const float w = ui_.virtual_width();
     const float panel_w = std::min(w - 96.0f, 1240.0f);
     const float panel_x = (w - panel_w) * 0.5f;
-    const int row = std::clamp(index % 10, 0, 9);
-    return {panel_x + 18.0f, 264.0f + row * 62.0f, panel_w - 36.0f, 56.0f};
+    const int row = std::clamp(index % 11, 0, 10);
+    return {panel_x + 18.0f, 236.0f + row * 52.0f, panel_w - 36.0f, 50.0f};
 }
 
 void App::draw_settings_hud() {
@@ -114,7 +118,7 @@ void App::draw_settings_hud() {
         if (on) ui_.rounded_rect({tab_x, 136.0f, tab_w[page], 3.0f}, 1.5f, kAccent);
         add_hit({tab_x - 8, 98.0f, tab_w[page] + 16, 44.0f}, [this, page] {
             settings_page_ = page;
-            settings_focus_ = page * 10;
+            settings_focus_ = page * 11;
         });
         tab_x += tab_w[page] + 64.0f;
     }
@@ -128,8 +132,8 @@ void App::draw_settings_hud() {
         if (settings_flash_ > 0.01f) {
             ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
         }
-        const int first = settings_page_ * 10;
-        const int last = std::min(static_cast<int>(SetCount), first + 10);
+        const int first = settings_page_ * 11;
+        const int last = std::min(static_cast<int>(SetCount), first + 11);
         for (int i = first; i < last; ++i) {
             const Rect rect = settings_row_rect(i);
             const bool active = i == settings_focus_;
@@ -190,7 +194,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.000 Final", cx, panel_top + 504);
+                 "EarthRitu 01.100.001", cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -220,7 +224,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.000 Final · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.001 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -556,7 +560,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.000 Final (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.001 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));

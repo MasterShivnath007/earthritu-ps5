@@ -44,6 +44,8 @@ bool Settings::load(const std::string &data_dir) {
     bloom = json.get("bloom").as_bool(bloom);
     auto_rotate = json.get("auto_rotate").as_bool(auto_rotate);
     labels = json.get("labels").as_bool(labels);
+    labels_while_navigating = json.get("labels_while_navigating").as_bool(labels_while_navigating);
+    labels_while_zooming = json.get("labels_while_zooming").as_bool(labels_while_zooming);
     show_orbits = json.get("show_orbits").as_bool(show_orbits);
     // Older files stored whole minutes.
     ambient_seconds = json.get("ambient_seconds").as_int(
@@ -83,6 +85,8 @@ bool Settings::save(const std::string &data_dir) const {
     out += "  \"bloom\": "; out += bloom ? "true" : "false"; out += ",\n";
     out += "  \"auto_rotate\": "; out += auto_rotate ? "true" : "false"; out += ",\n";
     out += "  \"labels\": "; out += labels ? "true" : "false"; out += ",\n";
+    out += "  \"labels_while_navigating\": "; out += labels_while_navigating ? "true" : "false"; out += ",\n";
+    out += "  \"labels_while_zooming\": "; out += labels_while_zooming ? "true" : "false"; out += ",\n";
     out += "  \"show_orbits\": "; out += show_orbits ? "true" : "false"; out += ",\n";
     std::snprintf(buffer, sizeof(buffer), "  \"ambient_seconds\": %d,\n", ambient_seconds); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"basemap\": %d,\n", basemap); out += buffer;

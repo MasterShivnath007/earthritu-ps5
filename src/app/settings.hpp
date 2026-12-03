@@ -27,6 +27,8 @@ struct Settings {
     bool bloom = true;
     bool auto_rotate = true;
     bool labels = true;
+    bool labels_while_navigating = false;   // keep isobar/city labels on the map while panning
+    bool labels_while_zooming = false;      // ... and while zooming
     bool show_orbits = true;
     int ambient_seconds = 120;  // 0 = screensaver never starts
     int quality = 1;            // 0 performance, 1 balanced, 2 quality

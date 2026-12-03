@@ -293,13 +293,22 @@ void App::update(const platform::Input &input, double dt) {
             (now_ui - test_zoom_start) >= options_.test_zoom_delay &&
             (now_ui - test_zoom_start) <
                 options_.test_zoom_delay + options_.test_zoom_seconds;
+        // Labels hide only for the controls that actually move the camera:
+        // L stick (pan), R stick / L2 / R2 / wheel (zoom).  A press of any other
+        // button used to hide them too, which read as "labels vanish when I
+        // touch the pad".  Each group can also be told to keep the labels on.
+        const bool nav_activity = std::fabs(input.lx) > 0.08f || std::fabs(input.ly) > 0.08f ||
+                                  input.mouse_down || camera_.flying || test_zoom_moving;
+        const bool zoom_activity = std::fabs(input.rx) > 0.08f || std::fabs(input.ry) > 0.08f ||
+                                   input.l2 > 0.05f || input.r2 > 0.05f ||
+                                   std::fabs(input.wheel) > 0.01f;
+        const bool labels_blocked =
+            (nav_activity && !settings_.labels_while_navigating) ||
+            (zoom_activity && !settings_.labels_while_zooming);
         const bool interacting =
-            input.any_input || input.pressed || input.mouse_down || input.mouse_pressed ||
-            std::fabs(input.wheel) > 0.01f || std::fabs(input.lx) > 0.08f ||
-            std::fabs(input.ly) > 0.08f || std::fabs(input.rx) > 0.08f ||
-            std::fabs(input.ry) > 0.08f || input.l2 > 0.05f || input.r2 > 0.05f ||
-            camera_.flying || test_zoom_moving;
-        if (interacting) camera_still_since_ = now_ui;
+            labels_blocked || input.any_input || input.pressed ||
+            input.mouse_pressed || camera_.flying || test_zoom_moving;
+        if (labels_blocked) camera_still_since_ = now_ui;
         label_fade_ = static_cast<float>(
             std::clamp((now_ui - camera_still_since_ - 0.12) / 0.22, 0.0, 1.0));
         // P1 map loading pauses while the user is moving; the renderer keeps
@@ -1292,6 +1301,12 @@ void App::cycle_setting(SettingId id, int direction) {
         case SetBorders: settings_.borders = !settings_.borders; break;
         case SetClouds: settings_.clouds = !settings_.clouds; break;
         case SetLabels: settings_.labels = !settings_.labels; break;
+        case SetLabelsNavigating:
+            settings_.labels_while_navigating = !settings_.labels_while_navigating;
+            break;
+        case SetLabelsZooming:
+            settings_.labels_while_zooming = !settings_.labels_while_zooming;
+            break;
         case SetAutoRotate: settings_.auto_rotate = !settings_.auto_rotate; break;
         case SetAmbient: {
             static const int values[] = {0, 5, 15, 30, 60, 180, 300};
@@ -1369,6 +1384,8 @@ std::string App::setting_value(SettingId id) const {
         case SetBorders: return settings_.borders ? "On" : "Off";
         case SetClouds: return settings_.clouds ? "On" : "Off";
         case SetLabels: return settings_.labels ? "On" : "Off";
+        case SetLabelsNavigating: return settings_.labels_while_navigating ? "On" : "Off";
+        case SetLabelsZooming: return settings_.labels_while_zooming ? "On" : "Off";
         case SetAutoRotate: return settings_.auto_rotate ? "On" : "Off";
         case SetAmbient: {
             if (settings_.ambient_seconds <= 0) return "Never";
