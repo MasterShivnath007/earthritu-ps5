@@ -617,6 +617,7 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     // vertices.  This evaluates the value the way the fragment shader does at
     // the screen pixel a lat/lon projects to, so a Newton snap against it puts
     // the anchor on the line as it is actually drawn.
+    static int g_mesh_fallbacks = 0;
     auto raster_value = [&](float lat, float lon) -> float {
         const Vec3 p = latlon_to_unit(lat, lon) * weather_radius;
         float px = 0, py = 0;
@@ -673,18 +674,22 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
         if (bary(A, B, C, w0, w1, w2)) { t0 = &A; t1 = &B; t2 = &C; }
         else if (bary(A, C, D, w0, w1, w2)) { t0 = &A; t1 = &C; t2 = &D; }
         else {
-            // Outside both halves (only possible for a degenerate screen quad):
-            // take whichever triangle is closest and extrapolate from it.
-            float bw0 = 0, bw1 = 0, bw2 = 0;
-            bary(A, B, C, bw0, bw1, bw2);
-            const float miss_abc = std::min({bw0, bw1, bw2});
-            bary(A, C, D, w0, w1, w2);
-            const float miss_acd = std::min({w0, w1, w2});
-            if (miss_abc > miss_acd) {
+            // Outside both halves.  The two triangles share the A-C diagonal, and
+            // the rasteriser assigns each pixel by which SIDE of that diagonal it
+            // falls on (top-left rule).  "Closest miss" - the old fallback - can
+            // pick the wrong side and then extrapolate the UV from the wrong
+            // triangle, which is a large error far from the quad's vertices and
+            // grows toward the screen edges: exactly the label drift at 1800 km.
+            ++g_mesh_fallbacks;
+            const float acx = C.x - A.x, acy = C.y - A.y;
+            const float cross_b = acx * (B.y - A.y) - acy * (B.x - A.x);
+            const float side_p = acx * (py - A.y) - acy * (px - A.x);
+            if ((cross_b >= 0.0f) == (side_p >= 0.0f)) {
                 t0 = &A; t1 = &B; t2 = &C;
-                w0 = bw0; w1 = bw1; w2 = bw2;
+                bary(A, B, C, w0, w1, w2);
             } else {
                 t0 = &A; t1 = &C; t2 = &D;
+                bary(A, C, D, w0, w1, w2);
             }
         }
         const float u = w0 * t0->u + w1 * t1->u + w2 * t2->u;
@@ -1074,11 +1079,17 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
                         // line (that is this contour).  A single neighbour
                         // crossing the gap gets a stub cut out of it, which reads
                         // as a broken line beside the digits.
-                        for (int k = 0; k < 12 && clear; ++k) {
-                            const float du = (k % 3 - 1) * off_u;
-                            const float dv = ((k / 3) % 2 ? 1.0f : -1.0f) *
-                                             (k < 6 ? 0.55f : 1.0f) * off_v;
-                            if (std::fabs(field_at(dv, du) - m) > 0.55f * interval)
+                        // 7 x 5 over the whole gap rect, skipping only the centre
+                        // row (that is this contour).  The old 3 x 4 grid left
+                        // holes a neighbouring isobar could cross, and the gap
+                        // then cut a stub out of it - measured as a 26 px "leak"
+                        // beside the digits at 2504 km.
+                        for (int k = 0; k < 35 && clear; ++k) {
+                            const int iu = k % 7, iv = k / 7;   // iv 0..4
+                            if (iv == 2) continue;              // centre row: the line
+                            const float du = (static_cast<float>(iu) / 3.0f - 1.0f) * off_u;
+                            const float dv = (static_cast<float>(iv) / 2.0f - 1.0f) * off_v;
+                            if (std::fabs(field_at(dv, du) - m) > 0.42f * interval)
                                 clear = false;
                         }
                         if (!clear) { ++n_clear; ++n_march; continue; }
@@ -1215,13 +1226,17 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
                          static_cast<double>(vh), scene_w, scene_h);
     }
     {
-        static bool dumped = false;
-        if (!dumped && !label_pts.empty()) {
-            dumped = true;
-            diag::eventf("labels field: hi_res=%d values=%zu step=%.1f pmin=%.2f pmax=%.2f",
-                         hi_res ? 1 : 0, tex.size(), static_cast<double>(interval),
-                         static_cast<double>(g.pressure_min),
-                         static_cast<double>(g.pressure_max));
+        // Dump on every change of source, not once: the first build happens
+        // before the 0.25 degree field arrives, so a single dump said
+        // values=0 and told us nothing.
+        static int dumped_sig = -1;
+        const int sig = (hi_res ? 1 : 0) * 1000000 + static_cast<int>(tex.size() / 1000);
+        if (sig != dumped_sig && !label_pts.empty()) {
+            dumped_sig = sig;
+            diag::eventf("labels field: hi_res=%d values=%zu step=%.1f pmin=%.2f pmax=%.2f "
+                         "fallbacks=%d", hi_res ? 1 : 0, tex.size(),
+                         static_cast<double>(interval), static_cast<double>(g.pressure_min),
+                         static_cast<double>(g.pressure_max), g_mesh_fallbacks);
             for (size_t i = 0; i < label_pts.size() && i < 3; ++i) {
                 diag::eventf("label[%zu] lat=%.4f lon=%.4f v=%.1f chord=%.4f/%.4f",
                              i, static_cast<double>(label_pts[i].lat),
