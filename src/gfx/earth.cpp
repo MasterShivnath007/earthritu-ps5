@@ -2138,6 +2138,18 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     isobar_step_ = iso_step_global;
     weather_shader_.set_float("uContourStep", iso_step_global);
     weather_shader_.set_int("uIsobarLabelCount", isobar_gap_count_);
+    {
+        float minx = 0, miny = 0, maxx = 0, maxy = 0;
+        for (int i = 0; i < isobar_gap_count_; ++i) {
+            const float cx = isobar_gap_rect_[i * 4 + 0], cy = isobar_gap_rect_[i * 4 + 1];
+            const float hw = isobar_gap_rect_[i * 4 + 2], hh = isobar_gap_rect_[i * 4 + 3];
+            const float r = std::max(hw, hh);
+            if (i == 0) { minx = cx - r; maxx = cx + r; miny = cy - r; maxy = cy + r; }
+            minx = std::min(minx, cx - r); maxx = std::max(maxx, cx + r);
+            miny = std::min(miny, cy - r); maxy = std::max(maxy, cy + r);
+        }
+        weather_shader_.set_vec4("uIsobarLabelBounds", minx, miny, maxx, maxy);
+    }
     if (isobar_gap_count_ > 0) {
         weather_shader_.set_vec4_array("uIsobarLabelRect", isobar_gap_rect_, isobar_gap_count_);
         weather_shader_.set_vec2_array("uIsobarLabelRot", isobar_gap_rot_, isobar_gap_count_);

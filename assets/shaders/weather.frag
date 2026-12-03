@@ -52,6 +52,11 @@ uniform float uPressureLayer;
 // interrupted inside each rect, so the value reads as part of the line:
 // -------- 1016 -------- rather than a box sitting next to it.
 uniform int uIsobarLabelCount;
+// Bounding box of every label rect.  Almost every fragment is outside it, and
+// skipping the 48-iteration loop there is the difference between the pressure
+// layer costing milliseconds and costing the frame: at 4800x2700 the loop alone
+// was ~6 billion ALU ops per frame whenever a filter was on.
+uniform vec4 uIsobarLabelBounds;   // min x, min y, max x, max y
 uniform vec4 uIsobarLabelRect[48];   // cx, cy, half-width, half-height (scene px)
 uniform vec2 uIsobarLabelRot[48];    // cos(angle), sin(angle) of the text run
 uniform float uPressureDebug;   // 1 = paint the field magenta, for coverage tests
@@ -486,7 +491,9 @@ void main() {
         // converted to this framebuffer's pixel space with y flipped, and the
         // rotation is the text run's angle, so one rotated-rect test per
         // label is all the cost there is - at most 8 iterations.
-        if (uIsobarLabelCount > 0) {
+        if (uIsobarLabelCount > 0 &&
+            gl_FragCoord.x > uIsobarLabelBounds.x && gl_FragCoord.x < uIsobarLabelBounds.z &&
+            gl_FragCoord.y > uIsobarLabelBounds.y && gl_FragCoord.y < uIsobarLabelBounds.w) {
             vec2 lp = gl_FragCoord.xy;
             for (int li = 0; li < 48; ++li) {
                 if (li >= uIsobarLabelCount) break;

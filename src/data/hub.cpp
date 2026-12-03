@@ -1235,7 +1235,7 @@ void DataHub::apply_pressure_field(const std::vector<float> &pressure,
     // a +-0.75 cell moving average, which takes the ripple out and leaves every
     // 2-3 degree system exactly where it was.
     std::vector<float> tmp(static_cast<size_t>(w) * h);
-    for (int pass = 0; pass < 3; ++pass) {
+    for (int pass = 0; pass < 4; ++pass) {
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
                 const int xl = (x == 0) ? w - 1 : x - 1;

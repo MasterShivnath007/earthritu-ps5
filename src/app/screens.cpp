@@ -778,7 +778,7 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     static int cached_sector = -999;
     static int cached_generation = -1;
     static int cached_height = -1;
-    static double cached_lat = 1e9, cached_lon = 1e9;
+    static double cached_lat = 1e9, cached_lon = 1e9, cached_height_m = 0.0;
     // Anchor cache: rebuilt when the camera crosses a 7 x 10 degree cell, when
     // the zoom changes by ~40 %, when the interval changes, or when the 0.25
     // degree field replaces the coarse grid (which moves every contour).  The
@@ -823,14 +823,20 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     // until the set is rebuilt.  At high zoom a 7 x 10 degree cell is many
     // screens wide, which is why labels drifted off their contours when zoomed
     // in: rebuild as soon as the camera has travelled a fraction of the view.
+    // A zoom inside one height bucket still changes the on-screen scale by up
+    // to 40 %, which is enough to walk a label off its contour.  Rebuild on an
+    // 8 % height change as well.
+    const bool zoomed = cached_height_m > 0.0 &&
+                        std::fabs(camera_.height - cached_height_m) > cached_height_m * 0.08;
     const bool moved = cached_lat < 1e8 &&
                        (std::fabs(camera_.lat - cached_lat) > half_v * 0.12 ||
                         std::fabs(wrap_longitude(camera_.lon - cached_lon)) > half_h * 0.12);
     if (std::fabs(interval - cached_interval) > 0.01f || stamp != cached_stamp ||
         band != cached_band || sector != cached_sector || generation != cached_generation ||
-        height_key != cached_height || moved) {
+        height_key != cached_height || moved || zoomed) {
         cached_lat = camera_.lat;
         cached_lon = camera_.lon;
+        cached_height_m = camera_.height;
         cached_interval = interval;
         cached_stamp = stamp;
         cached_band = band;
