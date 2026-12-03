@@ -1170,6 +1170,7 @@ void DataHub::handle_gfs_field(FetchResult &result) {
             diag::event("gfs temp request");
         }
     }
+    if (gfs_pressure_inflight_ != 0) diag::event("gfs pressure request skipped: inflight");
     if (gfs_pressure_inflight_ == 0) {
         FetchRequest request_pressure;
         request_pressure.kind = FetchKind::WeatherGfsPressure;
@@ -1710,8 +1711,14 @@ void DataHub::load_cached_pressure(gfx::EarthRenderer &earth) {
         return;
     }
     const double age = std::max(0.0, platform::wall_seconds() - static_cast<double>(st.st_mtime));
-    if (age > 6.0 * 3600.0) {
+    // 6 h silently rejected the cached field on a warm start, so the pressure
+    // layer fell back to the coarse 1 degree grid for the whole session - the
+    // contours stepped and the labels (fitted to that same coarse field) drifted.
+    // MSLP is a synoptic field: a day-old analysis is still the right shape, and
+    // the live cycle replaces it when it lands.
+    if (age > 24.0 * 3600.0) {
         std::fclose(file);
+        diag::eventf("pressure cache too old (%.1f h), ignored", age / 3600.0);
         return;
     }
     std::vector<char> body(static_cast<size_t>(st.st_size));
