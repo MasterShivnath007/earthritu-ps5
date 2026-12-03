@@ -44,6 +44,36 @@ observed/model rain switchable with the D-pad, `Rain · Updated 45m ago` data
 line, rain in the house mm/h scale. Tags `v-01.000.015` / `stable-015`,
 release `releases/PPSA99060-01.000.015.zip`.
 
+
+## FINAL — 01.100.000 (2026-12-03)
+
+Tag `v-01.100.000`, branch `backup/01.100.000`, release
+`releases/PPSA99060-01.100.000.zip` (57 MB, sha256
+`b271004e625fe1931881cccfe3a9642597ae5c34e47876b8e9e5d573c24be3f0`), bundle
+`../01.100.000-20261203-2328.bundle` (sha256
+`97425dacd681a72005fa8f4e13d848f391110eff4f31a82559d91376ae5f6f62`).
+
+**Restore:** `git checkout v-01.100.000 && bash ps5/fast.sh`, then upload
+`sce_sys/param.json`. From the bundle: `git clone <bundle> <dir> --branch v-01.100.000`.
+
+What this version fixed, and the two rules that must not be broken again:
+
+- **The pressure layer must load the 0.25° field.** When it silently fell back to the
+  1° grid, the contours were wavy and the isobar labels (fitted to the same coarse
+  field) drifted 20–65 px off the lines. `nimbus-trace.log` must show
+  `[pressure] field loaded 1440x720 precision 16` and
+  `labels field: hi_res=1 values=1036800`. The warm-start cache window is **24 h**
+  (was 6 h, which silently rejected yesterday's file); rejections are logged.
+- **No `glTexImage2D` of a field texture after init.** Every crash for a week
+  (`CRASH signal=4 addr=4001a9`) was one, mid-frame. All field textures (grid ×2,
+  temp ×2, pressure ×2) are now created in `EarthRenderer::init`; data paths only
+  call `glTexSubImage2D`.
+- Isobar labels are anchored in geographic space and re-fitted on data / 8 % zoom /
+  12 % view travel; the mesh model uses the rasteriser's diagonal-side rule for the
+  barycentric fallback; gap clearance is 12 px wide / 5 px tall.
+- GPU texture memory ≈ 250 MB at 1000 km (sky dome baked at 3000×1500, satellite
+  frames halved at upload, boot artwork released).
+
 ## Pressure layer — isobars and inline labels (Beta16, 01.000.075)
 
 Restore point: `releases/PPSA99060-01.000.075-Beta16.zip`, commit `7f0a99c`.
