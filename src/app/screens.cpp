@@ -519,19 +519,9 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     earth_.set_isobar_gaps(nullptr, nullptr, 0);
     pressure_screen_.clear();
     pressure_centres_screen_.clear();
-    if (settings_.weather_layer != 2 || label_fade_ < 0.01f) {
-        static int dbg = 0;
-        if (dbg++ < 2)
-            std::fprintf(stderr, "[lbl] exit A layer=%d fade=%.3f\n", settings_.weather_layer,
-                         static_cast<double>(label_fade_));
-        return;
-    }
+    if (settings_.weather_layer != 2 || label_fade_ < 0.01f) return;
     const WeatherGrid &g = earth_.weather_grid();
-    if (!g.valid) {
-        static int dbg = 0;
-        if (dbg++ < 2) std::fprintf(stderr, "[lbl] exit B grid invalid\n");
-        return;
-    }
+    if (!g.valid) return;
     // Isobars are drawn from the 0.25 degree GFS texture when it has arrived
     // (Catmull-Rom pass), otherwise from the 720x360 grid texture (bilinear
     // fallback).  The label sampler below models whichever pass is active.
@@ -1217,13 +1207,6 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
             rots[gap_count * 2 + 1] = std::sin(angle);
             ++gap_count;
         }
-    }
-    {
-        static int dbg = 0;
-        if (dbg++ < 2)
-            std::fprintf(stderr, "[lbl] anchors=%zu drawn=%d vw=%.0f vh=%.0f scene=%dx%d\n",
-                         label_pts.size(), gap_count, static_cast<double>(vw),
-                         static_cast<double>(vh), scene_w, scene_h);
     }
     {
         // Dump on every change of source, not once: the first build happens
