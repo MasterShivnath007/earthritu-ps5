@@ -380,6 +380,10 @@ void App::update(const platform::Input &input, double dt) {
             idle_seconds_ = 0;
             return;
         }
+        // The loading artwork is 2 x 3840x2325 RGBA = 68 MB of GPU memory that
+        // nothing draws once the app is live.  Give it back.
+        boot_tex_.release();
+        gfx::flush_deferred_deletes();
         // Leaving the loader must never land in the screensaver.
         idle_seconds_ = 0;
         hud_visible_ = true;
@@ -1428,6 +1432,13 @@ void App::render() {
     const float ui_scale = std::max(0.35f, static_cast<float>(window_h) / 1080.0f);
     const int virtual_w = static_cast<int>(window_w / ui_scale + 0.5f);
     const int virtual_h = 1080;
+    // The loading artwork (2 x 3840x2325 RGBA = 68 MB) is dead weight once the
+    // app is live, whether boot ran or was skipped.  Release it on the first
+    // live frame.
+    if (!boot_active_ && boot_tex_.id) {
+        boot_tex_.release();
+        gfx::flush_deferred_deletes();
+    }
     diag::mark("render.begin");
     camera_.update(virtual_w, virtual_h);
 
@@ -1647,9 +1658,12 @@ void App::render() {
             const int delta = last_tex < 0 ? 0 : tex - last_tex;
             last_tex = tex;
             std::fprintf(stderr,
-                         "[watch] t=%.0fs tiles=%d visible=%d tex=%d (+%d) pool=%d starved=%d\n",
+                         "[watch] t=%.0fs tiles=%d/%d tex=%d(+%d) gpu=%.1fMB/%d pool=%d "
+                         "starved=%d fbo=%d\n",
                          now, stats.loaded, stats.visible, tex, delta,
-                         earth_.tile_pool_size(), earth_.tile_pool_starved());
+                         nimbus::gfx::texture_bytes() / (1024.0 * 1024.0),
+                         nimbus::gfx::texture_count(), earth_.tile_pool_size(),
+                         earth_.tile_pool_starved(), nimbus::gfx::framebuffer_count());
         }
     }
     if (std::getenv("NIMBUS_PERF")) {

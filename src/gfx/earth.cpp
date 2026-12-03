@@ -654,8 +654,38 @@ void EarthRenderer::build_line_layer(const std::string &path, float radius_ratio
     (void)version;
 }
 
+
+namespace {
+// Satellite cloud/rain frames arrive at 4096x2048 RGBA (32 MB each, six of them
+// resident).  They are smooth, low-frequency fields seen through a thin
+// composite, so half resolution is indistinguishable on a TV and quarters the
+// bytes.  Box-filtered 2x2, alpha preserved.
+void halve_image(std::vector<uint8_t> &pixels, int &width, int &height) {
+    if (width < 2048 || height < 1024) return;
+    const int w = width / 2, h = height / 2;
+    std::vector<uint8_t> out(static_cast<size_t>(w) * h * 4);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const size_t o = (static_cast<size_t>(y) * w + x) * 4;
+            for (int c = 0; c < 4; ++c) {
+                const size_t i00 = (static_cast<size_t>(y * 2) * width + x * 2) * 4 + c;
+                const size_t i01 = i00 + 4;
+                const size_t i10 = i00 + static_cast<size_t>(width) * 4;
+                const size_t i11 = i10 + 4;
+                out[o + c] = static_cast<uint8_t>(
+                    (pixels[i00] + pixels[i01] + pixels[i10] + pixels[i11] + 2) / 4);
+            }
+        }
+    }
+    pixels.swap(out);
+    width = w;
+    height = h;
+}
+}  // namespace
+
 void EarthRenderer::set_cloud_image(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    halve_image(pixels, width, height);
     if (gis_cloud_tex_.width == 0) gis_cloud_tex_.create_rgba(width, height, pixels.data(), false);
     else gis_cloud_tex_.update_rgba(width, height, pixels.data());
     glBindTexture(GL_TEXTURE_2D, gis_cloud_tex_.id);
@@ -666,6 +696,7 @@ void EarthRenderer::set_cloud_image(std::vector<uint8_t> pixels, int width, int 
 
 void EarthRenderer::set_rain_image(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    halve_image(pixels, width, height);
     if (gis_rain_tex_.width == 0) gis_rain_tex_.create_rgba(width, height, pixels.data(), false);
     else gis_rain_tex_.update_rgba(width, height, pixels.data());
     glBindTexture(GL_TEXTURE_2D, gis_rain_tex_.id);
@@ -676,6 +707,7 @@ void EarthRenderer::set_rain_image(std::vector<uint8_t> pixels, int width, int h
 
 void EarthRenderer::set_cloud_image_west(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    halve_image(pixels, width, height);
     if (gis_cloud_west_tex_.width == 0) gis_cloud_west_tex_.create_rgba(width, height, pixels.data(), false);
     else gis_cloud_west_tex_.update_rgba(width, height, pixels.data());
     glBindTexture(GL_TEXTURE_2D, gis_cloud_west_tex_.id);
@@ -686,6 +718,7 @@ void EarthRenderer::set_cloud_image_west(std::vector<uint8_t> pixels, int width,
 
 void EarthRenderer::set_cloud_image_himawari(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    halve_image(pixels, width, height);
     if (gis_cloud_himawari_tex_.width == 0) gis_cloud_himawari_tex_.create_rgba(width, height, pixels.data(), false);
     else gis_cloud_himawari_tex_.update_rgba(width, height, pixels.data());
     glBindTexture(GL_TEXTURE_2D, gis_cloud_himawari_tex_.id);
@@ -696,6 +729,7 @@ void EarthRenderer::set_cloud_image_himawari(std::vector<uint8_t> pixels, int wi
 
 void EarthRenderer::set_cloud_image_iodc(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    halve_image(pixels, width, height);
     if (gis_cloud_iodc_tex_.width == 0) gis_cloud_iodc_tex_.create_rgba(width, height, pixels.data(), false);
     else gis_cloud_iodc_tex_.update_rgba(width, height, pixels.data());
     glBindTexture(GL_TEXTURE_2D, gis_cloud_iodc_tex_.id);
@@ -1048,6 +1082,7 @@ void EarthRenderer::set_global_cloud(std::vector<uint8_t> pixels, int width, int
 
 void EarthRenderer::set_cloud_image_meteosat(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    halve_image(pixels, width, height);
     if (gis_cloud_meteosat_tex_.width == 0) gis_cloud_meteosat_tex_.create_rgba(width, height, pixels.data(), false);
     else gis_cloud_meteosat_tex_.update_rgba(width, height, pixels.data());
     glBindTexture(GL_TEXTURE_2D, gis_cloud_meteosat_tex_.id);

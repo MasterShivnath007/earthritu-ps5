@@ -25,7 +25,14 @@ std::vector<DeferredTexture> g_deferred;
 // means this should flatten out once the pool is full; if it keeps climbing,
 // something is creating textures behind our back.
 std::atomic<int> g_textures_created{0};
+std::atomic<std::size_t> g_texture_bytes{0};
+std::atomic<int> g_texture_count{0};
+std::atomic<int> g_framebuffer_count{0};
 }  // namespace
+
+std::size_t texture_bytes() { return g_texture_bytes.load(std::memory_order_relaxed); }
+int texture_count() { return g_texture_count.load(std::memory_order_relaxed); }
+int framebuffer_count() { return g_framebuffer_count.load(std::memory_order_relaxed); }
 
 int textures_created() { return g_textures_created.load(std::memory_order_relaxed); }
 
@@ -69,6 +76,9 @@ Texture2D &Texture2D::operator=(Texture2D &&other) noexcept {
 
 void Texture2D::release() {
     if (id) {
+        g_texture_bytes.fetch_sub(bytes, std::memory_order_relaxed);
+        g_texture_count.fetch_sub(1, std::memory_order_relaxed);
+        bytes = 0;
         diag::ProfileScope scope("tex_release");
         scope.set_detail("id=%u %dx%d", id, width, height);
         // Defer: the console's GL layer did not survive deleting a texture the
@@ -84,6 +94,10 @@ void Texture2D::release() {
 
 
 bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
+    g_texture_bytes.fetch_add(static_cast<std::size_t>(w) * h * 4, std::memory_order_relaxed);
+    g_texture_count.fetch_add(1, std::memory_order_relaxed);
+    bytes = static_cast<std::size_t>(w) * h * 4;
+    if (std::getenv("NIMBUS_TEX_LOG")) std::fprintf(stderr, "[tex] %dx%d rgba %.1fMB\n", w, h, bytes / 1048576.0);
     diag::ProfileScope scope("tex_create_rgba");
     g_textures_created.fetch_add(1, std::memory_order_relaxed);
     // Drop anything left over from earlier calls: an error read after this one
@@ -118,6 +132,10 @@ bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 bool Texture2D::create_r8(int w, int h, const void *pixels, bool mipmaps) {
+    g_texture_bytes.fetch_add(static_cast<std::size_t>(w) * h * 1, std::memory_order_relaxed);
+    g_texture_count.fetch_add(1, std::memory_order_relaxed);
+    bytes = static_cast<std::size_t>(w) * h * 1;
+    if (std::getenv("NIMBUS_TEX_LOG")) std::fprintf(stderr, "[tex] %dx%d r8 %.1fMB\n", w, h, bytes / 1048576.0);
     diag::ProfileScope scope("tex_create_r8");
     g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
@@ -143,6 +161,9 @@ bool Texture2D::create_r8(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 bool Texture2D::create_r16(int w, int h, const void *pixels, bool mipmaps) {
+    g_texture_bytes.fetch_add(static_cast<std::size_t>(w) * h * 2, std::memory_order_relaxed);
+    g_texture_count.fetch_add(1, std::memory_order_relaxed);
+    bytes = static_cast<std::size_t>(w) * h * 2;
     diag::ProfileScope scope("tex_create_r16");
     g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
@@ -168,6 +189,10 @@ bool Texture2D::create_r16(int w, int h, const void *pixels, bool mipmaps) {
 }
 
 bool Texture2D::create_rg16(int w, int h, const void *pixels, bool mipmaps) {
+    g_texture_bytes.fetch_add(static_cast<std::size_t>(w) * h * 4, std::memory_order_relaxed);
+    g_texture_count.fetch_add(1, std::memory_order_relaxed);
+    bytes = static_cast<std::size_t>(w) * h * 4;
+    if (std::getenv("NIMBUS_TEX_LOG")) std::fprintf(stderr, "[tex] %dx%d rgba %.1fMB\n", w, h, bytes / 1048576.0);
     diag::ProfileScope scope("tex_create_rg16");
     g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
@@ -235,6 +260,9 @@ void Texture2D::update_r8_image(int w, int h, const void *pixels) {
 // .r in 0..1 with hardware linear filtering, so the shader does not care which
 // one the driver accepted.
 bool Texture2D::create_r16f(int w, int h, const void *pixels, bool mipmaps) {
+    g_texture_bytes.fetch_add(static_cast<std::size_t>(w) * h * 2, std::memory_order_relaxed);
+    g_texture_count.fetch_add(1, std::memory_order_relaxed);
+    bytes = static_cast<std::size_t>(w) * h * 2;
     diag::ProfileScope scope("tex_create_r16f");
     g_textures_created.fetch_add(1, std::memory_order_relaxed);
     scope.set_detail("w=%d h=%d mips=%d", w, h, mipmaps ? 1 : 0);
@@ -302,6 +330,8 @@ void Texture2D::bind(int unit) const {
 Framebuffer::~Framebuffer() { release(); }
 
 bool Framebuffer::create(int w, int h, bool hdr_color) {
+    if (fbo != 0 || color.id != 0) g_framebuffer_count.fetch_sub(1, std::memory_order_relaxed);
+    g_framebuffer_count.fetch_add(1, std::memory_order_relaxed);
     diag::ProfileScope scope("fb_create");
     scope.set_detail("w=%d h=%d hdr=%d", w, h, hdr_color ? 1 : 0);
     release();
@@ -358,7 +388,28 @@ void Framebuffer::release() {
     width = height = 0;
 }
 
-Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb) {
+namespace {
+void shrink_rgba(std::vector<unsigned char> &px, int &w, int &h) {
+    std::vector<unsigned char> out(static_cast<size_t>(w / 2) * (h / 2) * 4);
+    const int nw = w / 2;
+    for (int y = 0; y < h / 2; ++y) {
+        for (int x = 0; x < nw; ++x) {
+            const size_t o = (static_cast<size_t>(y) * nw + x) * 4;
+            for (int c = 0; c < 4; ++c) {
+                const size_t i = (static_cast<size_t>(y * 2) * w + x * 2) * 4 + c;
+                out[o + c] = static_cast<unsigned char>(
+                    (px[i] + px[i + 4] + px[i + static_cast<size_t>(w) * 4] +
+                     px[i + static_cast<size_t>(w) * 4 + 4] + 2) / 4);
+            }
+        }
+    }
+    px.swap(out);
+    w /= 2;
+    h /= 2;
+}
+}  // namespace
+
+Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb, int max_dim) {
     diag::ProfileScope scope("load_texture");
     scope.set_detail("%s mips=%d", path.c_str(), mipmaps ? 1 : 0);
     int width = 0, height = 0, channels = 0;
@@ -370,7 +421,13 @@ Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb) {
         return texture;
     }
     (void)srgb;
-    texture.create_rgba(width, height, pixels, mipmaps);
+    if (max_dim > 0 && (width > max_dim || height > max_dim)) {
+        std::vector<unsigned char> scaled(pixels, pixels + static_cast<size_t>(width) * height * 4);
+        while (width > max_dim || height > max_dim) shrink_rgba(scaled, width, height);
+        texture.create_rgba(width, height, scaled.data(), mipmaps);
+    } else {
+        texture.create_rgba(width, height, pixels, mipmaps);
+    }
     stbi_image_free(pixels);
     return texture;
 }

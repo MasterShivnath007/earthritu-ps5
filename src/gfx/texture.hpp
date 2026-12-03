@@ -13,6 +13,7 @@ struct Texture2D {
     int width = 0;
     int height = 0;
     GLenum format = GL_RGBA;
+    std::size_t bytes = 0;   // live GPU bytes for this texture (diagnostics)
 
     Texture2D() = default;
     ~Texture2D();
@@ -58,12 +59,20 @@ struct Framebuffer {
 // Frees the textures release() put aside, once the frames that could still
 // reference them have been drawn.  Call once per frame.
 void flush_deferred_deletes();
+// Live GPU texture bytes/count and framebuffer count.  Printed by the watch
+// line so a leak shows up as a number that keeps climbing.
+std::size_t texture_bytes();
+int texture_count();
+int framebuffer_count();
 // Put a raw texture id on the same deferred list (used by the tile pool).
 void defer_delete(GLuint id);
 // Texture names requested this session (diagnostics).
 int textures_created();
 
-Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb = false);
+// max_dim > 0 halves the image (box filtered) until it fits, so a huge
+// background plate does not cost 70 MB of GPU memory for detail nobody sees.
+Texture2D load_texture(const std::string &path, bool mipmaps, bool srgb = false,
+                       int max_dim = 0);
 bool write_png(const std::string &path, int width, int height, const void *rgba);
 
 }  // namespace nimbus::gfx
