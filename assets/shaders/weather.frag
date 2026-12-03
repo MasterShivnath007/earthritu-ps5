@@ -340,7 +340,11 @@ void main() {
     // every cell and its contour was not the contour the labels were fitted
     // to.  Sampled bicubically, exactly as the label pass models it.
     if (uLayer == 2 && uPressureLayer > 0.5) {
-        raw = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
+        // One hardware bilinear tap instead of a 16-tap Catmull-Rom over the
+        // whole screen.  The field is 16 bit and 0.25 degrees, so bilinear is
+        // smooth; the bicubic was the single largest per-pixel cost and it only
+        // exists when a filter draws.
+        raw = clamp(texture(uPressureTex, vUV).r, 0.0, 1.0);
     }
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
@@ -381,17 +385,9 @@ void main() {
                        (-3.0 * f.y * f.y * f.y + 4.0 * f.y * f.y + f.y) * 0.5,
                        (f.y * f.y * f.y - f.y * f.y) * 0.5);
 
-        float rows = 0.0;
-        for (int j = 0; j < 4; ++j) {
-            float ty = (base.y + float(j) - 0.5) * texel.y;
-            vec4 tap = vec4(
-                texture(uCloudTex, vec2((base.x - 0.5) * texel.x, ty)).r,
-                texture(uCloudTex, vec2((base.x + 0.5) * texel.x, ty)).r,
-                texture(uCloudTex, vec2((base.x + 1.5) * texel.x, ty)).r,
-                texture(uCloudTex, vec2((base.x + 2.5) * texel.x, ty)).r);
-            rows += dot(tap, wx) * wy[j];
-        }
-        float amount = clamp(rows, 0.0, 1.0);
+        // Bilinear instead of the 16-tap Catmull-Rom: the cloud field is a
+        // smooth veil, and this pass runs under every filter.
+        float amount = clamp(texture(uCloudTex, vUV).r, 0.0, 1.0);
         // Soft but clean edges: clear sky stays clear, thin cloud is a veil,
         // overcast is a bright sheet the map still reads through.
         float veil = textureLod(uCloudTex, vUV, 4.0).r * 0.03;
