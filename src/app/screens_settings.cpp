@@ -71,7 +71,7 @@ gfx::Rect App::settings_row_rect(int index) const {
     const float w = ui_.virtual_width();
     const float panel_w = std::min(w - 96.0f, 1240.0f);
     const float panel_x = (w - panel_w) * 0.5f;
-    const int row = std::clamp(index % 11, 0, 10);
+    const int row = std::clamp(index % 11, 0, 10) - settings_scroll_;
     return {panel_x + 18.0f, 264.0f + row * 62.0f, panel_w - 36.0f, 56.0f};
 }
 
@@ -107,11 +107,14 @@ void App::draw_settings_hud() {
     const float tab_total = tab_w[0] + tab_w[1] + tab_w[2] + 128.0f;
     float tab_x = w * 0.5f - tab_total * 0.5f;
     // L1 / R1 keycaps at both ends of the tab row, like the system UI.
+    // Same pill as the footer prompts, vertically centred on the tab text
+    // (tabs are drawn at y=106 with size 20, so their centre is ~118).
     auto keycap = [&](float x, const char *label) {
-        const float tw = ui_.text_width(ui_.font_semibold(), 11.0f, label);
-        const float bw = tw + 18.0f;
-        ui_.panel({x, 100.0f, bw, 24.0f}, 7, hex(0x0A1929, 0.92f), hex(0x6FD8FF, 0.28f));
-        ui_.text(style(ui_.font_semibold(), 11.0f, kMuted, 1), label, x + bw * 0.5f, 105.0f);
+        const Rect pill(x, 105.0f, 44.0f, 26.0f);
+        ui_.rounded_rect(pill, 13.0f, hex(0xFFFFFF, 0.10f));
+        TextStyle key_style = style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1);
+        key_style.max_width = pill.w;
+        ui_.text(key_style, label, pill.x, pill.y + 4.5f);
     };
     keycap(tab_x - 46.0f, "L1");
     keycap(tab_x + tab_total + 10.0f, "R1");
@@ -202,36 +205,37 @@ void App::draw_settings_hud() {
                  "SUPPORT THE NEXT RELEASE", cx, panel_top + 56);
         ui_.text(style(ui_.font_display_bold(), 40, hex(0xF4FBFF), 0),
                  "Build by MasterShivnath007", cx, panel_top + 78);
-        ui_.text(style(ui_.font_ui(), 14.0f, hex(0xA8C7DA, 0.92f), 0),
+        ui_.text(style(ui_.font_ui(), 16.0f, hex(0xA8C7DA, 0.92f), 0),
                  "Design, engineering and every console test — one developer.", cx,
-                 panel_top + 142);
-        TextStyle body = style(ui_.font_ui(), 15.0f, hex(0xDCEBF5, 0.92f), 0);
-        body.max_width = 620.0f;
+                 panel_top + 140);
+        ui_.icon("heart", cx - 24, panel_top + 196, 22, hex(0xFF5C7A, 0.95f));
+        TextStyle body = style(ui_.font_ui(), 19.0f, hex(0xDCEBF5, 0.94f), 0);
+        body.max_width = 700.0f;
         ui_.text(body,
                  "If EarthRitu is useful to you, buy me a coffee or sponsor the next release. "
                  "Every contribution pays for console testing, data and new features.",
-                 cx, panel_top + 184);
+                 cx + 14, panel_top + 186);
         ui_.text(style(ui_.font_display_bold(), 24, hex(0x6EE7D8), 0),
                  "github.com/sponsors/MasterShivnath007", cx, panel_top + 312);
-        ui_.text(style(ui_.font_ui(), 12.0f, hex(0x8FB8CC, 0.85f), 0),
+        ui_.text(style(ui_.font_ui(), 14.0f, hex(0x8FB8CC, 0.88f), 0),
                  "Scan the code with your phone to support the next release.", cx,
-                 panel_top + 352);
-        ui_.text(style(ui_.font_ui(), 12.0f, hex(0x8FB8CC, 0.85f), 0),
+                 panel_top + 356);
+        ui_.text(style(ui_.font_ui(), 14.0f, hex(0x8FB8CC, 0.88f), 0),
                  "MasterShivnath007 · PPSA99060 · open data and open source.", cx,
-                 panel_top + 380);
+                 panel_top + 382);
         // Version block: what is installed, on what, from what.
         ui_.rounded_rect({cx, panel_top + 470, 640.0f, 1.0f}, 0.5f, hex(0xFFFFFF, 0.10f));
-        ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
+        ui_.text(style(ui_.font_semibold(), 11.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.005", cx, panel_top + 504);
-        ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
+                 "EarthRitu 01.100.006", cx, panel_top + 504);
+        ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
-        ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
+        ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Weather Open-Meteo / NOAA GFS · imagery Esri, EOX, Solar System Scope",
                  cx, panel_top + 560);
-        ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
+        ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Settings, tile cache and forecast cache stay on this console.", cx,
                  panel_top + 582);
         ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.75f), 0),
@@ -254,7 +258,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.005 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.006 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -590,7 +594,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.005 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.006 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));

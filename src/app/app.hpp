@@ -79,7 +79,8 @@ private:
     bool filter_nav_ = false;
     bool search_keyboard_open_ = false;
     int search_focus_ = 0;
-    int settings_page_ = 0;   // 0 = MAPS, 1 = EXPERIENCE
+    int settings_page_ = 0;   // TEMP
+    int settings_focus_tmp = 10;
     int settings_scroll_ = 0;   // first visible row of the current page
     std::string search_query_;
     // Wordmark and boot artwork are drawn as textured quads; the UI batch only
