@@ -272,12 +272,15 @@ void App::draw_screensaver() {
     saver_panel_offset(drift_x, drift_y);
     const Rect card(base.x + drift_x, base.y + drift_y, base.w, base.h);
 
-    // Legibility: smooth elliptical darkening anchored at the bottom-left
-    // corner.  Alpha is kSaverVignette.max_alpha at the corner and fades to
-    // exactly 0 with zero slope (smoothstep) at the ellipse edge — no visible
-    // boundary.  A tiny dither in the shader prevents banding on dark panels.
+    // Legibility: smooth bottom-to-top darkening plus a smooth bottom-left
+    // elliptical gradient.  Both fade to exactly 0 with zero slope (no hard
+    // edge).  The radial gradient replaces the old solid circle (which had a
+    // sharp circular boundary).  Max combined opacity = kSaverVignette.max_alpha.
+    const float base_a = kSaverVignette.max_alpha * 0.63f * p;
+    const float corner_a = kSaverVignette.max_alpha * 0.37f * p;
+    ui_.gradient_rect({0, vh * 0.30f, vw, vh * 0.70f}, hex(0x02060B, 0.0f), hex(0x02060B, base_a));
     ui_.radial_gradient(0.0f, vh, vw * kSaverVignette.radius_x, vh * kSaverVignette.radius_y,
-                        hex(0x01050A, kSaverVignette.max_alpha * p));
+                        hex(0x01050A, corner_a));
 
     const float rise = 10.0f * sc * (1.0f - eased);
 
