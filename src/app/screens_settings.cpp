@@ -211,16 +211,15 @@ void App::draw_settings_hud() {
                  "Design, engineering and every console test — one developer.", cx,
                  panel_top + 140);
         ui_.rounded_rect({cx, panel_top + 176, 36.0f, 36.0f}, 10.0f, hex(0xFFFFFF, 0.08f));
-        // The fonts have no U+2665 (it drew as a tofu box) and the icon atlas has
-        // no heart, so the outline is a polygon.
+        // No U+2665 in the fonts and no heart in the icon atlas, so the shape is
+        // built: two filled lobes and two thick strokes forming the point.
         {
-            const float hx = cx + 18.0f, hy = panel_top + 192.0f;
+            const float hx = cx + 18.0f, hy = panel_top + 190.0f;
             const Color pink = hex(0xE0409B, 0.95f);
-            const float px[10] = {-8.6f, -7.4f, -4.2f, 0.0f, 4.2f, 7.4f, 8.6f, 6.6f, 3.4f, 0.0f};
-            const float py[10] = {1.6f, -2.0f, -5.2f, -7.6f, -5.2f, -2.0f, 1.6f, 4.4f, 7.4f, 9.4f};
-            for (int i = 0; i < 9; ++i)
-                ui_.line(hx + px[i], hy + py[i], hx + px[i + 1], hy + py[i + 1], 1.6f, pink);
-            ui_.line(hx - 8.6f, hy + 1.6f, hx, hy + 9.4f, 1.6f, pink);
+            ui_.circle(hx - 4.6f, hy - 2.4f, 5.4f, pink);
+            ui_.circle(hx + 4.6f, hy - 2.4f, 5.4f, pink);
+            ui_.line(hx - 8.2f, hy - 1.0f, hx, hy + 8.4f, 6.2f, pink);
+            ui_.line(hx + 8.2f, hy - 1.0f, hx, hy + 8.4f, 6.2f, pink);
         }
         TextStyle body = style(ui_.font_ui(), 19.0f, hex(0xDCEBF5, 0.94f), 0);
         body.max_width = 700.0f;
@@ -241,7 +240,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 11.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.007", cx, panel_top + 504);
+                 "EarthRitu 01.100.008", cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -271,7 +270,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.007 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.008 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -546,7 +545,7 @@ void App::draw_help_modal() {
             {"circle", "Circle - hide or show the interface"},
             {"l1", "L1 / R1 - Earth, Flights, Satellites"},
             {"square", "Square - wind streamlines on or off"},
-            {"left", "Left / Right - cycle the basemap"},
+            {"dpad", "D-pad left / right - cycle the basemap"},
             {"l3", "L3 + right stick - scrub the forecast"},
             {"r3", "R3 - surprise destination"},
             {"options", "Options - open this control room"},
@@ -564,6 +563,13 @@ void App::draw_help_modal() {
         };
         auto draw_key = [&](const char *glyph, float x, float y) {
             const std::string key = glyph;
+            if (key == "l3" || key == "r3") {
+                // Stick clicks: a circle, not the wide pill used for face keys.
+                ui_.rounded_rect({x, y, 26.0f, 26.0f}, 13.0f, hex(0xFFFFFF, 0.10f));
+                ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1),
+                         key == "l3" ? "L3" : "R3", x, y + 4.5f);
+                return;
+            }
             if (key == "lstick" || key == "rstick") {
                 ui_.circle(x + 16, y + 13, 15, hex(0xFFFFFF, 0.07f));
                 ui_.ring(x + 16, y + 13, 15, 1.0f, hex(0xFFFFFF, 0.18f));
@@ -618,7 +624,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.007 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.008 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
