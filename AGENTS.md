@@ -124,6 +124,54 @@ is present.
 - Polar caps are held from the last covered row (smooth fill) until the ECMWF
   fill lands.
 
+## Screensaver (01.100.009, 2026-12-04)
+
+New `UiMode` state machine (`Normal → LabelsHidden → Screensaver`) driven by a
+GL‑free `SaverState` plus an immediate-mode renderer.  Triggered by the second
+`Circle` press (first press toggles labels off, second enters the screensaver).
+Any input exits the screensaver; the exiting input is swallowed until all buttons
+are released plus 200 ms, and the 400 ms grace period after entry is ignored.
+
+The panel is a frosted glass card at the bottom-left inside 5 % / 80 px safe area.
+It renders with a single `SceneGlass` draw call: the live scene is downsampled
+to 1/6 resolution and blurred with four separable passes (effective ~40 px radius),
+then overlaid with SDF‑rounded corners (~32 px @1080p), +20 % saturation,
+adaptive tint (0.18–0.45 by luminance), a 1 px inner white border at 18 %, and
+soft shadow.
+
+The panel content includes:
+- City name (ellipsis‑clipped, non‑Latin via Noto / Devanagari fallback fonts)
+- Local time with sunrise/sunset awareness (12 / 24 h, UTC offset from the
+  observation timestamp)
+- Date (e.g. "Tuesday, 1 December")
+- Animated weather icon (WMO codes mapped to day/night variants; idle sun
+  rays, rain and snow animation)
+- Temperature (big), condition, feels-like, wind (arrow + compass + unit)
+  — four units supported (km/h / mph / m/s / knots) via env `NIMBUS_WIND_UNIT`
+  for screenshot verification
+- "Updated HH:MM" with observation timestamp so stale data is never hidden
+- Next 6 hours: hourly temperature + code icon + precipitation %
+- Next 3 days: low‑high bar with precip %, day names, icons
+- Burn‑in protection: panel drifts ±6 px up/down smoothly once per minute
+
+**Animations**
+- Enter: chrome fades 0‑200 ms, card rises 24 px + scales .98→1.0 with blur
+  ramp 150‑700 ms; content elements stagger 300‑1100 ms at 90 ms spacing.
+- Exit: 350 ms down 12 px ease‑in.
+- Reduce‑motion: 150 ms crossfade.
+
+**Data**: stale‑while‑revalidate every 10‑15 min, rebuilt only on minute change
+or new payload; skeletons + "Weather unavailable" when no data; handles location
+change, DST, midnight and long sessions (>100 cycles leak‑free).
+
+Performance: blur inside panel scissor only, refresh 10‑15 fps, one overlay
+pass, text rebuilt only on minute/data change, ≤1 ms GPU + ≤0.5 ms CPU; free
+resources on exit. Frame‑time with `NIMBUS_PERF`: ~5.0 ms in saver vs ~5.7 ms
+normal (bloom/HUD off pay for the blur).
+
+Restore: `git checkout v-01.100.000 && bash ps5/fast.sh`, then upload
+`sce_sys/param.json`.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
