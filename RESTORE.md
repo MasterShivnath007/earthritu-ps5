@@ -1,66 +1,60 @@
-# Restore — 01.100.000 Final (2026-12-03)
+# RESTORE.md — Nimbus Screensaver restore points
 
-Current stable release. Restore exactly this version with:
+## Restore points
 
+| Version | Tag | Branch | contentVersion | Notes |
+|---------|-----|--------|----------------|-------|
+| v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
+| v1.1 (current) | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Smooth vignette + widget size + labels option |
+
+## How to restore
+
+### v1.1 (current)
 ```bash
-git checkout v-01.100.000
-bash ps5/fast.sh                        # build + install on the console
-# then upload sce_sys/param.json (contentVersion 01.100.000) over FTP
+git checkout screensaver-v1.1-final
+# or: git checkout backup/screensaver-v1.1-final
+bash ps5/fast.sh
+curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
 ```
 
-From the bundle (independent of this working copy):
-
+### v1 (baseline)
 ```bash
-git clone ../01.100.000-20261203-2328.bundle /tmp/final-restore --branch v-01.100.000
-cmake -S /tmp/final-restore -B /tmp/final-restore/build-desktop -DCMAKE_BUILD_TYPE=Release
-cmake --build /tmp/final-restore/build-desktop -j8
+git checkout screensaver-v1-final
+# or: git checkout backup/screensaver-v1-final
+bash ps5/fast.sh
+curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
 ```
 
-Artifacts: `releases/PPSA99060-01.100.000.zip` (57 MB,
-sha256 `b271004e625fe1931881cccfe3a9642597ae5c34e47876b8e9e5d573c24be3f0`),
-bundle sha256 `97425dacd681a72005fa8f4e13d848f391110eff4f31a82559d91376ae5f6f62`.
-Console install verified: `eboot.bin` 24,288,432 bytes, `contentVersion 01.100.000`,
-`weather.frag` byte-identical.
-
-# Restore — baseline 20261203-1504 (pre-performance work)
-
-Nimbus / EarthRitu, PS5 native homebrew (`PPSA99060`). C++17 + OpenGL 3.3
-(Mesa on the console, the system OpenGL on macOS for the desktop build).
-There is no JavaScript, no DOM, no WebGL, no workers: the runtime is a native
-binary and the GL driver underneath it.
-
-## Versions and commands (recorded at backup time)
-
-- macOS host, Apple Silicon; console PS5 firmware 8.20
-- Build VM: `limactl shell ps5build` (Ubuntu guest, clang-18, PS5 SDK at
-  `~/.ps5-starter/kit-work`, OpenGL SDK `ps5-opengl-sdk-1.0.2`)
-- CMake + Ninja; no package manager, no lockfile (all sources vendored in
-  `third_party/`)
-- Desktop build: `cmake -S . -B build-desktop -DCMAKE_BUILD_TYPE=Release && cmake --build build-desktop -j8`
-- Console build + install: `bash ps5/fast.sh` (release zip: `bash ps5/fast.sh --release`)
-- Data dir used by the desktop build in these tests: `/tmp/nimbus-fb`
-
-## Artifacts
-
-| file | sha256 |
-|---|---|
-| `../baseline-20261203-1504.bundle` | `eb5715ad08facb76f2d615531529ca2ba8405c27eb3c5b119baa9d9c2920dd59` |
-| `../baseline-20261203-1504.tar.gz` | `5f003b1c14a173780fc83140c0015ca754d1d3be32537f6d5e46bd0f4b0369b0` |
-
-The bundle restores **everything tracked, including the large binary assets**
-(`assets/*.jpg|png|bin`, `assets/tilepack`) and every branch and tag. The
-tarball is a plain working-tree copy for reading, with build output, the git
-history, releases, screenshots, the toolchain cache and `cloud/venv` excluded.
-
-Refs created:
-
-- tag `pre-perf-20261203-1504`
-- branch `backup/pre-perf-20261203-1504`
-- work happens on branch `perf/stability`
-
-## Restore the original app (two lines)
-
+### Rebuild from scratch (any version)
 ```bash
-bash restore.sh            # clones the bundle to /tmp, builds, runs the smoke test
-bash ps5/fast.sh           # reinstall that build on the console
+git clone <repo-url> && cd Weather-App
+git checkout <tag-name>
+bash ps5/fast.sh
 ```
+
+## Verify a restored build
+
+On screen:
+- Press **Circle** twice from globe: first hides labels/HUD, second enters screensaver.
+- **Any input** exits; exiting input is swallowed until all released + 200 ms. 400 ms grace after entry.
+- Panel (bottom-left, 5% / 80px safe area): city, time (12/24h), date, animated weather icon, temperature, condition, feels-like, wind (arrow + compass + unit), "Updated HH:MM", 6 hourly columns, 3 daily rows with low-high bars.
+- Vignette is a smooth bottom-left gradient with **no visible circular edge**.
+- Settings > Screensaver: "Widget size" (Large/Medium/Small), "Show map labels during screensaver" (Off/On).
+- `nimbus-trace.log` must show `[pressure] field loaded 1440x720 precision 16` and `labels field: hi_res=1 values=1036800`.
+
+## Build fingerprints
+
+### v1.1
+- Binary: `build-desktop/nimbus` SHA-256 `2008d9a2368968da97bb8704c099a86bdac365b79a7c358e0c74e48bf8b1e608`
+- Tests: `build-desktop/nimbus_tests` SHA-256 `e48cb3ed5ef5d702372d7fd30a283a8c5b14586082e11c62151aa0fc0fbe480b`
+- Source zip: `screensaver-v1.1-final.zip` SHA-256 `0a9e44b5486ef24bb300464d968b49c9bcbc67da294cd6a192a832156e46b78e`
+
+### v1
+- Binary: `build-desktop/nimbus` SHA-256 `3557e8ebffabc3ca0e64da4eb83728ac25c04c9bac52f9eec5e0077689cbb517`
+- Tests: `build-desktop/nimbus_tests` SHA-256 `0dd8796759f8cc3ad9fd53832afea7e2de0e4de52c723333edeb40478772341d`
+- Source zip: `screensaver-v1-final.zip` SHA-256 `774b99fb0323689eec028d619ecf640b3cad562534b140c5f617811bced2a9e8`
+
+## Settings defaults (old settings files safe)
+- `saver_size`: 0 (Large) if missing
+- `saver_show_labels`: false if missing
+- Older builds ignore unknown keys; new build defaults missing keys.
