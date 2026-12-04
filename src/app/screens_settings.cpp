@@ -72,7 +72,7 @@ gfx::Rect App::settings_row_rect(int index) const {
     const float panel_w = std::min(w - 96.0f, 1240.0f);
     const float panel_x = (w - panel_w) * 0.5f;
     const int row = std::clamp(index % 11, 0, 10);
-    return {panel_x + 18.0f, 236.0f + row * 52.0f, panel_w - 36.0f, 50.0f};
+    return {panel_x + 18.0f, 264.0f + row * 62.0f, panel_w - 36.0f, 56.0f};
 }
 
 void App::draw_settings_hud() {
@@ -209,7 +209,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.003", cx, panel_top + 504);
+                 "EarthRitu 01.100.004", cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -239,7 +239,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.003 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.004 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -575,7 +575,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.003 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.004 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
