@@ -21,6 +21,7 @@ set(NIMBUS_SOURCES
   src/app/app.cpp
   src/app/screens.cpp
   src/app/screens_settings.cpp
+  src/app/screens_saver.cpp
   src/app/camera.cpp
   src/app/astro.cpp
   src/app/settings.cpp
@@ -41,6 +42,7 @@ set(NIMBUS_SOURCES
   src/gfx/earth.cpp
   src/gfx/flare.cpp
   src/gfx/post.cpp
+  src/gfx/glass.cpp
 )
 
 add_library(nimbus_core STATIC ${NIMBUS_SOURCES})

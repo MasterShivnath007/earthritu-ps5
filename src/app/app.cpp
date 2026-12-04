@@ -80,6 +80,11 @@ bool App::init(const AppOptions &options) {
                      (platform::monotonic_seconds() - earth_t0) * 1000.0);
     }
     const double ui_t0 = platform::monotonic_seconds();
+    // The frosted-glass pass for the screensaver.  A failure is not fatal: the
+    // panel falls back to a flat translucent fill (see draw_screensaver).
+    if (!glass_.init(platform::asset_dir()))
+        std::fprintf(stderr, "[boot] glass init failed - flat panel fallback\n");
+    glass_tried_ = true;
     if (!ui_.init(4096) || !ui_.load_fonts(platform::asset_dir())) {
         std::fprintf(stderr, "nimbus: ui init failed\n");
         return false;
@@ -247,6 +252,14 @@ bool App::init(const AppOptions &options) {
         search_query_ = search;
         hub_.search_places(search);
     }
+    // Test hook: start in the screensaver so the desktop screenshot harness
+    // can capture the enter animation and the steady panel.
+    if (std::getenv("NIMBUS_SAVER")) {
+        saver_.enter(platform::monotonic_seconds());
+        prefetch_saver_data();
+        saver_fetch_at_ = platform::monotonic_seconds() + 720.0;
+        saver_blur_at_ = 0.0;
+    }
     initialized_ = true;
     std::fprintf(stderr, "[app] ready at %.3f, %.3f\n", settings_.home_lat, settings_.home_lon);
     return true;
@@ -285,7 +298,8 @@ void App::apply_settings() {
     earth_.set_clouds_visible(settings_.clouds);
 }
 
-void App::update(const platform::Input &input, double dt) {
+void App::update(const platform::Input &raw_input, double dt) {
+    platform::Input input = raw_input;
     if (!initialized_) return;
     {
         const double now_ui = platform::monotonic_seconds();
@@ -401,6 +415,63 @@ void App::update(const platform::Input &input, double dt) {
         ambient_ = false;
     }
 
+    // ---- Screensaver routing ------------------------------------------------
+    // First Circle press hides the interface (the exact old behaviour), the
+    // second enters the screensaver.  Any input leaves it; the leaving input
+    // is swallowed until everything is released plus 200 ms, and the first
+    // 400 ms inside is ignored.  The state machine lives in screensaver.hpp.
+    const double saver_now = platform::monotonic_seconds();
+    saver_.tick(saver_now, dt);
+    SaverInput saver_in;
+    saver_in.pressed = input.pressed != 0;
+    saver_in.held = input.buttons != 0;
+    saver_in.mouse_click = input.mouse_pressed;
+    const float stick_l = input.lx * input.lx + input.ly * input.ly;
+    const float stick_r = input.rx * input.rx + input.ry * input.ry;
+    saver_in.analog_high =
+        input.l2 > SaverState::kTriggerThreshold || input.r2 > SaverState::kTriggerThreshold ||
+        stick_l > SaverState::kStickThreshold * SaverState::kStickThreshold ||
+        stick_r > SaverState::kStickThreshold * SaverState::kStickThreshold;
+
+    if (saver_.mode() != UiMode::Screensaver && modal_ == ModalNone &&
+        screen_ == ScreenGlobe && !filter_nav_ && !boot_active_ &&
+        (input.pressed & platform::BtnCircle)) {
+        if (saver_.mode() == UiMode::Normal) {
+            // The old toggle: HUD and labels off, interface still responsive.
+            hud_visible_ = false;
+            ambient_ = false;
+            saver_.press_circle(saver_now);
+        } else {
+            saver_.press_circle(saver_now);
+            prefetch_saver_data();
+            saver_fetch_at_ = saver_now + 720.0;
+            saver_blur_at_ = 0.0;
+        }
+        // Swallow the press: handle_globe would otherwise toggle the HUD again.
+        input.pressed &= ~platform::BtnCircle;
+    }
+    const bool saver_swallow = saver_.consume(saver_in, saver_now);
+    if (saver_swallow) {
+        input.buttons = 0;
+        input.pressed = 0;
+        input.lx = input.ly = input.rx = input.ry = 0.0f;
+        input.l2 = input.r2 = 0.0f;
+        input.wheel = 0.0f;
+        input.mouse_down = input.mouse_pressed = input.mouse_released = false;
+        input.any_input = false;
+    }
+    if (saver_.mode() == UiMode::Screensaver && saver_now >= saver_fetch_at_) {
+        prefetch_saver_data();
+        saver_fetch_at_ = saver_now + 720.0;   // stale-while-revalidate, 12 min
+    }
+    // With the interface only hidden, anything but another Circle press brings
+    // it back (the original HUD toggle behaviour).  The Circle that started
+    // this state is excluded so the double-press gesture still works.
+    if (saver_.mode() == UiMode::LabelsHidden && input.any_input &&
+        raw_input.pressed != platform::BtnCircle) {
+        saver_.leave_labels();
+    }
+
     const bool had_input = input.any_input || input.pressed || input.mouse_pressed ||
                            std::fabs(input.lx) > 0.12f || std::fabs(input.ly) > 0.12f;
     if (had_input) {
@@ -458,6 +529,10 @@ void App::update(const platform::Input &input, double dt) {
         handle_globe(input, dt);
     }
     update_ambient(dt);
+    // The interface is visible exactly while the mode is Normal: LabelsHidden
+    // and Screensaver both draw without chrome.
+    hud_visible_ = saver_.mode() == UiMode::Normal;
+    if (saver_.mode() == UiMode::Screensaver) ambient_ = true;
 
     // Camera must be valid before data projection and rendering.
     {
@@ -614,9 +689,15 @@ void App::update_ambient(double dt) {
     (void)dt;
     if (settings_.ambient_seconds <= 0) return;
     if (modal_ != ModalNone || screen_ == ScreenSettings) return;
+    if (saver_.mode() == UiMode::Screensaver) return;
     if (idle_seconds_ > static_cast<double>(settings_.ambient_seconds)) {
+        // The idle timer opens the same screensaver the second Circle press
+        // opens; leaving it restores the interface exactly as it was.
+        saver_.enter(platform::monotonic_seconds());
+        prefetch_saver_data();
+        saver_fetch_at_ = platform::monotonic_seconds() + 720.0;
+        saver_blur_at_ = 0.0;
         ambient_ = true;
-        hud_visible_ = false;
     }
 }
 
@@ -819,14 +900,7 @@ void App::handle_globe(const platform::Input &input, double dt) {
             toast("No city under the reticle — drag the globe");
         }
     }
-    if (input.pressed & platform::BtnCircle) {
-        if (filter_nav_) {
-            filter_nav_ = false;
-        } else {
-            hud_visible_ = !hud_visible_;
-            if (!hud_visible_) ambient_ = true;
-        }
-    }
+    if ((input.pressed & platform::BtnCircle) && filter_nav_) filter_nav_ = false;
     if (input.buttons & platform::BtnL3) {
         if (!scrubbing_) {
             scrubbing_ = true;
@@ -1524,12 +1598,15 @@ void App::render() {
     // cannot see it and the frame budget cannot afford it, so it comes back
     // the moment the view settles - the still image keeps every bit of the
     // look, and panning/zooming keeps its frames.
-    const bool bloom = settings_.bloom && bloom_on_ && label_fade_ > 0.6f;
+    // Bloom is off while the screensaver owns the frame: the panel is the
+    // subject and four full-screen passes are not worth it behind glass.
+    const bool bloom = settings_.bloom && bloom_on_ && label_fade_ > 0.6f && !saver_.visible();
+    const float saver_dim = 1.0f - 0.12f * std::clamp(saver_.progress(), 0.0f, 1.0f);
     diag::mark("post.end");
     {
         diag::ProfileScope scope("post_end");
         scope.set_detail("bloom=%d", bloom ? 1 : 0);
-        post_.end(bloom, 1.18f, 0.55f);
+        post_.end(bloom, 1.18f * saver_dim, 0.55f);
     }
     // Lens flare: only when the sun is actually in front of the camera and
     // clear of the globe's disc.  The angle between the earth's centre and the
@@ -1568,13 +1645,32 @@ void App::render() {
             // frame inside this stage while the camera was moving, so it now
             // draws only when the view has settled - same picture when you look
             // at it, nothing to stall on while you navigate.
-            if (label_fade_ > 0.6f) {
+            if (label_fade_ > 0.6f && !saver_.visible()) {
                 diag::ProfileScope scope("flare_render");
                 flare_.render(window_w, window_h, sun_x, sun_y, flare);
             }
         }
     }
     const double t_composite = platform::monotonic_seconds();
+    // ---- Screensaver glass --------------------------------------------------
+    // Blur the composed scene at 12 fps (the background moves slowly) and draw
+    // the frosted card.  The blur target persists between refreshes; no FBO is
+    // created or destroyed after the first frame of a given size.
+    if (saver_.visible() && modal_ == ModalNone && glass_.available()) {
+        const float p = std::clamp(saver_.progress(), 0.0f, 1.0f);
+        if (perf_start - saver_blur_at_ > 1.0 / 12.0) {
+            glass_.capture(post_.scene_texture(), window_w, window_h);
+            saver_blur_at_ = perf_start;
+        }
+        const float s = ui_scale;
+        const gfx::Rect card = saver_card_rect();
+        float drift_x = 0.0f, drift_y = 0.0f;
+        saver_panel_offset(drift_x, drift_y);
+        const float rise = 24.0f * (1.0f - p);
+        const float alpha = 0.94f * std::min(1.0f, p * 1.6f);
+        glass_.draw((card.x + drift_x) * s, (card.y + drift_y + rise) * s, card.w * s, card.h * s,
+                    32.0f * s, alpha, window_w, window_h);
+    }
     diag::mark("ui.atlas");
     {
         diag::ProfileScope scope("ui_flush_atlas");
@@ -1606,7 +1702,9 @@ void App::render() {
         return;
     }
 
-    if (modal_ != ModalNone) {
+    if (saver_.visible()) {
+        draw_screensaver();
+    } else if (modal_ != ModalNone) {
         draw_toast();
         if (modal_ == ModalLocation) draw_location_modal();
         else if (modal_ == ModalDiscover) draw_discover_modal();

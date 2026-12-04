@@ -129,11 +129,25 @@ struct WeatherPoint {
     double sunset_unix = 0;
     bool has_sunrise = false;
     bool has_sunset = false;
-    std::array<double, 12> hourly_temp{};
-    std::array<int, 12> hourly_code{};
-    std::array<double, 12> hourly_precip{};
-    std::array<double, 12> hourly_wind{};
+    std::array<double, 24> hourly_temp{};
+    std::array<int, 24> hourly_code{};
+    std::array<double, 24> hourly_precip{};
+    std::array<double, 24> hourly_wind{};
+    std::array<double, 24> hourly_time{};   // ISO local minus the UTC offset
     int hourly_count = 0;
+    // When the provider produced this observation (UTC unix).  The panel's
+    // "Updated" line and its stale state come from this, not from the moment
+    // the payload happened to arrive (a cache hit can be hours old).
+    double observed_unix = 0;
+    // Four days: today plus the next three.  The screensaver shows three rows,
+    // the fourth keeps the midnight rollover fed.
+    std::array<double, 4> daily_time{};     // local midnight, unix seconds
+    std::array<double, 4> daily_high{};
+    std::array<double, 4> daily_low{};
+    std::array<int, 4> daily_code{};
+    std::array<double, 4> daily_precip{};
+    int daily_count = 0;
+    bool daily_high_low = false;            // true when the provider sent H/L
 };
 
 std::string weather_condition(int code);

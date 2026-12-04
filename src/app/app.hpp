@@ -5,11 +5,13 @@
 #include <vector>
 
 #include "app/camera.hpp"
+#include "app/screensaver.hpp"
 #include "app/settings.hpp"
 #include "data/hub.hpp"
 #include "data/weather.hpp"
 #include "gfx/earth.hpp"
 #include "gfx/flare.hpp"
+#include "gfx/glass.hpp"
 #include "gfx/post.hpp"
 #include "gfx/sky.hpp"
 #include "gfx/ui.hpp"
@@ -79,8 +81,7 @@ private:
     bool filter_nav_ = false;
     bool search_keyboard_open_ = false;
     int search_focus_ = 0;
-    int settings_page_ = 0;   // TEMP
-    int settings_focus_tmp = 10;
+    int settings_page_ = 0;   // 0 = MAPS, 1 = EXPERIENCE, 2 = CREDITS
     int settings_scroll_ = 0;   // first visible row of the current page
     std::string search_query_;
     // Wordmark and boot artwork are drawn as textured quads; the UI batch only
@@ -164,6 +165,38 @@ private:
     void draw_toast();
     void draw_ambient();
     void draw_weather_card(const gfx::Rect &rect);
+    // ---- Screensaver -------------------------------------------------
+    struct SaverHour {
+        std::string label, temp, precip;
+        int code = 0;
+        bool day = true;
+    };
+    struct SaverDay {
+        std::string name, precip;
+        std::string hi, lo;
+        float low_c = 0, high_c = 0;
+        int code = 0;
+        bool day = true;
+    };
+    struct SaverPanel {
+        bool valid = false;
+        bool stale = false;
+        std::string city, time, date, condition, temp, feels;
+        std::string wind_dir, wind_speed, updated;
+        int code = 0;
+        bool day = true;
+        SaverHour hours[6];
+        int hour_count = 0;
+        SaverDay days[3];
+        int day_count = 0;
+    };
+    void update_screensaver(double now, double dt);
+    void build_saver_panel(double now);
+    void prefetch_saver_data();
+    void draw_screensaver();
+    gfx::Rect saver_card_rect() const;
+    void saver_panel_offset(float &dx, float &dy) const;
+    void draw_saver_icon(int code, bool day, float cx, float cy, float size, float alpha);
     void draw_layer_rail();
     void draw_city_labels();
     void draw_scale_bar();
@@ -219,6 +252,16 @@ private:
     gfx::EarthRenderer earth_;
     gfx::PostProcessor post_;
     gfx::Ui ui_;
+
+    // Screensaver: UI mode, animation springs and the frosted-glass pass.
+    SaverState saver_;
+    gfx::SceneGlass glass_;
+    bool glass_tried_ = false;
+    SaverPanel saver_panel_;
+    double saver_blur_at_ = 0.0;
+    double saver_fetch_at_ = 0.0;
+    int64_t saver_built_minute_ = -1;
+    double saver_built_point_ = -1.0;
 
     Screen screen_ = ScreenGlobe;
     Screen settings_return_ = ScreenGlobe;

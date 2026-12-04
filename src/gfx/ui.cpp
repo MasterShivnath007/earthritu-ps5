@@ -157,6 +157,10 @@ bool Ui::load_fonts(const std::string &asset_dir) {
     font_display_ = atlas_.add_font(asset_dir + "/fonts/SpaceGrotesk-500.ttf");
     font_display_bold_ = atlas_.add_font(asset_dir + "/fonts/SpaceGrotesk-700.ttf");
     font_icons_ = atlas_.add_font(asset_dir + "/fonts/lucide.ttf");
+    // Script fallbacks: the Latin faces above have no Devanagari coverage, and
+    // a place name is allowed to be any script.  Missing files are not fatal.
+    atlas_.add_fallback_font(asset_dir + "/fonts/NotoSans-Regular.ttf");
+    atlas_.add_fallback_font(asset_dir + "/fonts/NotoSansDevanagari-Regular.ttf");
     return font_ui_ >= 0 && font_display_ >= 0 && font_icons_ >= 0;
 }
 

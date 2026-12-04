@@ -69,6 +69,12 @@ int FontAtlas::add_font(const std::string &path) {
     return static_cast<int>(fonts_.size()) - 1;
 }
 
+int FontAtlas::add_fallback_font(const std::string &path) {
+    const int index = add_font(path);
+    if (index >= 0) fallbacks_.push_back(index);
+    return index;
+}
+
 bool FontAtlas::pack(int width, int height, int &out_x, int &out_y) {
     if (width + kPadding * 2 > atlas_size_ || height + kPadding * 2 > atlas_size_) return false;
     if (shelf_x_ + width + kPadding > atlas_size_) {
@@ -92,11 +98,37 @@ const Glyph &FontAtlas::bake(int font_index, int pixel_size, char32_t codepoint)
     if (font_index < 0 || font_index >= static_cast<int>(fonts_.size())) return missing;
 
     auto *info = static_cast<stbtt_fontinfo *>(fonts_[font_index].info);
-    const float scale = stbtt_ScaleForPixelHeight(info, static_cast<float>(pixel_size));
+    float scale = stbtt_ScaleForPixelHeight(info, static_cast<float>(pixel_size));
     int advance = 0, lsb = 0;
-    stbtt_GetCodepointHMetrics(info, static_cast<int>(codepoint), &advance, &lsb);
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    stbtt_GetCodepointHMetrics(info, static_cast<int>(codepoint), &advance, &lsb);
     stbtt_GetCodepointBitmapBox(info, static_cast<int>(codepoint), scale, scale, &x0, &y0, &x1, &y1);
+    // An unmapped codepoint resolves to glyph 0, the font's .notdef (often a
+    // hollow box).  Look in the fallback faces (Cyrillic, Devanagari,
+    // symbols) so a non-Latin place name still draws in the Latin UI.
+    if (stbtt_FindGlyphIndex(info, static_cast<int>(codepoint)) == 0) {
+        for (int fallback : fallbacks_) {
+            if (fallback == font_index) continue;
+            auto *f_info = static_cast<stbtt_fontinfo *>(fonts_[fallback].info);
+            const float f_scale =
+                stbtt_ScaleForPixelHeight(f_info, static_cast<float>(pixel_size));
+            if (stbtt_FindGlyphIndex(f_info, static_cast<int>(codepoint)) == 0) continue;
+            int f_advance = 0, f_lsb = 0;
+            int fx0 = 0, fy0 = 0, fx1 = 0, fy1 = 0;
+            stbtt_GetCodepointHMetrics(f_info, static_cast<int>(codepoint), &f_advance, &f_lsb);
+            stbtt_GetCodepointBitmapBox(f_info, static_cast<int>(codepoint), f_scale, f_scale, &fx0,
+                                        &fy0, &fx1, &fy1);
+            info = f_info;
+            scale = f_scale;
+            advance = f_advance;
+            lsb = f_lsb;
+            x0 = fx0;
+            y0 = fy0;
+            x1 = fx1;
+            y1 = fy1;
+            break;
+        }
+    }
     const int width = x1 - x0;
     const int height = y1 - y0;
 

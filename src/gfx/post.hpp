@@ -18,6 +18,9 @@ public:
     void release();
     int scene_width() const { return scene_w_; }
     int scene_height() const { return scene_h_; }
+    // The composed scene, still resident after end(): the screensaver glass
+    // samples it for the frosted panel.
+    GLuint scene_texture() const { return scene_.color.id; }
     bool ready() const { return ready_; }
 
 private:

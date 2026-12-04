@@ -27,6 +27,10 @@ public:
     ~FontAtlas();
     bool init(int size = 4096);
     int add_font(const std::string &path);
+    // Faces consulted when the requested font has no glyph for a codepoint.
+    // This is how a Devanagari or Cyrillic city name renders in the Latin UI
+    // faces without every caller knowing about script coverage.
+    int add_fallback_font(const std::string &path);
     Glyph glyph(int font_index, int pixel_size, char32_t codepoint);
     float measure(int font_index, int pixel_size, std::string_view utf8);
     float line_height(int font_index, int pixel_size) const;
@@ -58,6 +62,7 @@ private:
     bool batch_ = false;
     int dirty_x0_ = 0, dirty_y0_ = 0, dirty_x1_ = 0, dirty_y1_ = 0;
     std::vector<FontData> fonts_;
+    std::vector<int> fallbacks_;
     std::unordered_map<uint64_t, Glyph> glyphs_;
     int atlas_size_ = 0;
     int shelf_x_ = 1;

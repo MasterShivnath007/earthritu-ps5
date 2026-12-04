@@ -691,7 +691,10 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
                       "precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,"
                       "wind_direction_10m,wind_gusts_10m"
                       "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m"
-                      "&forecast_hours=12&daily=sunrise,sunset&timezone=auto&wind_speed_unit=ms",
+                      "&forecast_hours=48&forecast_days=4"
+                      "&daily=temperature_2m_max,temperature_2m_min,weather_code,"
+                      "precipitation_probability_max,sunrise,sunset"
+                      "&timezone=auto&wind_speed_unit=ms",
                       point_lat_, point_lon_);
         FetchRequest request;
         request.token = 0;
@@ -1803,19 +1806,27 @@ void DataHub::handle_weather_point(FetchResult &result) {
     point.cloud_cover = number_or(current, "cloud_cover", 0);
     point.weather_code = current.get("weather_code").as_int(0);
     point.is_day = current.get("is_day").as_int(1);
+    // The observation timestamp is what the screensaver reports as "Updated";
+    // the arrival time is meaningless when the payload came from cache.
+    const std::string current_time = string_or(current, "time");
+    if (current_time.size() >= 16)
+        point.observed_unix = parse_iso_local(current_time, point.utc_offset_seconds);
     const Json &hourly = root.get("hourly");
     if (hourly.is_object()) {
         const Json &temps = hourly.get("temperature_2m");
         const Json &codes = hourly.get("weather_code");
         const Json &precip = hourly.get("precipitation_probability");
         const Json &wind = hourly.get("wind_speed_10m");
-        const int count = static_cast<int>(std::min<size_t>(12, temps.size()));
+        const Json &times = hourly.get("time");
+        const int count = static_cast<int>(std::min<size_t>(24, temps.size()));
         point.hourly_count = count;
         for (int i = 0; i < count; ++i) {
             point.hourly_temp[i] = temps[i].as_number(0);
             point.hourly_code[i] = codes[i].as_int(0);
             point.hourly_precip[i] = precip[i].as_number(0);
             point.hourly_wind[i] = wind[i].as_number(0);
+            if (static_cast<size_t>(i) < times.size() && times[i].is_string())
+                point.hourly_time[i] = parse_iso_local(times[i].as_string(), point.utc_offset_seconds);
         }
     }
     const Json &daily = root.get("daily");
@@ -1830,6 +1841,39 @@ void DataHub::handle_weather_point(FetchResult &result) {
             point.sunset_unix = parse_iso_local(sunset[0].as_string(), point.utc_offset_seconds);
             point.has_sunset = point.sunset_unix > 0;
         }
+        // Daily H/L, code and precipitation probability for the screensaver's
+        // three-day strip.  Missing arrays just leave daily_count at zero and
+        // the panel hides the rows.
+        const Json &days = daily.get("time");
+        const Json &highs = daily.get("temperature_2m_max");
+        const Json &lows = daily.get("temperature_2m_min");
+        const Json &dcodes = daily.get("weather_code");
+        const Json &dprecip = daily.get("precipitation_probability_max");
+        const int count = static_cast<int>(std::min<size_t>(4, days.size()));
+        int stored = 0;
+        for (int i = 0; i < count; ++i) {
+            if (!days[i].is_string()) continue;
+            // "YYYY-MM-DD": local midnight on the same unix scale as the
+            // hourly timestamps (which already have the offset folded in).
+            int year = 0, month = 0, day = 0;
+            if (std::sscanf(days[i].as_string().c_str(), "%d-%d-%d", &year, &month, &day) < 3)
+                continue;
+            point.daily_time[stored] =
+                static_cast<double>(unix_from_utc(year, static_cast<unsigned>(month),
+                                                 static_cast<unsigned>(day), 0, 0, 0)) -
+                point.utc_offset_seconds;
+            point.daily_high[stored] =
+                static_cast<size_t>(i) < highs.size() ? highs[i].as_number(0) : 0;
+            point.daily_low[stored] =
+                static_cast<size_t>(i) < lows.size() ? lows[i].as_number(0) : 0;
+            point.daily_code[stored] =
+                static_cast<size_t>(i) < dcodes.size() ? dcodes[i].as_int(0) : 0;
+            point.daily_precip[stored] =
+                static_cast<size_t>(i) < dprecip.size() ? dprecip[i].as_number(0) : 0;
+            ++stored;
+        }
+        point.daily_count = stored;
+        point.daily_high_low = stored > 0 && highs.size() > 0;
     }
     point_ = point;
     status_.point_updated = platform::monotonic_seconds();

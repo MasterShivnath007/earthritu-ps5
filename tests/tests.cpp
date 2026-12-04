@@ -1,11 +1,14 @@
 #include <cstdio>
 #include <cstdlib>
+#include <cmath>
 #include <string>
 
 #include "app/astro.hpp"
 #include "app/camera.hpp"
+#include "app/screensaver.hpp"
 #include "app/settings.hpp"
 #include "app/timeutil.hpp"
+#include "app/units.hpp"
 #include "data/places.hpp"
 #include <sys/stat.h>
 #include "data/json.hpp"
@@ -86,6 +89,133 @@ int main() {
     // The loader deliberately pins the map style to 3 (terrain only) until the
     // other basemaps are judged, so a saved 2 must come back as 3.
     CHECK(reloaded.map_style == 3);
+
+    // ---- Units ----------------------------------------------------------
+    CHECK(nimbus::temperature_string(0.0, true) == "0°C");
+    CHECK(nimbus::temperature_string(0.0, false) == "32°F");
+    CHECK(nimbus::temperature_string(100.0, false) == "212°F");
+    CHECK(nimbus::temperature_string(-40.0, false) == "-40°F");
+    CHECK(nimbus::wind_string(10.0, nimbus::WindUnit::Kmh) == "36 km/h");
+    CHECK(nimbus::wind_string(10.0, nimbus::WindUnit::Mph) == "22 mph");
+    CHECK(nimbus::wind_string(10.0, nimbus::WindUnit::Mps) == "10 m/s");
+    CHECK(nimbus::wind_string(10.0, nimbus::WindUnit::Knots) == "19 kt");
+    CHECK(nimbus::compass_point(0) == "N");
+    CHECK(nimbus::compass_point(45) == "NE");
+    CHECK(nimbus::compass_point(180) == "S");
+    CHECK(nimbus::compass_point(359) == "N");
+    // The arrow points where the wind goes: a north wind blows south.
+    CHECK(std::fabs(nimbus::wind_arrow_radians(0) - 3.14159265) < 0.001);
+    CHECK(nimbus::clock_string(nimbus::unix_from_utc(2026, 12, 1, 15, 5, 0), 0, true) == "15:05");
+    CHECK(nimbus::clock_string(nimbus::unix_from_utc(2026, 12, 1, 15, 5, 0), 0, false) == "3:05 PM");
+    CHECK(nimbus::clock_string(nimbus::unix_from_utc(2026, 12, 1, 0, 7, 0), 0, false) == "12:07 AM");
+    // IST is +5:30.
+    CHECK(nimbus::clock_string(nimbus::unix_from_utc(2026, 12, 1, 10, 0, 0), 19800, true) == "15:30");
+    CHECK(nimbus::date_string(nimbus::unix_from_utc(2026, 12, 1, 12, 0, 0), 0) ==
+          "Tuesday, 1 December");
+
+    // ---- Screensaver state machine -------------------------------------
+    {
+        using nimbus::SaverInput;
+        using nimbus::SaverState;
+        using nimbus::UiMode;
+        SaverState s;
+        double now = 100.0;
+        const SaverInput idle;
+        CHECK(s.mode() == UiMode::Normal);
+
+        // First Circle: labels hidden, exactly the old toggle.
+        CHECK(s.press_circle(now) == UiMode::LabelsHidden);
+        CHECK(!s.consume(idle, now));
+        s.tick(now, 1.0 / 60.0);
+        // Any other input from LabelsHidden restores the interface.
+        s.leave_labels();
+        CHECK(s.mode() == UiMode::Normal);
+        CHECK(s.press_circle(now) == UiMode::LabelsHidden);
+
+        // Second Circle: screensaver, with a 400 ms grace.
+        now = 101.0;
+        CHECK(s.press_circle(now) == UiMode::Screensaver);
+        CHECK(s.active());
+        SaverInput press;
+        press.pressed = true;
+        press.held = true;
+        CHECK(s.consume(press, now + 0.05));   // inside the grace window
+        CHECK(s.active());
+        // Released inside the grace: still in the screensaver.
+        SaverInput released;
+        CHECK(s.consume(released, now + 0.30));
+        CHECK(s.active());
+        // After the grace, stick drift is not an exit.
+        SaverInput drift;
+        drift.held = false;
+        CHECK(s.consume(drift, now + 0.60));
+        CHECK(s.active());
+        // A real button press exits...
+        SaverInput cross;
+        cross.pressed = true;
+        cross.held = true;
+        CHECK(s.consume(cross, now + 0.70));
+        CHECK(!s.active());
+        CHECK(s.mode() == UiMode::LabelsHidden);
+        // ...and is swallowed until everything is released + 200 ms.
+        now = now + 0.70;
+        CHECK(s.consume(cross, now));                 // still held
+        CHECK(s.consume(released, now + 0.05));       // just released
+        CHECK(s.consume(released, now + 0.24));       // < 200 ms
+        CHECK(!s.consume(released, now + 0.30));      // released long enough
+
+        // Analog exit: a trigger past 25 % (a rising edge) leaves.
+        SaverState a;
+        a.enter(10.0);
+        SaverInput analog;
+        analog.analog_high = true;
+        a.tick(10.0, 0.016);
+        CHECK(a.consume(analog, 10.5));
+        CHECK(!a.active());
+
+        // Reversing mid-animation: progress follows the spring back down
+        // without ever popping past its target.
+        SaverState r;
+        r.enter(0.0);
+        for (int i = 0; i < 120; ++i) r.tick(0.0, 1.0 / 60.0);
+        CHECK(r.progress() > 0.95f);
+        r.consume(SaverInput{.pressed = true, .held = true}, 1.0);
+        float previous = r.progress();
+        for (int i = 0; i < 40; ++i) {
+            r.tick(1.0, 1.0 / 60.0);
+            CHECK(r.progress() <= previous + 0.001f);
+            CHECK(r.progress() >= -0.01f && r.progress() <= 1.01f);
+            previous = r.progress();
+        }
+        CHECK(r.progress() < 0.2f);
+    }
+
+    // ---- 100 enter/exit cycles leave no residue -------------------------
+    {
+        using nimbus::SaverInput;
+        using nimbus::SaverState;
+        using nimbus::UiMode;
+        SaverState s;
+        SaverInput none;
+        SaverInput press;
+        press.pressed = true;
+        press.held = true;
+        for (int cycle = 0; cycle < 100; ++cycle) {
+            const double base = 200.0 + cycle * 4.0;
+            s.enter(base);
+            for (int i = 0; i < 90; ++i) s.tick(base + i / 60.0, 1.0 / 60.0);
+            CHECK(s.progress() > 0.99f);
+            CHECK(s.consume(none, base + 1.6));          // settled, no input
+            CHECK(s.active());
+            CHECK(s.consume(press, base + 1.7));         // any input exits
+            CHECK(s.mode() == UiMode::Normal);
+            for (int i = 0; i < 40; ++i) s.tick(base + 1.8 + i / 60.0, 1.0 / 60.0);
+            CHECK(s.progress() < 0.05f);
+            // Swallow ends once everything is released and 200 ms have passed.
+            CHECK(s.consume(none, base + 2.6));
+            CHECK(s.consume(none, base + 3.6) == false);
+        }
+    }
 
     std::printf("nimbus tests passed\n");
     return 0;
