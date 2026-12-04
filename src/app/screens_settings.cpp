@@ -180,6 +180,21 @@ void App::draw_settings_hud() {
                 activate_setting(static_cast<SettingId>(i));
             });
         }
+        // Scrollbar: a page holds eleven rows and ten fit, so show that the
+        // list continues and where it is, instead of silently hiding the last
+        // entry.  Nothing is ever removed from the list to make it fit.
+        if (last - first > 10) {
+            const float track_x = panel.x + panel.w - 14.0f;
+            const float track_y = 270.0f;
+            const float track_h = 10.0f * 62.0f - 14.0f;
+            ui_.rounded_rect({track_x, track_y, 4.0f, track_h}, 2.0f, hex(0xFFFFFF, 0.09f));
+            const float rows = static_cast<float>(last - first);
+            const float thumb_h = std::max(28.0f, track_h * 10.0f / rows);
+            const float max_scroll = std::max(1, last - first - 10);
+            const float t = static_cast<float>(settings_scroll_) / static_cast<float>(max_scroll);
+            ui_.rounded_rect({track_x, track_y + (track_h - thumb_h) * t, 4.0f, thumb_h}, 2.0f,
+                             hex(0x6FD8FF, 0.55f));
+        }
     } else {
         // CREDITS: dedicated to the one developer behind EarthRitu.
         const float cx = panel.x + 46.0f;
@@ -209,7 +224,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.004", cx, panel_top + 504);
+                 "EarthRitu 01.100.005", cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -239,7 +254,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.004 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.005 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -575,7 +590,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.004 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.005 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));

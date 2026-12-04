@@ -267,9 +267,11 @@ void App::apply_settings() {
     settings_.quality = std::max(0, std::min(2, settings_.quality));
     settings_.ambient_seconds = std::max(0, std::min(3600, settings_.ambient_seconds));
     switch (settings_.quality) {
-        case 0: settings_.render_scale = 0.85f; break;
-        case 2: settings_.render_scale = 1.0f; break;   // was 1.25: the render averaged 15.7 ms
-        default: settings_.render_scale = 1.0f; break;
+        // Three distinct steps again: Balanced and Cinematic were both 1.0
+        // after the frame-time work, so the setting did nothing between them.
+        case 0: settings_.render_scale = 0.85f; break;   // Performance
+        case 2: settings_.render_scale = 1.15f; break;   // Cinematic (was 1.25)
+        default: settings_.render_scale = 1.0f; break;   // Balanced
     }
     online_ = !options_.offline;
     hub_.set_online(online_);
@@ -1514,8 +1516,10 @@ void App::render() {
     // only runs when the whole planet is in view.
     // Bloom has a dead band: flipping it at a single altitude made the whole
     // frame brighten and darken while zooming across that point.
-    if (camera_.height > 2.3e6) bloom_on_ = true;
-    else if (camera_.height < 1.9e6) bloom_on_ = false;
+    // Bloom used to be forced on only above 2,300 km and forced off below
+    // 1,900 km, so the settings toggle did nothing at map scale.  The setting
+    // now decides; the altitude value is only a default for a fresh profile.
+    bloom_on_ = true;
     // Bloom is four full-screen passes.  While the camera is moving the eye
     // cannot see it and the frame budget cannot afford it, so it comes back
     // the moment the view settles - the still image keeps every bit of the
