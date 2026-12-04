@@ -1253,22 +1253,30 @@ void App::handle_discover(const platform::Input &input) {
 }
 
 void App::handle_settings(const platform::Input &input) {
+    // 11 rows per page (the list scrolls), so the controller has to walk 11 as
+    // well.  With 10 here the last two rows of a page - Controls & help and
+    // Data sources - could not be reached at all.
+    constexpr int kRowsPerPage = 11;
     if (input.pressed & platform::BtnL1) {
         settings_page_ = (settings_page_ + 2) % 3;
-        settings_focus_ = settings_page_ * 10;
+        settings_focus_ = settings_page_ * kRowsPerPage;
+        settings_scroll_ = 0;
     }
     if (input.pressed & platform::BtnR1) {
         settings_page_ = (settings_page_ + 1) % 3;
-        settings_focus_ = settings_page_ * 10;
+        settings_focus_ = settings_page_ * kRowsPerPage;
+        settings_scroll_ = 0;
     }
     if (settings_page_ >= 2) return;
     if (input.pressed & platform::BtnUp) {
-        const int local = (settings_focus_ % 10 + 9) % 10;
-        settings_focus_ = settings_page_ * 10 + local;
+        const int local = (settings_focus_ % kRowsPerPage + kRowsPerPage - 1) % kRowsPerPage;
+        settings_focus_ = std::min(settings_page_ * kRowsPerPage + local,
+                                   static_cast<int>(SetCount) - 1);
     }
     if (input.pressed & platform::BtnDown) {
-        const int local = (settings_focus_ % 10 + 1) % 10;
-        settings_focus_ = settings_page_ * 10 + local;
+        const int local = (settings_focus_ % kRowsPerPage + 1) % kRowsPerPage;
+        settings_focus_ = std::min(settings_page_ * kRowsPerPage + local,
+                                   static_cast<int>(SetCount) - 1);
     }
     if (input.pressed & platform::BtnLeft) cycle_setting(static_cast<SettingId>(settings_focus_), -1);
     if (input.pressed & platform::BtnRight) cycle_setting(static_cast<SettingId>(settings_focus_), 1);
