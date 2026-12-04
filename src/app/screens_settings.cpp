@@ -84,11 +84,9 @@ void App::draw_settings_hud() {
     ui_.gradient_rect({0, 0, w, h}, hex(0x0A2C4A, 0.12f), hex(0x01050A, 0.42f));
     ui_.rounded_rect_gradient({0, 0, w, 280}, 0, hex(0x07131F, 0.58f), hex(0x07131F, 0.0f));
     draw_brand(44, 26, 1.0f);
-    ui_.text(style(ui_.font_semibold(), 9.5f, kAccent), "CONTROL ROOM", 44, 96);
-    ui_.text(style(ui_.font_display_bold(), 35, kText), "Settings", 44, 114);
-    ui_.text(style(ui_.font_ui(), 12, kMuted),
-             "A planet-scale instrument should feel like your own. Tune it.", 44, 161);
-    ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2), "OPTIONS  ·  BACK", w - 44, 30);
+    // "Settings" sits centred at the top, on the logo's own baseline, instead of
+    // the old left-hand eyebrow + title + strapline block.
+    ui_.text(style(ui_.font_display_bold(), 30, kText, 1), "Settings", w * 0.5f, 30);
 
     const float panel_top = 214;
     const float panel_h = 704;
@@ -108,6 +106,15 @@ void App::draw_settings_hud() {
     }
     const float tab_total = tab_w[0] + tab_w[1] + tab_w[2] + 128.0f;
     float tab_x = w * 0.5f - tab_total * 0.5f;
+    // L1 / R1 keycaps at both ends of the tab row, like the system UI.
+    auto keycap = [&](float x, const char *label) {
+        const float tw = ui_.text_width(ui_.font_semibold(), 11.0f, label);
+        const float bw = tw + 18.0f;
+        ui_.panel({x, 100.0f, bw, 24.0f}, 7, hex(0x0A1929, 0.92f), hex(0x6FD8FF, 0.28f));
+        ui_.text(style(ui_.font_semibold(), 11.0f, kMuted, 1), label, x + bw * 0.5f, 105.0f);
+    };
+    keycap(tab_x - 46.0f, "L1");
+    keycap(tab_x + tab_total + 10.0f, "R1");
     for (int page = 0; page < 3; ++page) {
         const bool on = settings_page_ == page;
         TextStyle tab = style(ui_.font_semibold(), 20.0f, on ? kText : kDim);
@@ -120,7 +127,6 @@ void App::draw_settings_hud() {
         });
         tab_x += tab_w[page] + 64.0f;
     }
-    ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), "L1 / R1  PAGE", w - 44, 118);
 
     if (settings_page_ < 2) {
         const Rect focus(settings_focus_rect_[0], settings_focus_rect_[1],
@@ -203,7 +209,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 10.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.002", cx, panel_top + 504);
+                 "EarthRitu 01.100.003", cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 12.0f, hex(0xA8C7DA, 0.90f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -233,7 +239,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.002 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.003 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -569,7 +575,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.002 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.003 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));

@@ -192,7 +192,7 @@ int main(int argc, char **argv) {
     // several megabytes that must not live on the main thread stack.
     const std::string trace_dir = nimbus::platform::data_dir();
     nimbus::diag::start(trace_dir + "/nimbus-trace.log", trace_dir + "/crash.log");
-    nimbus::diag::event("app init begin 01.100.002");
+    nimbus::diag::event("app init begin 01.100.003");
     auto app = std::make_unique<nimbus::App>();
     const double app_t0 = nimbus::platform::monotonic_seconds();
     if (!app->init(options)) {
@@ -201,7 +201,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     nimbus::diag::event("app init done");
-    std::fprintf(stderr, "[app] EarthRitu 01.100.002\n");
+    std::fprintf(stderr, "[app] EarthRitu 01.100.003\n");
 
     double previous = nimbus::platform::monotonic_seconds();
     double poll_start = previous;
