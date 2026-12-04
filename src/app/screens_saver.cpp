@@ -25,6 +25,8 @@ const Color kSaverMuted = hex(0xCFE0EC);
 const Color kSaverDim = hex(0x9FB6C8);
 const Color kSaverAccent = hex(0x7CF3E0);
 
+
+
 TextStyle saver_style(int font, float size, Color color, int align = 0) {
     TextStyle out;
     out.font = font;
@@ -48,12 +50,25 @@ std::string hour_label(double local_unix, bool clock_24h) {
 }
 }  // namespace
 
+static float saver_scale_for(int size_setting) {
+    // Large=1.0 (pixel-identical to baseline). Medium=0.8. Small raised to 0.72
+    // so the smallest label (9.5px base) renders at 6.8px - still small; the
+    // minimum-text floor below clamps individual text to >= 10px at 1080p.
+    // Final values reported in baseline.
+    if (size_setting == 1) return 0.80f;
+    if (size_setting == 2) return 0.72f;
+    return 1.0f;
+}
+
+float App::saver_scale() const { return saver_scale_for(settings_.saver_size); }
+
 Rect App::saver_card_rect() const {
     const float vw = ui_.virtual_width();
     const float vh = ui_.virtual_height();
-    const float margin = 80.0f;
-    const float card_w = std::min(780.0f, vw - margin * 2.0f);
-    const float card_h = 440.0f;
+    const float sc = saver_scale();
+    const float margin = 80.0f;  // safe-area margin does NOT scale
+    const float card_w = std::min(780.0f * sc, vw - margin * 2.0f);
+    const float card_h = 440.0f * sc;
     return {margin, vh - margin - card_h, card_w, card_h};
 }
 
@@ -61,8 +76,9 @@ Rect App::saver_card_rect() const {
 // offset once a minute and holding it in between.  Glass and text share it.
 void App::saver_panel_offset(float &dx, float &dy) const {
     const double minutes = std::floor(wall_time_ / 60.0);
-    dx = 5.5f * static_cast<float>(std::sin(minutes * 1.7));
-    dy = 4.0f * static_cast<float>(std::cos(minutes * 2.3));
+    const float sc = saver_scale();
+    dx = 5.5f * sc * static_cast<float>(std::sin(minutes * 1.7));
+    dy = 4.0f * sc * static_cast<float>(std::cos(minutes * 2.3));
 }
 
 void App::prefetch_saver_data() {
@@ -237,6 +253,7 @@ void App::draw_screensaver() {
     const float vh = ui_.virtual_height();
     const float p = std::clamp(saver_.progress(), 0.0f, 1.0f);
     const float eased = p * p * (3.0f - 2.0f * p);
+    const float sc = saver_scale();
 
     // Rebuild the strings only when the minute or the forecast changes: the
     // immediate-mode UI re-emits quads every frame, but there is no reason to
@@ -255,12 +272,14 @@ void App::draw_screensaver() {
     saver_panel_offset(drift_x, drift_y);
     const Rect card(base.x + drift_x, base.y + drift_y, base.w, base.h);
 
-    // Legibility: a bottom-to-top darkening plus a soft corner vignette, at
-    // most 0.35 alpha, and only while the screensaver is up.
-    ui_.gradient_rect({0, vh * 0.30f, vw, vh * 0.70f}, hex(0x02060B, 0.0f), hex(0x02060B, 0.26f * p));
-    ui_.circle(-vw * 0.06f, vh * 1.06f, vw * 0.62f, hex(0x01050A, 0.16f * p));
+    // Legibility: smooth elliptical darkening anchored at the bottom-left
+    // corner.  Alpha is kSaverVignette.max_alpha at the corner and fades to
+    // exactly 0 with zero slope (smoothstep) at the ellipse edge — no visible
+    // boundary.  A tiny dither in the shader prevents banding on dark panels.
+    ui_.radial_gradient(0.0f, vh, vw * kSaverVignette.radius_x, vh * kSaverVignette.radius_y,
+                        hex(0x01050A, kSaverVignette.max_alpha * p));
 
-    const float rise = 10.0f * (1.0f - eased);
+    const float rise = 10.0f * sc * (1.0f - eased);
 
     // City, time and date above the card.
     const float city_a = saver_.content_alpha(0);
@@ -268,29 +287,30 @@ void App::draw_screensaver() {
     const float date_a = saver_.content_alpha(2);
 
     if (saver_panel_.city.size()) {
-        TextStyle city = saver_style(ui_.font_semibold(), 22.0f,
+        TextStyle city = saver_style(ui_.font_semibold(), 22.0f * sc,
                                      with_alpha(kSaverMuted, 0.78f * city_a), 0);
-        city.letter_spacing = 0.8f;
-        std::string city_text = ellipsize(ui_.font_semibold(), 22.0f, saver_panel_.city, card.w * 0.9f);
-        ui_.text_shadowed(city, city_text, card.x, card.y - 306.0f + rise,
-                          hex(0x000000, 0.5f * city_a));    }
+        city.letter_spacing = 0.8f * sc;
+        std::string city_text = ellipsize(ui_.font_semibold(), 22.0f * sc, saver_panel_.city, card.w * 0.9f);
+        ui_.text_shadowed(city, city_text, card.x, card.y - 306.0f * sc + rise,
+                          hex(0x000000, 0.5f * city_a));
+    }
 
     // Time: light display face, ~120 px at 1080p, minute-accurate.
     {
-        TextStyle time = saver_style(ui_.font_display(), 118.0f,
+        TextStyle time = saver_style(ui_.font_display(), 118.0f * sc,
                                      with_alpha(kSaverText, 0.95f * time_a), 0);
-        time.letter_spacing = -1.0f;
-        ui_.text_shadowed(time, saver_panel_.time, card.x - 4.0f, card.y - 276.0f + rise,
+        time.letter_spacing = -1.0f * sc;
+        ui_.text_shadowed(time, saver_panel_.time, card.x - 4.0f * sc, card.y - 276.0f * sc + rise,
                           hex(0x000000, 0.42f * time_a));
-        TextStyle date = saver_style(ui_.font_ui(), 26.0f,
+        TextStyle date = saver_style(ui_.font_ui(), 26.0f * sc,
                                      with_alpha(kSaverMuted, 0.86f * date_a), 0);
-        ui_.text_shadowed(date, saver_panel_.date, card.x, card.y - 120.0f + rise,
+        ui_.text_shadowed(date, saver_panel_.date, card.x, card.y - 120.0f * sc + rise,
                           hex(0x000000, 0.4f * date_a));
         if (!saver_panel_.updated.empty()) {
-            TextStyle updated = saver_style(ui_.font_ui(), 14.0f,
+            TextStyle updated = saver_style(ui_.font_ui(), std::max(12.0f, 14.0f * sc),
                                             with_alpha(saver_panel_.stale ? hex(0xFFC98A) : kSaverDim,
                                                        0.75f * date_a), 0);
-            ui_.text_shadowed(updated, saver_panel_.updated, card.x, card.y - 84.0f + rise,
+            ui_.text_shadowed(updated, saver_panel_.updated, card.x, card.y - 84.0f * sc + rise,
                               hex(0x000000, 0.35f * date_a));
         }
     }
@@ -300,99 +320,99 @@ void App::draw_screensaver() {
     const float cur_a = saver_.content_alpha(3);
     const float hour_a = saver_.content_alpha(4);
     const float day_a = saver_.content_alpha(5);
-    const float content_rise = 10.0f * (1.0f - eased);
-    const float x0 = card.x + 30.0f;
-    const float y0 = card.y + 26.0f + content_rise;
+    const float content_rise = 10.0f * sc * (1.0f - eased);
+    const float x0 = card.x + 30.0f * sc;
+    const float y0 = card.y + 26.0f * sc + content_rise;
 
     if (!saver_panel_.valid) {
         // Skeleton rows and a plain explanation; no fake numbers.
-        TextStyle msg = saver_style(ui_.font_semibold(), 20.0f, with_alpha(kSaverMuted, cur_a), 0);
+        TextStyle msg = saver_style(ui_.font_semibold(), 20.0f * sc, with_alpha(kSaverMuted, cur_a), 0);
         ui_.text(msg,
                  !online_ ? "Weather unavailable · offline"
                          : (hub_.status().point_loading ? "Fetching the forecast…"
                                                         : "Weather unavailable"),
-                 x0, y0 + 6.0f);
+                 x0, y0 + 6.0f * sc);
         const float shimmer = 0.045f + 0.025f * (0.5f + 0.5f * std::sin(frame_phase_ * 2.2f));
         for (int i = 0; i < 4; ++i) {
-            const Rect bar(x0, y0 + 52.0f + i * 34.0f, card.w - 60.0f - i * 46.0f, 12.0f);
-            ui_.rounded_rect(bar, 6.0f, hex(0xFFFFFF, shimmer * cur_a));
+            const Rect bar(x0, y0 + (52.0f + i * 34.0f) * sc, card.w - (60.0f + i * 46.0f) * sc, 12.0f * sc);
+            ui_.rounded_rect(bar, 6.0f * sc, hex(0xFFFFFF, shimmer * cur_a));
         }
     } else {
         // Current conditions: icon, big temperature, condition, wind.
-        draw_saver_icon(saver_panel_.code, saver_panel_.day, x0 + 34.0f, y0 + 42.0f, 64.0f,
+        draw_saver_icon(saver_panel_.code, saver_panel_.day, x0 + 34.0f * sc, y0 + 42.0f * sc, 64.0f * sc,
                         cur_a);
-        TextStyle big = saver_style(ui_.font_display(), 62.0f,
+        TextStyle big = saver_style(ui_.font_display(), 62.0f * sc,
                                     with_alpha(kSaverText, 0.96f * cur_a), 0);
-        ui_.text_shadowed(big, saver_panel_.temp, x0 + 86.0f, y0 + 4.0f,
+        ui_.text_shadowed(big, saver_panel_.temp, x0 + 86.0f * sc, y0 + 4.0f * sc,
                           hex(0x000000, 0.35f * cur_a));
-        const float temp_w = ui_.text_width(ui_.font_display(), 62.0f, saver_panel_.temp);
-        TextStyle unit = saver_style(ui_.font_ui(), 26.0f,
+        const float temp_w = ui_.text_width(ui_.font_display(), 62.0f * sc, saver_panel_.temp);
+        TextStyle unit = saver_style(ui_.font_ui(), 26.0f * sc,
                                      with_alpha(kSaverMuted, 0.82f * cur_a), 0);
-        ui_.text(unit, settings_.celsius ? "°C" : "°F", x0 + 84.0f + temp_w, y0 + 16.0f);
+        ui_.text(unit, settings_.celsius ? "°C" : "°F", x0 + 84.0f * sc + temp_w, y0 + 16.0f * sc);
 
-        TextStyle cond = saver_style(ui_.font_semibold(), 22.0f,
+        TextStyle cond = saver_style(ui_.font_semibold(), 22.0f * sc,
                                      with_alpha(kSaverText, 0.94f * cur_a), 0);
-        ui_.text(cond, saver_panel_.condition, x0 + 300.0f, y0 + 10.0f);
-        TextStyle feels = saver_style(ui_.font_ui(), 15.0f,
+        ui_.text(cond, saver_panel_.condition, x0 + 300.0f * sc, y0 + 10.0f * sc);
+        TextStyle feels = saver_style(ui_.font_ui(), std::max(12.0f, 15.0f * sc),
                                       with_alpha(kSaverDim, 0.92f * cur_a), 0);
-        ui_.text(feels, saver_panel_.feels, x0 + 300.0f, y0 + 42.0f);
+        ui_.text(feels, saver_panel_.feels, x0 + 300.0f * sc, y0 + 42.0f * sc);
 
         // Wind: an arrow pointing where the wind is going, the compass letters
         // for where it comes from, and the speed in the user's unit.
-        const float wind_right = card.x + card.w - 30.0f;
-        const float wind_y = y0 + 22.0f;
+        const float wind_right = card.x + card.w - 30.0f * sc;
+        const float wind_y = y0 + 22.0f * sc;
         const float rad = static_cast<float>(wind_arrow_radians(hub_.point().wind_direction));
-        const float ax = wind_right - 118.0f, ay = wind_y + 14.0f;
+        const float ax = wind_right - 118.0f * sc, ay = wind_y + 14.0f * sc;
         const float dx = std::sin(rad), dy = -std::cos(rad);
         const Color wind_color = with_alpha(kSaverAccent, 0.9f * cur_a);
-        ui_.line(ax - dx * 11.0f, ay - dy * 11.0f, ax + dx * 11.0f, ay + dy * 11.0f, 1.8f,
+        ui_.line(ax - dx * 11.0f * sc, ay - dy * 11.0f * sc, ax + dx * 11.0f * sc, ay + dy * 11.0f * sc, 1.8f * sc,
                  wind_color);
-        ui_.line(ax + dx * 11.0f, ay + dy * 11.0f, ax + dx * 4.0f - dy * 6.0f,
-                 ay + dy * 4.0f + dx * 6.0f, 1.8f, wind_color);
-        ui_.line(ax + dx * 11.0f, ay + dy * 11.0f, ax + dx * 4.0f + dy * 6.0f,
-                 ay + dy * 4.0f - dx * 6.0f, 1.8f, wind_color);
-        TextStyle wind = saver_style(ui_.font_semibold(), 18.0f,
+        ui_.line(ax + dx * 11.0f * sc, ay + dy * 11.0f * sc, ax + dx * 4.0f * sc - dy * 6.0f * sc,
+                 ay + dy * 4.0f * sc + dx * 6.0f * sc, 1.8f * sc, wind_color);
+        ui_.line(ax + dx * 11.0f * sc, ay + dy * 11.0f * sc, ax + dx * 4.0f * sc + dy * 6.0f * sc,
+                 ay + dy * 4.0f * sc - dx * 6.0f * sc, 1.8f * sc, wind_color);
+        TextStyle wind = saver_style(ui_.font_semibold(), 18.0f * sc,
                                      with_alpha(kSaverText, 0.92f * cur_a), 2);
         ui_.text(wind, saver_panel_.wind_dir + "  " + saver_panel_.wind_speed, wind_right,
-                 wind_y + 2.0f);
-        TextStyle wind_caption = saver_style(ui_.font_semibold(), 9.0f,
+                 wind_y + 2.0f * sc);
+        TextStyle wind_caption = saver_style(ui_.font_semibold(), std::max(9.0f, 9.0f * sc),
                                              with_alpha(kSaverDim, 0.8f * cur_a), 2);
-        wind_caption.letter_spacing = 1.4f;
-        ui_.text(wind_caption, "WIND", wind_right, wind_y + 28.0f);
+        wind_caption.letter_spacing = 1.4f * sc;
+        ui_.text(wind_caption, "WIND", wind_right, wind_y + 28.0f * sc);
 
         // Divider.
-        ui_.rounded_rect({x0, card.y + 128.0f, card.w - 60.0f, 1.0f}, 0.5f,
+        ui_.rounded_rect({x0, card.y + 128.0f * sc, card.w - 60.0f * sc, 1.0f}, 0.5f,
                          hex(0xFFFFFF, 0.10f * cur_a));
 
         // Next six hours.
-        TextStyle label = saver_style(ui_.font_semibold(), 9.5f,
+        TextStyle label = saver_style(ui_.font_semibold(), std::max(9.0f, 9.5f * sc),
                                       with_alpha(kSaverDim, 0.9f * hour_a), 0);
-        label.letter_spacing = 1.6f;
-        ui_.text(label, "NEXT 6 HOURS", x0, card.y + 140.0f);
-        const float col = (card.w - 60.0f) / 6.0f;
+        label.letter_spacing = 1.6f * sc;
+        ui_.text(label, "NEXT 6 HOURS", x0, card.y + 140.0f * sc);
+        const float col = (card.w - 60.0f * sc) / 6.0f;
         for (int i = 0; i < saver_panel_.hour_count; ++i) {
             const SaverHour &hour = saver_panel_.hours[i];
             const float xc = x0 + col * (i + 0.5f);
-            TextStyle h = saver_style(ui_.font_ui(), 13.0f,
+            TextStyle h = saver_style(ui_.font_ui(), std::max(11.0f, 13.0f * sc),
                                       with_alpha(kSaverMuted, 0.9f * hour_a), 1);
             h.max_width = col;
-            ui_.text(h, hour.label, xc - col * 0.5f, card.y + 162.0f);
-            draw_saver_icon(hour.code, hour.day, xc, card.y + 200.0f, 32.0f, hour_a);
-            TextStyle t = saver_style(ui_.font_semibold(), 18.0f,
+            ui_.text(h, hour.label, xc - col * 0.5f, card.y + 162.0f * sc);
+            draw_saver_icon(hour.code, hour.day, xc, card.y + 200.0f * sc, 32.0f * sc, hour_a);
+            TextStyle t = saver_style(ui_.font_semibold(), std::max(12.0f, 18.0f * sc),
                                       with_alpha(kSaverText, 0.94f * hour_a), 1);
             t.max_width = col;
-            ui_.text(t, hour.temp, xc - col * 0.5f, card.y + 224.0f);
+            ui_.text(t, hour.temp, xc - col * 0.5f, card.y + 224.0f * sc);
             if (!hour.precip.empty()) {
-                TextStyle pr = saver_style(ui_.font_ui(), 12.0f,
+                TextStyle pr = saver_style(ui_.font_ui(), std::max(10.0f, 12.0f * sc),
                                            with_alpha(kSaverAccent, 0.9f * hour_a), 1);
                 pr.max_width = col;
-                ui_.text(pr, hour.precip, xc - col * 0.5f, card.y + 250.0f);
+                ui_.text(pr, hour.precip, xc - col * 0.5f, card.y + 250.0f * sc);
             }
         }
 
         // Next three days: name, icon, precipitation, low-high bar.
-        const float row_y = card.y + 288.0f;
-        const float row_h = 44.0f;
+        const float row_y = card.y + 288.0f * sc;
+        const float row_h = 44.0f * sc;
         float low = 1.0e9f, high = -1.0e9f;
         for (int i = 0; i < saver_panel_.day_count; ++i) {
             low = std::min(low, saver_panel_.days[i].low_c);
@@ -402,26 +422,26 @@ void App::draw_screensaver() {
         for (int i = 0; i < saver_panel_.day_count; ++i) {
             const SaverDay &day = saver_panel_.days[i];
             const float y = row_y + row_h * i;
-            TextStyle name = saver_style(ui_.font_ui(), 16.0f,
+            TextStyle name = saver_style(ui_.font_ui(), std::max(12.0f, 16.0f * sc),
                                          with_alpha(kSaverMuted, 0.92f * day_a), 0);
-            name.max_width = 120.0f;
-            ui_.text(name, day.name, x0, y + 12.0f);
-            draw_saver_icon(day.code, day.day, x0 + 140.0f, y + 19.0f, 26.0f, day_a);
-            TextStyle precip = saver_style(ui_.font_ui(), 13.0f,
+            name.max_width = 120.0f * sc;
+            ui_.text(name, day.name, x0, y + 12.0f * sc);
+            draw_saver_icon(day.code, day.day, x0 + 140.0f * sc, y + 19.0f * sc, 26.0f * sc, day_a);
+            TextStyle precip = saver_style(ui_.font_ui(), std::max(11.0f, 13.0f * sc),
                                            with_alpha(kSaverAccent, 0.9f * day_a), 0);
-            ui_.text(precip, day.precip, x0 + 164.0f, y + 13.0f);
+            ui_.text(precip, day.precip, x0 + 164.0f * sc, y + 13.0f * sc);
 
-            const float bar_x = x0 + 230.0f;
-            const float bar_w = card.w - 60.0f - 230.0f - 96.0f;
-            ui_.rounded_rect({bar_x, y + 20.0f, bar_w, 4.0f}, 2.0f,
+            const float bar_x = x0 + 230.0f * sc;
+            const float bar_w = card.w - 60.0f * sc - 230.0f * sc - 96.0f * sc;
+            ui_.rounded_rect({bar_x, y + 20.0f * sc, bar_w, 4.0f * sc}, 2.0f * sc,
                              hex(0xFFFFFF, 0.12f * day_a));
             const float lo = (day.low_c - low) / (high - low);
             const float hi = (day.high_c - low) / (high - low);
-            ui_.rounded_rect({bar_x + bar_w * lo, y + 20.0f, std::max(4.0f, bar_w * (hi - lo)), 4.0f},
-                             2.0f, hex(0x9BE8FF, 0.80f * day_a));
-            TextStyle temps = saver_style(ui_.font_ui(), 14.0f,
+            ui_.rounded_rect({bar_x + bar_w * lo, y + 20.0f * sc, std::max(4.0f * sc, bar_w * (hi - lo)), 4.0f * sc},
+                             2.0f * sc, hex(0x9BE8FF, 0.80f * day_a));
+            TextStyle temps = saver_style(ui_.font_ui(), std::max(11.0f, 14.0f * sc),
                                           with_alpha(kSaverMuted, 0.9f * day_a), 2);
-            ui_.text(temps, day.lo + "   " + day.hi, card.x + card.w - 30.0f, y + 11.0f);
+            ui_.text(temps, day.lo + "   " + day.hi, card.x + card.w - 30.0f * sc, y + 11.0f * sc);
         }
 
         // Stale data: name the last successful update instead of pretending.

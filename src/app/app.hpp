@@ -99,7 +99,8 @@ private:
     enum SettingId {
         SetHome = 0, SetStyle, SetTemp, SetWindUnit, SetDistance, SetClock,
         SetLayerDefault, SetWindOverlay, SetBorders, SetClouds, SetLabels,
-        SetAutoRotate, SetAmbient, SetBloom, SetQuality, SetFps, SetDataSaver,
+        SetAutoRotate, SetAmbient, SetSaverSize, SetSaverShowLabels,
+        SetBloom, SetQuality, SetFps, SetDataSaver,
         SetLabelsNavigating, SetLabelsZooming,
         SetRefresh, SetHelp, SetCredits, SetCount
     };
@@ -195,6 +196,7 @@ private:
     void prefetch_saver_data();
     void draw_screensaver();
     gfx::Rect saver_card_rect() const;
+    float saver_scale() const;
     void saver_panel_offset(float &dx, float &dy) const;
     void draw_saver_icon(int code, bool day, float cx, float cy, float size, float alpha);
     void draw_layer_rail();

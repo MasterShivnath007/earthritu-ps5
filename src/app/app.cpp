@@ -1329,10 +1329,9 @@ void App::handle_discover(const platform::Input &input) {
 }
 
 void App::handle_settings(const platform::Input &input) {
-    // 11 rows per page (the list scrolls), so the controller has to walk 11 as
-    // well.  With 10 here the last two rows of a page - Controls & help and
-    // Data sources - could not be reached at all.
-    constexpr int kRowsPerPage = 11;
+    // 12 rows per page (the list scrolls).  Keep this in sync with
+    // screens_settings.cpp.
+    constexpr int kRowsPerPage = 12;
     if (input.pressed & platform::BtnL1) {
         settings_page_ = (settings_page_ + 2) % 3;
         settings_focus_ = settings_page_ * kRowsPerPage;
@@ -1404,6 +1403,16 @@ void App::cycle_setting(SettingId id, int direction) {
                                             : std::string("Screensaver off"));
             break;
         }
+        case SetSaverSize:
+            settings_.saver_size = (settings_.saver_size + direction + 3) % 3;
+            toast(settings_.saver_size == 0 ? "Screensaver size: Large"
+                 : settings_.saver_size == 1 ? "Screensaver size: Medium"
+                                             : "Screensaver size: Small");
+            break;
+        case SetSaverShowLabels:
+            settings_.saver_show_labels = !settings_.saver_show_labels;
+            toast(settings_.saver_show_labels ? "Screensaver labels: On" : "Screensaver labels: Off");
+            break;
         case SetBloom: settings_.bloom = !settings_.bloom; break;
         case SetQuality: settings_.quality = std::max(0, std::min(2, settings_.quality + direction)); break;
         case SetFps: settings_.show_fps = !settings_.show_fps; break;
@@ -1438,6 +1447,8 @@ void App::activate_setting(SettingId id) {
         case SetLabels:
         case SetAutoRotate:
         case SetAmbient:
+        case SetSaverSize:
+        case SetSaverShowLabels:
         case SetBloom:
         case SetQuality:
         case SetFps:
@@ -1477,6 +1488,12 @@ std::string App::setting_value(SettingId id) const {
                 return std::to_string(settings_.ambient_seconds) + " s";
             return std::to_string(settings_.ambient_seconds / 60) + " min";
         }
+        case SetSaverSize:
+            return settings_.saver_size == 0 ? "Large"
+                 : settings_.saver_size == 1 ? "Medium"
+                                             : "Small";
+        case SetSaverShowLabels:
+            return settings_.saver_show_labels ? "On" : "Off";
         case SetBloom: return settings_.bloom ? "On" : "Off";
         case SetQuality:
             return settings_.quality == 0 ? "Performance" : settings_.quality == 2 ? "Cinematic" : "Balanced";
@@ -1601,7 +1618,8 @@ void App::render() {
     // Bloom is off while the screensaver owns the frame: the panel is the
     // subject and four full-screen passes are not worth it behind glass.
     const bool bloom = settings_.bloom && bloom_on_ && label_fade_ > 0.6f && !saver_.visible();
-    const float saver_dim = 1.0f - 0.12f * std::clamp(saver_.progress(), 0.0f, 1.0f);
+    const float saver_dim =
+        1.0f - kSaverVignette.exposure_dip * std::clamp(saver_.progress(), 0.0f, 1.0f);
     diag::mark("post.end");
     {
         diag::ProfileScope scope("post_end");
@@ -1666,10 +1684,11 @@ void App::render() {
         const gfx::Rect card = saver_card_rect();
         float drift_x = 0.0f, drift_y = 0.0f;
         saver_panel_offset(drift_x, drift_y);
-        const float rise = 24.0f * (1.0f - p);
+        const float sc = saver_scale();
+        const float rise = 24.0f * sc * (1.0f - p);
         const float alpha = 0.94f * std::min(1.0f, p * 1.6f);
         glass_.draw((card.x + drift_x) * s, (card.y + drift_y + rise) * s, card.w * s, card.h * s,
-                    32.0f * s, alpha, window_w, window_h);
+                    32.0f * sc * s, alpha, window_w, window_h);
     }
     diag::mark("ui.atlas");
     {
@@ -1703,6 +1722,7 @@ void App::render() {
     }
 
     if (saver_.visible()) {
+        if (settings_.saver_show_labels) draw_city_labels();
         draw_screensaver();
     } else if (modal_ != ModalNone) {
         draw_toast();

@@ -44,8 +44,9 @@ TextStyle style(int font, float size, Color color, int align = 0) {
 const char *kSettingLabels[] = {
     "Home location", "Basemap", "Temperature", "Wind speed", "Distance",
     "Clock", "Default layer", "Wind streamlines", "Borders", "Clouds",
-    "City labels", "Auto orbit", "Screensaver", "Bloom", "Render quality",
-    "Performance overlay", "Data saver", "Labels while panning", "Labels while zooming",
+    "City labels", "Auto orbit", "Screensaver", "Widget size", "Background labels",
+    "Bloom", "Render quality", "Performance overlay", "Data saver",
+    "Labels while panning", "Labels while zooming",
     "Refresh live data", "Controls & help", "Data sources",
 };
 
@@ -53,7 +54,9 @@ const char *kSettingDescriptions[] = {
     "Where every launch begins", "Bundled, or a tile source", "Celsius or Fahrenheit",
     "km/h or mph", "Kilometres or miles", "24-hour or 12-hour", "Weather on launch",
     "Animated 10 m flow", "Country outlines", "Real cloud layer", "Names and temperatures",
-    "Slow drift when idle", "Screensaver timeout", "Cinematic glow", "Resolution and effects",
+    "Slow drift when idle", "Screensaver timeout", "Large, Medium or Small panel",
+    "Show map labels in screensaver",
+    "Cinematic glow", "Resolution and effects",
     "Frame rate overlay", "Longer refresh intervals",
     "Keep labels on while panning", "Keep labels on while zooming",
     "Reload weather now", "Controller map", "Credits and licenses",
@@ -61,8 +64,9 @@ const char *kSettingDescriptions[] = {
 
 const char *kSettingIcons[] = {
     "map-pin", "layers", "thermometer", "wind", "navigation", "clock", "gauge",
-    "wind", "globe", "cloud", "map-pin", "orbit", "moon", "sun", "sliders-horizontal",
-    "activity", "radio", "map-pin", "map-pin", "refresh-cw", "info", "github",
+    "wind", "globe", "cloud", "map-pin", "orbit", "moon", "sliders-horizontal", "map-pin",
+    "sun", "sliders-horizontal", "activity", "radio", "map-pin", "map-pin",
+    "refresh-cw", "info", "github",
 };
 
 }  // namespace
@@ -71,7 +75,7 @@ gfx::Rect App::settings_row_rect(int index) const {
     const float w = ui_.virtual_width();
     const float panel_w = std::min(w - 96.0f, 1240.0f);
     const float panel_x = (w - panel_w) * 0.5f;
-    const int row = std::clamp(index % 11, 0, 10) - settings_scroll_;
+    const int row = std::clamp(index % 12, 0, 11) - settings_scroll_;
     return {panel_x + 18.0f, 264.0f + row * 62.0f, panel_w - 36.0f, 56.0f};
 }
 
@@ -128,7 +132,7 @@ void App::draw_settings_hud() {
         if (on) ui_.rounded_rect({tab_x, 136.0f, tab_w[page], 3.0f}, 1.5f, kAccent);
         add_hit({tab_x - 8, 98.0f, tab_w[page] + 16, 44.0f}, [this, page] {
             settings_page_ = page;
-            settings_focus_ = page * 11;
+            settings_focus_ = page * 12;
         });
         tab_x += tab_w[page] + 64.0f;
     }
@@ -141,12 +145,12 @@ void App::draw_settings_hud() {
         if (settings_flash_ > 0.01f) {
             ui_.rounded_rect(focus, 14, hex(0xE9FFFC, 0.12f * settings_flash_));
         }
-        const int first = settings_page_ * 11;
-        const int last = std::min(static_cast<int>(SetCount), first + 11);
-        // Scroll so the focused row is always on screen.  Ten rows fit; a page
-        // may hold eleven.
+        const int per_page = 12;
+        const int first = settings_page_ * per_page;
+        const int last = std::min(static_cast<int>(SetCount), first + per_page);
+        // Scroll so the focused row is always on screen.  Ten rows fit.
         {
-            const int focus_row = std::clamp(settings_focus_ - first, 0, 10);
+            const int focus_row = std::clamp(settings_focus_ - first, 0, per_page - 1);
             const int rows = last - first;
             if (focus_row < settings_scroll_) settings_scroll_ = focus_row;
             if (focus_row > settings_scroll_ + 9) settings_scroll_ = focus_row - 9;

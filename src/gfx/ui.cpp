@@ -82,8 +82,22 @@ void main() {
         float alpha = exp(-max(d, 0.0) / blur);
         alpha *= 1.0 - smoothstep(0.0, 2.0, -d);
         out_color.a *= alpha;
-    } else {
+    } else if (vMode < 4.5) {
         out_color *= texture(uTexture, vUV);
+    } else {
+        // mode 5: radial/elliptical gradient. Alpha falls from 1 at center to
+        // 0 at the ellipse edge with zero slope at both ends (smoothstep).
+        // vLocal = pixel offset from center, vShape.xy = radii.
+        vec2 p = vLocal / max(vShape.xy, vec2(1.0));
+        float d = length(p);
+        float alpha = 1.0 - smoothstep(0.0, 1.0, d);
+        out_color.a *= alpha;
+    }
+    // Tiny dither to avoid banding on dark TV panels (~1 LSB).
+    // Deterministic per-pixel hash, breaks up 8-bit quantisation steps.
+    if (out_color.a > 0.001 && out_color.a < 0.999) {
+        float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        out_color.rgb += (dither - 0.5) / 255.0;
     }
     if (out_color.a <= 0.001) discard;
     fragColor = out_color;
@@ -342,6 +356,17 @@ void Ui::glow(const Rect &r, float radius, float blur, Color color) {
     const float s = scale_;
     add_quad({r.x * s, r.y * s, r.w * s, r.h * s}, 0, 0, r.w * s * 0.5f, r.h * s * 0.5f,
              blur * s, color, color, 0, 0, 1, 1, 3.0f, white_.id);
+}
+
+void Ui::radial_gradient(float cx, float cy, float rx, float ry, Color center) {
+    // Quad covers the full ellipse; the shader fades alpha to exactly 0 at the
+    // edge with zero slope (smoothstep), so there is no visible boundary.
+    const float s = scale_;
+    const float x = (cx - rx) * s;
+    const float y = (cy - ry) * s;
+    const float w = rx * 2.0f * s;
+    const float h = ry * 2.0f * s;
+    add_quad({x, y, w, h}, 0, 0, rx * s, ry * s, 0.0f, center, center, 0, 0, 1, 1, 5.0f, white_.id);
 }
 
 void Ui::line(float x0, float y0, float x1, float y1, float thickness, Color color) {

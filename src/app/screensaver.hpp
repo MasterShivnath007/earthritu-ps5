@@ -13,6 +13,20 @@ namespace nimbus {
 
 enum class UiMode { Normal = 0, LabelsHidden = 1, Screensaver = 2 };
 
+// ---- Screensaver vignette config (Phase 2) ---------------------------------
+// Single config block for the background darkening.  The gradient is an
+// elliptical falloff anchored at the bottom-left corner: alpha is max_alpha at
+// the corner and fades to exactly 0 (zero slope, smoothstep) at the ellipse
+// edge.  exposure_dip is the global scene dim applied in render().
+struct SaverVignetteConfig {
+    float max_alpha = 0.35f;        // maximum opacity at the anchor corner
+    float radius_x = 1.05f;         // ellipse radius as fraction of screen width
+    float radius_y = 1.10f;         // ellipse radius as fraction of screen height
+    float exposure_dip = 0.12f;     // global scene dim (0.12 = 12%)
+    // Falloff curve: smoothstep(0,1,d) in the shader (zero slope at both ends).
+};
+inline constexpr SaverVignetteConfig kSaverVignette{};
+
 // A normalised view of one frame of controller input, decoupled from the
 // platform struct so the tests can drive it by hand.
 struct SaverInput {

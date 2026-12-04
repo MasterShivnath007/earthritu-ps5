@@ -1360,7 +1360,19 @@ void App::draw_temperature_legend() {
 void App::draw_city_labels() {
     diag::ProfileScope scope("city_labels");
     place_boxes_.clear();
-    if (!settings_.labels) return;
+    const bool saver_labels = saver_.visible() && settings_.saver_show_labels;
+    if (!settings_.labels && !saver_labels) return;
+    const float saved_label_fade = label_fade_;
+    struct FadeRestore {
+        float &ref;
+        float value;
+        ~FadeRestore() { ref = value; }
+    } fade_restore{label_fade_, saved_label_fade};
+    if (saver_labels) {
+        // Fade labels in/out with the screensaver animation.
+        const float sp = std::clamp(saver_.progress(), 0.0f, 1.0f);
+        label_fade_ = std::max(label_fade_, sp);
+    }
     // P4: labels are not allowed to touch the first zoom.  They fade back in
     // only after the camera has been still for ~120 ms; the label set itself
     // is unchanged and already prepared.
@@ -1369,6 +1381,16 @@ void App::draw_city_labels() {
     const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
     const float half_lon = half_lat * 1.9f;
     std::vector<Rect> used;
+    // When the screensaver is showing labels, reserve the panel + clock/date
+    // area so labels never overlap the widget.  The rect is expanded by a
+    // margin for a soft visual gap.
+    if (saver_labels) {
+        const Rect card = saver_card_rect();
+        const float sc = saver_scale();
+        // Covers clock, date, updated line and the glass card.
+        used.push_back({card.x - 24.0f, card.y - 340.0f * sc - 24.0f,
+                        card.w + 48.0f, card.h + 340.0f * sc + 48.0f});
+    }
     auto free_space = [&](const Rect &r) {
         for (const Rect &u : used) {
             if (!(r.x + r.w < u.x || u.x + u.w < r.x || r.y + r.h < u.y || u.y + u.h < r.y))

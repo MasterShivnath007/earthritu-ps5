@@ -50,6 +50,9 @@ bool Settings::load(const std::string &data_dir) {
     // Older files stored whole minutes.
     ambient_seconds = json.get("ambient_seconds").as_int(
         json.get("ambient_minutes").as_int(ambient_seconds / 60) * 60);
+    saver_size = json.get("saver_size").as_int(saver_size);
+    if (saver_size < 0 || saver_size > 2) saver_size = 0;
+    saver_show_labels = json.get("saver_show_labels").as_bool(saver_show_labels);
     quality = json.get("quality").as_int(quality);
     render_scale = static_cast<float>(json.get("render_scale").as_number(render_scale));
     data_saver = json.get("data_saver").as_int(data_saver);
@@ -89,6 +92,8 @@ bool Settings::save(const std::string &data_dir) const {
     out += "  \"labels_while_zooming\": "; out += labels_while_zooming ? "true" : "false"; out += ",\n";
     out += "  \"show_orbits\": "; out += show_orbits ? "true" : "false"; out += ",\n";
     std::snprintf(buffer, sizeof(buffer), "  \"ambient_seconds\": %d,\n", ambient_seconds); out += buffer;
+    std::snprintf(buffer, sizeof(buffer), "  \"saver_size\": %d,\n", saver_size); out += buffer;
+    out += "  \"saver_show_labels\": "; out += saver_show_labels ? "true" : "false"; out += ",\n";
     std::snprintf(buffer, sizeof(buffer), "  \"basemap\": %d,\n", basemap); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"quality\": %d,\n", quality); out += buffer;
     std::snprintf(buffer, sizeof(buffer), "  \"render_scale\": %.6f,\n", render_scale); out += buffer;

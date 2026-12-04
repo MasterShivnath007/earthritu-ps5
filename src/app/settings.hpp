@@ -31,6 +31,8 @@ struct Settings {
     bool labels_while_zooming = false;      // ... and while zooming
     bool show_orbits = true;
     int ambient_seconds = 120;  // 0 = screensaver never starts
+    int saver_size = 0;         // 0 Large (1.0), 1 Medium (0.8), 2 Small (0.65)
+    bool saver_show_labels = false;  // show map/city labels during screensaver
     int quality = 1;            // 0 performance, 1 balanced, 2 quality
     float render_scale = 1.0f;
     int data_saver = 0;

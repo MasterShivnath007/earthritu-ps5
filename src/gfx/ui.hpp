@@ -79,6 +79,10 @@ public:
     void gradient_rect(const Rect &rect, Color top, Color bottom);
     void rounded_rect_gradient(const Rect &rect, float radius, Color top, Color bottom);
     void glow(const Rect &rect, float radius, float blur, Color color);
+    // Smooth radial/elliptical gradient anchored at (cx,cy). Alpha is
+    // `center.a` at center and fades to 0 at radius (rx,ry) with zero slope
+    // at both ends (smoothstep). No visible boundary.
+    void radial_gradient(float cx, float cy, float rx, float ry, Color center);
     void line(float x0, float y0, float x1, float y1, float thickness, Color color);
     void circle(float cx, float cy, float radius, Color color);
     void ring(float cx, float cy, float radius, float thickness, Color color);
