@@ -5,7 +5,7 @@
 | Version | Tag | Branch | contentVersion | Notes |
 |---------|-----|--------|----------------|-------|
 | v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
-| v1.1 (current) | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Smooth vignette + widget size + labels option |
+| v1.1 (current) | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
 
 ## How to restore
 
@@ -45,9 +45,15 @@ On screen:
 ## Build fingerprints
 
 ### v1.1
-- Binary: `build-desktop/nimbus` SHA-256 `2008d9a2368968da97bb8704c099a86bdac365b79a7c358e0c74e48bf8b1e608`
-- Tests: `build-desktop/nimbus_tests` SHA-256 `e48cb3ed5ef5d702372d7fd30a283a8c5b14586082e11c62151aa0fc0fbe480b`
-- Source zip: `screensaver-v1.1-final.zip` SHA-256 `0a9e44b5486ef24bb300464d968b49c9bcbc67da294cd6a192a832156e46b78e`
+- Commit: `screensaver-v1.1-final` (code `e04df84`, docs on top)
+- Desktop binary: SHA-256 `112542c52d4da58825dd6f88508c7f2fc637e07a194b532eccbdef70969141e7`
+- Tests: SHA-256 `6cee8c923359defbb0f17b8cc03ca6db54284f151e50b95fc29ad609834c292a`
+- Source zip: `releases/screensaver-v1.1-final.zip` (SHA-256 in `screensaver-v1.1-final.zip.sha256`)
+- Console release zip: `releases/PPSA99060-01.000.020.zip` SHA-256 `72a892e87c15d0985538a1022e66ee54b0d57a6d8e1699d45832697a894b5e21`
+- Installed eboot.bin 24322536 bytes, sha1 prefix `f9c0c5754ac6`
+- Crash fix: all tile/field surfaces pre-created in `init()` (`tile pool pre-created 384 surfaces`), no
+  `glTexImage2D` after init in any data path; `update_*` refuse to reallocate on size mismatch;
+  `glGetError` drained before the R16 upload. Screensaver scrim is one smooth C1 pass.
 
 ### v1
 - Binary: `build-desktop/nimbus` SHA-256 `3557e8ebffabc3ca0e64da4eb83728ac25c04c9bac52f9eec5e0077689cbb517`
@@ -58,3 +64,17 @@ On screen:
 - `saver_size`: 0 (Large) if missing
 - `saver_show_labels`: false if missing
 - Older builds ignore unknown keys; new build defaults missing keys.
+
+## Screensaver v1.1 acceptance numbers (measured on desktop, 2026-12-05)
+- Scrim luminance step, gradient-only render (`NIMBUS_VIGNETTE_PLOT=1`):
+  max **0.39 % per pixel at 1080p, 0.39 % at 4K** on 3 horizontal lines and the BL→TR diagonal.
+  Alpha is 0 with zero slope toward the top-right; peak opacity 0.35 at the bottom-left.
+- Widget sizes: Large 1.00×, Medium 0.80×, Small **0.72×** (raised from 0.65× to keep the
+  9.5 px caption above the ~7 px floor; text is re-rasterised, box bottom-left anchored, the
+  80 px safe-area margin does not scale).
+- Labels: excluded over the clock/date/card by a soft rect; capital/state-capital marker dots
+  are point-tested against it (they used to show through the frosted card).
+- Frame time (1920×1080, NIMBUS_PERF): normal **10.3 ms**, saver **10.0 ms**, saver+labels **10.2 ms**
+  (all ≥ 60 fps, saver within noise of normal).
+- Memory: RSS flat 194–196 MB from t=25 s to t=130 s; no growth. Boot peak ~592 MB
+  (384 pre-created tile surfaces + day/night). ASan+UBSan 60 s run clean, no reports.
