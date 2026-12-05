@@ -255,6 +255,15 @@ void App::draw_screensaver() {
     const float eased = p * p * (3.0f - 2.0f * p);
     const float sc = saver_scale();
 
+    // Verification hook: render the scrim alone over a flat mid-grey so the
+    // luminance profile (and its per-pixel steps) can be measured without the
+    // map, labels or panel content in the way.
+    if (std::getenv("NIMBUS_VIGNETTE_PLOT")) {
+        ui_.rect({0, 0, vw, vh}, hex(0x808080, 1.0f));
+        ui_.saver_scrim(vw, vh, hex(0x01050A, kSaverVignette.max_alpha * p));
+        return;
+    }
+
     // Rebuild the strings only when the minute or the forecast changes: the
     // immediate-mode UI re-emits quads every frame, but there is no reason to
     // re-run date/time formatting 60 times a second.
@@ -272,15 +281,12 @@ void App::draw_screensaver() {
     saver_panel_offset(drift_x, drift_y);
     const Rect card(base.x + drift_x, base.y + drift_y, base.w, base.h);
 
-    // Legibility: smooth bottom-to-top darkening plus a smooth bottom-left
-    // elliptical gradient.  Both fade to exactly 0 with zero slope (no hard
-    // edge).  The radial gradient replaces the old solid circle (which had a
-    // sharp circular boundary).  Max combined opacity = kSaverVignette.max_alpha.
-    const float base_a = kSaverVignette.max_alpha * 0.63f * p;
-    const float corner_a = kSaverVignette.max_alpha * 0.37f * p;
-    ui_.gradient_rect({0, vh * 0.30f, vw, vh * 0.70f}, hex(0x02060B, 0.0f), hex(0x02060B, base_a));
-    ui_.radial_gradient(0.0f, vh, vw * kSaverVignette.radius_x, vh * kSaverVignette.radius_y,
-                        hex(0x01050A, corner_a));
+    // Legibility scrim: a single smooth pass - vertical darkening of the lower
+    // area plus a diagonal bottom-left falloff.  Both terms are C1 smooth and
+    // simply add, alpha reaches exactly 0 with zero slope toward the top-right,
+    // and there is no radial iso-edge to read as a disc.  Peak opacity at the
+    // bottom-left corner is kSaverVignette.max_alpha.
+    ui_.saver_scrim(vw, vh, hex(0x01050A, kSaverVignette.max_alpha * p));
 
     const float rise = 10.0f * sc * (1.0f - eased);
 

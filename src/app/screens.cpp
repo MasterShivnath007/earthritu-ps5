@@ -1384,13 +1384,26 @@ void App::draw_city_labels() {
     // When the screensaver is showing labels, reserve the panel + clock/date
     // area so labels never overlap the widget.  The rect is expanded by a
     // margin for a soft visual gap.
+    Rect saver_excl{};
+    bool has_saver_excl = false;
     if (saver_labels) {
         const Rect card = saver_card_rect();
         const float sc = saver_scale();
         // Covers clock, date, updated line and the glass card.
-        used.push_back({card.x - 24.0f, card.y - 340.0f * sc - 24.0f,
-                        card.w + 48.0f, card.h + 340.0f * sc + 48.0f});
+        saver_excl = {card.x - 24.0f, card.y - 340.0f * sc - 24.0f,
+                      card.w + 48.0f, card.h + 340.0f * sc + 48.0f};
+        has_saver_excl = true;
+        used.push_back(saver_excl);
     }
+    // Markers (capital / state-capital dots and rings) are drawn whether or not
+    // their text fits, so they need their own point test against the reserved
+    // area; otherwise a gold dot shows through the frosted card.
+    auto point_reserved = [&](float x, float y) {
+        if (!has_saver_excl) return false;
+        const float pad = 10.0f;
+        return x > saver_excl.x - pad && x < saver_excl.x + saver_excl.w + pad &&
+               y > saver_excl.y - pad && y < saver_excl.y + saver_excl.h + pad;
+    };
     auto free_space = [&](const Rect &r) {
         for (const Rect &u : used) {
             if (!(r.x + r.w < u.x || u.x + u.w < r.x || r.y + r.h < u.y || u.y + u.h < r.y))
@@ -1624,6 +1637,7 @@ void App::draw_city_labels() {
             if (sx < 40 || sy < 120 || sx > ui_.virtual_width() - 40 ||
                 sy > ui_.virtual_height() - 80)
                 continue;
+            if (point_reserved(sx, sy)) continue;
             ui_.circle(sx, sy, capital.territory ? 2.8f : 3.3f,
                        hex(0xFFC65C, 0.98f * capital_dots));
             ui_.ring(sx, sy, capital.territory ? 5.0f : 6.0f, 1.3f,
@@ -1662,6 +1676,7 @@ void App::draw_city_labels() {
             if (sx < 36 || sy < 110 || sx > ui_.virtual_width() - 36 ||
                 sy > ui_.virtual_height() - 70)
                 continue;
+            if (point_reserved(sx, sy)) continue;
             // State capitals get their own mark: a square inside a gold ring,
             // distinct from the city dots and the country-capital star.
             ui_.rect({sx - 2.4f, sy - 2.4f, 4.8f, 4.8f}, hex(0xFFD27A, 0.95f * state_cap_dots));

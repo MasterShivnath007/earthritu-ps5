@@ -116,6 +116,9 @@ bool Texture2D::create_rgba(int w, int h, const void *pixels, bool mipmaps) {
         const GLenum create_err = glGetError();
         if (create_err != GL_NO_ERROR) {
             diag::eventf("tex create FAILED %dx%d err=%u id=%u", w, h, create_err, id);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            release();      // drop the id: a texture with no storage is unusable
+            return false;
         }
     }
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -220,7 +223,10 @@ void Texture2D::update_rgba(int w, int h, const void *pixels) {
     diag::ProfileScope scope("tex_update_rgba");
     scope.set_detail("w=%d h=%d id=%u", w, h, id);
     if (!id || width != w || height != h) {
-        create_rgba(w, h, pixels, false);
+        // Never allocate a new surface here: a mid-session glTexImage2D trapped
+        // the console driver.  All surfaces that take per-frame data are
+        // pre-created in init(); a size mismatch is a bug, reported not hidden.
+        diag::eventf("update_rgba size mismatch %dx%d vs %dx%d id=%u", w, h, width, height, id);
         return;
     }
     glBindTexture(GL_TEXTURE_2D, id);
@@ -240,7 +246,7 @@ void Texture2D::update_r8_image(int w, int h, const void *pixels) {
     diag::ProfileScope scope("tex_update_r8");
     scope.set_detail("w=%d h=%d id=%u", w, h, id);
     if (!id || width != w || height != h) {
-        create_r8(w, h, pixels, false);
+        diag::eventf("update_r8 size mismatch %dx%d vs %dx%d id=%u", w, h, width, height, id);
         return;
     }
     glBindTexture(GL_TEXTURE_2D, id);
@@ -286,8 +292,13 @@ bool Texture2D::update_r16_image(int w, int h, const void *pixels) {
     diag::ProfileScope scope("tex_update_r16");
     scope.set_detail("w=%d h=%d id=%u", w, h, id);
     if (!id || width != w || height != h) {
-        return create_r16(w, h, pixels, false);
+        diag::eventf("update_r16 size mismatch %dx%d vs %dx%d id=%u", w, h, width, height, id);
+        return false;
     }
+    // Drain any earlier error so the returned flag describes this upload only;
+    // a stale error here used to make the pressure layer fall back to 8-bit and
+    // then write 8-bit data into the R16 texture on every later call.
+    while (glGetError() != GL_NO_ERROR) {}
     glBindTexture(GL_TEXTURE_2D, id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_SHORT, pixels);
@@ -298,7 +309,11 @@ bool Texture2D::update_r16_image(int w, int h, const void *pixels) {
 bool Texture2D::update_r16f_image(int w, int h, const void *pixels) {
     diag::ProfileScope scope("tex_update_r16f");
     scope.set_detail("w=%d h=%d id=%u", w, h, id);
-    if (!id || width != w || height != h) return create_r16f(w, h, pixels, false);
+    if (!id || width != w || height != h) {
+        diag::eventf("update_r16f size mismatch %dx%d vs %dx%d id=%u", w, h, width, height, id);
+        return false;
+    }
+    while (glGetError() != GL_NO_ERROR) {}
     glBindTexture(GL_TEXTURE_2D, id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_HALF_FLOAT, pixels);

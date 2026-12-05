@@ -87,11 +87,25 @@ void main() {
     } else {
         // mode 5: radial/elliptical gradient. Alpha falls from 1 at center to
         // 0 at the ellipse edge with zero slope at both ends (smoothstep).
-        // vLocal = pixel offset from center, vShape.xy = radii.
-        vec2 p = vLocal / max(vShape.xy, vec2(1.0));
-        float d = length(p);
-        float alpha = 1.0 - smoothstep(0.0, 1.0, d);
-        out_color.a *= alpha;
+        // vLocal = pixel offset from center, vShape.xy = half extents.
+        vec2 q = clamp(vLocal / max(vShape.xy, vec2(1.0)), vec2(-1.0), vec2(1.0));
+        if (vShape.z > 0.5) {
+            // mode 6: screensaver scrim.  q in [-1,1]^2 over the full screen.
+            // u: 0 left -> 1 right, v: 0 top -> 1 bottom.
+            float u = (q.x + 1.0) * 0.5;
+            float v = (q.y + 1.0) * 0.5;
+            // Vertical: zero above 30%, smoothstep to full at the bottom edge.
+            float vert = smoothstep(0.30, 1.0, v);
+            // Diagonal: 1 at the bottom-left corner, 0 at the top-right, with
+            // straight (45 deg) iso-lines and zero slope at both ends.
+            float s = 0.5 * (u + (1.0 - v));
+            float diag = 1.0 - smoothstep(0.0, 1.0, s);
+            out_color.a *= clamp(vert * 0.63 + diag * 0.37, 0.0, 1.0);
+        } else {
+            float d = length(q);
+            float alpha = 1.0 - smoothstep(0.0, 1.0, d);
+            out_color.a *= alpha;
+        }
     }
     // Tiny dither to avoid banding on dark TV panels (~1 LSB).
     // Deterministic per-pixel hash, breaks up 8-bit quantisation steps.
@@ -367,6 +381,14 @@ void Ui::radial_gradient(float cx, float cy, float rx, float ry, Color center) {
     const float w = rx * 2.0f * s;
     const float h = ry * 2.0f * s;
     add_quad({x, y, w, h}, 0, 0, rx * s, ry * s, 0.0f, center, center, 0, 0, 1, 1, 5.0f, white_.id);
+}
+
+void Ui::saver_scrim(float width, float height, Color color) {
+    const float s = scale_;
+    const float w = width * s, h = height * s;
+    // Full-screen quad; vShape.z = 1 selects the scrim branch in the shader.
+    add_quad({0, 0, w, h}, w * 0.5f, h * 0.5f, w * 0.5f, h * 0.5f, 1.0f, color, color, 0, 0,
+             1, 1, 5.0f, white_.id);
 }
 
 void Ui::line(float x0, float y0, float x1, float y1, float thickness, Color color) {

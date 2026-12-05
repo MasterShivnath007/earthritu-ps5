@@ -251,6 +251,11 @@ std::string EarthRenderer::tile_cache(int layer, int z, int x, int y) const {
 
 namespace {
 int probe_single_channel_precision();
+// Tile surface pool, declared here so init() can pre-create every surface.
+// The cache holds up to 320 resident tiles plus indices still in their 3-frame
+// release delay, so 384 covers the pool at its historical high-water mark.
+constexpr int kTilePoolMax = 384;
+constexpr int kTileSize = 256;
 }  // namespace
 
 bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_dir) {
@@ -343,6 +348,28 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
                      weather_tex_[0].id, weather_tex_[1].id, global_temp_tex_[0].id,
                      global_temp_tex_[1].id, global_pressure_tex_[0].id,
                      global_pressure_tex_[1].id, pressure_precision_);
+    }
+    // Pre-create the whole tile surface pool here, at boot, exactly like the
+    // field textures above.  pool growth used to call glTexImage2D whenever a
+    // new tile arrived, and a data refresh (grid upload + five satellite
+    // frames + new tiles) put ~12 surface layouts a second into the driver -
+    // the same mid-session glTexImage2D that trapped the console.  With every
+    // surface allocated up front, acquire_tile_texture only ever binds and
+    // uploads into memory the driver already owns.
+    {
+        tile_pool_.reserve(static_cast<size_t>(kTilePoolMax));
+        tile_pool_free_.reserve(static_cast<size_t>(kTilePoolMax));
+        for (int i = 0; i < kTilePoolMax; ++i) {
+            Texture2D surface;
+            if (!surface.create_rgba(kTileSize, kTileSize, nullptr, false)) {
+                diag::eventf("tile pool pre-create stopped at %d", i);
+                break;
+            }
+            surface.set_filter(true, false);
+            tile_pool_.push_back(std::move(surface));
+            tile_pool_free_.push_back(i);
+        }
+        diag::eventf("tile pool pre-created %zu surfaces", tile_pool_.size());
     }
     sphere_ = make_sphere(1.0f, 256, 128);
     tile_grid_ = make_grid(16);
@@ -1089,6 +1116,10 @@ void EarthRenderer::set_global_pressure(const std::vector<float> &hpa, int width
 
 void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int height) {
     if (width <= 0 || height <= 0) return;
+    if (pixels.size() < static_cast<size_t>(width) * static_cast<size_t>(height)) {
+        diag::eventf("temp update rejected: %zu bytes for %dx%d", pixels.size(), width, height);
+        return;
+    }
     diag::eventf("temp update begin %dx%d bytes=%zu", width, height, pixels.size());
     // Same in-place R8 update as pressure: no texture deletion, no mip chain
     // on the NPOT field.
@@ -1621,14 +1652,8 @@ bool EarthRenderer::key_useful(uint64_t key) const {
 // A fixed pool means the driver lays out 320 surfaces once, and after that an
 // upload is a plain glTexSubImage2D into memory it already owns.
 namespace {
-// The cache holds up to 320 resident tiles and a crowded level really does
-// show 322 at once (the trace showed tiles=322), so the pool has to cover the
-// whole cache plus the few indices that are still in their release delay.
-// At 336 the pool ran dry within seconds and every later tile fell back to
-// creating and deleting a texture - the console log reached texture id 3920
-// in two minutes and the driver died on the churn.
-constexpr int kTilePoolMax = 512;
-constexpr int kTileSize = 256;
+// The pool constants live near the top of the file so init() can pre-create the
+// surfaces; the note there explains the sizing.
 }  // namespace
 
 GLuint EarthRenderer::acquire_tile_texture(uint64_t token, int w, int h, int &pool_index) {
@@ -1681,12 +1706,13 @@ GLuint EarthRenderer::acquire_tile_texture(uint64_t token, int w, int h, int &po
         }
         return 0;
     }
-    Texture2D texture;
-    if (!texture.create_rgba(kTileSize, kTileSize, nullptr, false)) return 0;
-    texture.set_filter(true, false);
-    tile_pool_.push_back(std::move(texture));
-    pool_index = static_cast<int>(tile_pool_.size()) - 1;
-    return tile_pool_[static_cast<size_t>(pool_index)].id;
+    // No surface is available and the pool is already at its pre-created size;
+    // never create one here (that is the mid-session glTexImage2D that trapped
+    // the driver).  Starve this tile instead - it keeps its ancestor and the
+    // next pump retries once a surface frees.
+    diag::eventf("tile pool exhausted (%zu surfaces, no reclaimable tile)",
+                 tile_pool_.size());
+    return 0;
 }
 
 void EarthRenderer::release_tile_texture(TileSlot &slot) {

@@ -83,6 +83,11 @@ public:
     // `center.a` at center and fades to 0 at radius (rx,ry) with zero slope
     // at both ends (smoothstep). No visible boundary.
     void radial_gradient(float cx, float cy, float rx, float ry, Color center);
+    // Single-pass screensaver legibility scrim: a smooth vertical darkening of
+    // the lower third combined with a diagonal bottom-left falloff. Both terms
+    // are C1 smooth and simply add, so there is no seam or radial iso-edge.
+    // `color` carries the peak opacity at the bottom-left corner.
+    void saver_scrim(float width, float height, Color color);
     void line(float x0, float y0, float x1, float y1, float thickness, Color color);
     void circle(float cx, float cy, float radius, Color color);
     void ring(float cx, float cy, float radius, float thickness, Color color);
