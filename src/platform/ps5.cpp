@@ -3,6 +3,8 @@
 // Built only for the PS5 title; the desktop build uses platform/desktop.cpp.
 #include "platform/platform.hpp"
 
+#include "diag/trace.hpp"
+
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GL/gl.h>
@@ -198,7 +200,10 @@ bool init(Options &options, std::string &error) {
     // interface draw into a 1280x720 corner of the real framebuffer.
     g_options = options;
     std::fprintf(stderr, "[ps5] EGL %d.%d, %dx%d, GL %s\n", major, minor, options.width,
-                 options.height, glGetString(GL_VERSION));
+                 options.height, reinterpret_cast<const char *>(glGetString(GL_VERSION)));
+    nimbus::diag::set_gl_info(reinterpret_cast<const char *>(glGetString(GL_VENDOR)),
+                              reinterpret_cast<const char *>(glGetString(GL_RENDERER)),
+                              reinterpret_cast<const char *>(glGetString(GL_VERSION)));
 
     sceUserServiceInitialize(nullptr);
     scePadInit();

@@ -5,11 +5,20 @@
 | Version | Tag | Branch | contentVersion | Notes |
 |---------|-----|--------|----------------|-------|
 | v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
-| v1.1 (current) | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
+| v1.1 | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
+| v1.2 (current) | `v-01.100.010` | `backup/01.100.010` | `01.100.010` | Crash reporter, saver dismissal, saver isobars, map-matched widget, pressure field orientation + bilinear labels |
 
 ## How to restore
 
-### v1.1 (current)
+### v1.2 (current)
+```bash
+git checkout v-01.100.010
+# or: git checkout backup/01.100.010
+bash ps5/fast.sh
+curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
+```
+
+### v1.1
 ```bash
 git checkout screensaver-v1.1-final
 # or: git checkout backup/screensaver-v1.1-final
@@ -43,6 +52,31 @@ On screen:
 - `nimbus-trace.log` must show `[pressure] field loaded 1440x720 precision 16` and `labels field: hi_res=1 values=1036800`.
 
 ## Build fingerprints
+
+### v1.2
+- Commit/tag: `v-01.100.010`, branch `backup/01.100.010`
+- Desktop binary SHA-256 `b5be3754f159811150b0be4ec74e20bff41577889d01b13e30165c392300d56a`
+- Tests SHA-256 `53c1bca1a3ccc76ee656f29780c214e619885aac22bf347fb53d37c1585203a8`
+- Console release zip `releases/PPSA99060-01.000.021.zip` (58 MB) SHA-256
+  `bc0144175dcc549eaf82786de7a12b5bd5fb1993d4c01306d8844bdd4cd1f6e8`; build version `01.000.021`,
+  contentVersion `01.100.010`.
+- Proof: `releases/v-01.100.010-proof/` (screensaver, dismissal, fresh contours, crash report).
+- Fixed here:
+  - 0.25° GFS temperature/pressure/cloud fields were folded into UV space 180° out of phase
+    (source column 0 is longitude 0, the sphere's u=0 is −180°).  Every daily refresh moved the
+    synoptic pattern under the map.  All three conversions now shift by half a globe.
+  - The label sampler modelled Catmull-Rom while the shader samples one bilinear tap; labels are
+    now sampled with the same bilinear kernel, so fresh fields no longer re-roll offsets.
+  - Leaving the screensaver reset `idle_seconds_`/`ambient_`/`hud_visible_`; the swallowed exit
+    press used to leave the idle timer over its threshold and re-enter on the next frame.
+  - Screensaver draws the shared isobar overlay (labels + H/L) when "Show map labels" is on,
+    with the card reserved so neither numbers nor badges print through the glass.
+  - Widget temperature, wind speed and wind direction come from the same map field as the pills
+    (and the hourly/daily/feels temperatures are shifted by the map-vs-point delta).
+  - Crash reporter: per-session header, live state heartbeat, SIGSEGV/ABRT/BUS/ILL/FPE/SYS/TRAP
+    handling on an alternate stack with a 24-event ring, registers, frame-pointer backtrace and
+    stack scan, plus previous-run promotion into `crash.log` when the process is killed without
+    a signal.
 
 ### v1.1
 - Commit: `screensaver-v1.1-final` (code `e04df84`, docs on top)
@@ -78,3 +112,17 @@ On screen:
   (all ≥ 60 fps, saver within noise of normal).
 - Memory: RSS flat 194–196 MB from t=25 s to t=130 s; no growth. Boot peak ~592 MB
   (384 pre-created tile surfaces + day/night). ASan+UBSan 60 s run clean, no reports.
+
+## Screensaver v1.2 acceptance numbers (measured on desktop, 2026-12-06)
+- Fresh 0.25° MSLP, `tools/verify_isobar_labels.py`: Delhi 5/6 labels on line (max offset
+  0.2 px), Europe 11/12 (0.1 px), Pacific 21/21 (0.1 px); tilt ≤ 4.3°.  The two "fails" are
+  the documented 7 px bright-basemap leak beside map lettering, not contour offset.
+- Widget vs map at New Delhi (same `weather_grid.bin`): map 12.13 °C / 3.216 m/s from 302.6°
+  → widget 12 °C / 12 km/h / WNW.  Panel feels-like 14 °C, hourly 13/13/13/12/10/10 °C.
+- Dismissal: idle pre-loaded to the saver threshold, synthetic press at t=2.3 s, screenshot at
+  t=7 s still on the normal map; no re-entry.
+- Crash reporter: deliberate SIGSEGV at t=3.3 s produced a full report (session, state, ring,
+  registers, 5-frame FP backtrace, 256-word stack scan); next run wrote
+  `PREVIOUS RUN DID NOT EXIT CLEANLY` and marked its own exit `clean=1`.
+- Large→Medium→Small every 0.7 s for 40 s under ASan+UBSan: exit 0, no reports.  Unit tests pass
+  in normal and ASan builds.

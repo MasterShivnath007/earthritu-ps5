@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "diag/trace.hpp"
 #include "gfx/gl.hpp"
 #include "gfx/math.hpp"
 
@@ -153,6 +154,9 @@ bool init(Options &options, std::string &error) {
 
     std::fprintf(stderr, "[gl] %s | %s\n", glGetString(GL_VERSION),
                  glGetString(GL_RENDERER));
+    nimbus::diag::set_gl_info(reinterpret_cast<const char *>(glGetString(GL_VENDOR)),
+                              reinterpret_cast<const char *>(glGetString(GL_RENDERER)),
+                              reinterpret_cast<const char *>(glGetString(GL_VERSION)));
     options.width = options.width;
     options.height = options.height;
     return true;

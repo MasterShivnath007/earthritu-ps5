@@ -124,6 +124,36 @@ is present.
 - Polar caps are held from the last covered row (smooth fill) until the ECMWF
   fill lands.
 
+## 01.100.010 — crash reporter, saver fixes, pressure field orientation (2026-12-06)
+
+Tag `v-01.100.010`, branch `backup/01.100.010`, release
+`releases/PPSA99060-01.000.021.zip` (sha256
+`bc0144175dcc549eaf82786de7a12b5bd5fb1993d4c01306d8844bdd4cd1f6e8`). Proof in
+`releases/v-01.100.010-proof/`, details in `RESTORE.md`.
+
+Rules that must not regress:
+
+- **0.25° GFS fields start at longitude 0; sphere UV starts at −180°.** The temperature,
+  pressure and cloud conversions shift the source column by half a globe (`(x + w/2) % w`).
+  Without it every daily refresh moved the whole pattern to the wrong side of the planet.
+- **The isobar label sampler must use the shader's kernel.** The shader takes one bilinear tap of
+  the 16-bit pressure texture; `update_pressure_labels` samples bilinearly too (Catmull-Rom is
+  gone). A mismatch re-rolls label offsets with every new field.
+- **Leaving the screensaver resets `idle_seconds_`, `ambient_` and `hud_visible_`.** The exit
+  press is swallowed, so without this the idle timer is still over threshold and the panel
+  re-enters on the next frame (looks like no button dismisses it).
+- **Screensaver draws `draw_pressure_overlay()`** when `saver_show_labels` is on, so contours and
+  inline labels appear. The card rect is reserved at draw time: no labels or H/L badges through
+  the glass.
+- **Widget temperature/wind use the map field** (`map_temperature` / `map_wind`), not the point
+  forecast; feels-like/hourly/daily are shifted by the map-minus-point delta.
+- **Crash reporter** (`src/diag/trace.cpp`): `crash.log` gets a session header, a once-a-second
+  `nimbus-state.txt` heartbeat, ring of 24 events, registers, FP backtrace, stack scan and a
+  `PREVIOUS RUN DID NOT EXIT CLEANLY` block on the next boot. Do not go back to the old
+  write-only-on-signal handler; the console's CE-108255-1 path never delivers a signal.
+- Test hooks (desktop only, env-gated): `NIMBUS_TEST_CRASH_AFTER`, `NIMBUS_SAVER_TEST_EXIT`,
+  `NIMBUS_SAVER_CYCLE_SIZE`.
+
 ## Screensaver (01.100.009, 2026-12-04)
 
 New `UiMode` state machine (`Normal → LabelsHidden → Screensaver`) driven by a

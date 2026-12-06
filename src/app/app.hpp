@@ -184,6 +184,7 @@ private:
         bool stale = false;
         std::string city, time, date, condition, temp, feels;
         std::string wind_dir, wind_speed, updated;
+        double wind_from_deg = 0.0;
         int code = 0;
         bool day = true;
         SaverHour hours[6];
@@ -193,6 +194,11 @@ private:
     };
     void update_screensaver(double now, double dt);
     void build_saver_panel(double now);
+    // The value the active map layer shows at a coordinate.  The screensaver
+    // and the ambient card use these so their readings agree with the pills and
+    // the heatmap instead of drifting to the point forecast's own numbers.
+    bool map_temperature(double lat, double lon, float &celsius) const;
+    bool map_wind(double lat, double lon, double &speed_ms, double &from_degrees) const;
     void prefetch_saver_data();
     void draw_screensaver();
     gfx::Rect saver_card_rect() const;

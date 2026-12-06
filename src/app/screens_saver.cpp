@@ -92,6 +92,29 @@ void App::prefetch_saver_data() {
     if (!same_place) hub_.request_point(settings_.home_lat, settings_.home_lon, settings_.home_name);
 }
 
+bool App::map_temperature(double lat, double lon, float &celsius) const {
+    // Same sample the temperature pills and the heatmap's coarse pass read.
+    const WeatherGrid &grid = hub_.grid();
+    if (!grid.valid || !grid.covers(lat, lon)) return false;
+    const float value = grid.sample(lat, lon, grid.temperature);
+    if (!std::isfinite(value)) return false;
+    celsius = value;
+    return true;
+}
+
+bool App::map_wind(double lat, double lon, double &speed_ms, double &from_degrees) const {
+    const WeatherGrid &grid = hub_.grid();
+    if (!grid.valid) return false;
+    float east = 0, north = 0;
+    if (!grid.wind_at(lat, lon, east, north)) return false;
+    speed_ms = std::sqrt(static_cast<double>(east) * east + static_cast<double>(north) * north);
+    // wind_at returns the vector the air moves towards; the compass names the
+    // direction it comes from, matching the wind pill's arrows.
+    double towards = std::atan2(static_cast<double>(east), static_cast<double>(north)) * 57.29577951308232;
+    from_degrees = std::fmod(towards + 180.0 + 360.0, 360.0);
+    return true;
+}
+
 void App::build_saver_panel(double now) {
     const WeatherPoint &point = hub_.point();
     const DataStatus &status = hub_.status();
@@ -117,11 +140,34 @@ void App::build_saver_panel(double now) {
     panel.valid = true;
     panel.code = point.weather_code;
     panel.day = point.is_day != 0;
-    panel.temp = temperature_string(point.temperature, settings_.celsius, false);
+    // Temperature and wind come from the active map field at the home point,
+    // not from the point forecast: the map pills and heatmap read the GFS grid,
+    // and two different sources at the same city was the mismatch the user saw
+    // (widget 20 C / SE 2 km/h beside a warmer, differently-winded map).
+    float map_c = 0.0f;
+    const bool have_map_temp = map_temperature(settings_.home_lat, settings_.home_lon, map_c);
+    // Anchor every temperature in the panel to the map's own reading: keep the
+    // point forecast's shape (feels-like offset, diurnal curve, daily range) but
+    // shift it by the constant difference between the two sources.  Without
+    // this the big number agreed with the map while "Feels like" and the hourly
+    // strip still quoted a point forecast that can be several degrees away.
+    const double temp_delta =
+        have_map_temp ? static_cast<double>(map_c) - point.temperature : 0.0;
+    panel.temp = temperature_string(have_map_temp ? static_cast<double>(map_c) : point.temperature,
+                                    settings_.celsius, false);
     panel.condition = weather_condition(point.weather_code);
-    panel.feels = "Feels like " + temperature_string(point.apparent, settings_.celsius);
-    panel.wind_dir = compass_point(point.wind_direction);
-    panel.wind_speed = wind_string(point.wind_speed, unit);
+    panel.feels = "Feels like " +
+                  temperature_string(point.apparent + temp_delta, settings_.celsius);
+    double map_speed = 0.0, map_from = 0.0;
+    if (map_wind(settings_.home_lat, settings_.home_lon, map_speed, map_from)) {
+        panel.wind_dir = compass_point(map_from);
+        panel.wind_speed = wind_string(map_speed, unit);
+        panel.wind_from_deg = map_from;
+    } else {
+        panel.wind_dir = compass_point(point.wind_direction);
+        panel.wind_speed = wind_string(point.wind_speed, unit);
+        panel.wind_from_deg = point.wind_direction;
+    }
 
     // Age from the observation itself: a cache hit can be hours old while the
     // payload only just arrived, and a savers panel must not pretend otherwise.
@@ -143,7 +189,8 @@ void App::build_saver_panel(double now) {
         if (when + 1800.0 < wall_time_) continue;
         SaverHour &hour = panel.hours[panel.hour_count++];
         hour.label = hour_label(when + offset, settings_.clock_24h);
-        hour.temp = temperature_string(point.hourly_temp[i], settings_.celsius, false) + "°";
+        hour.temp =
+            temperature_string(point.hourly_temp[i] + temp_delta, settings_.celsius, false) + "°";
         hour.code = point.hourly_code[i];
         const int precip = static_cast<int>(std::lround(point.hourly_precip[i]));
         hour.precip = precip >= 20 ? std::to_string(precip) + "%" : std::string();
@@ -169,10 +216,10 @@ void App::build_saver_panel(double now) {
         if (i == 0) day.name = "Today";
         else if (i == 1) day.name = "Tomorrow";
         else day.name = weekday_short(static_cast<int64_t>(local_day));
-        day.low_c = static_cast<float>(point.daily_low[i]);
-        day.high_c = static_cast<float>(point.daily_high[i]);
-        day.lo = temperature_string(point.daily_low[i], settings_.celsius, false) + "°";
-        day.hi = temperature_string(point.daily_high[i], settings_.celsius, false) + "°";
+        day.low_c = static_cast<float>(point.daily_low[i] + temp_delta);
+        day.high_c = static_cast<float>(point.daily_high[i] + temp_delta);
+        day.lo = temperature_string(point.daily_low[i] + temp_delta, settings_.celsius, false) + "°";
+        day.hi = temperature_string(point.daily_high[i] + temp_delta, settings_.celsius, false) + "°";
         day.code = point.daily_code[i];
         day.day = true;
         const int precip = static_cast<int>(std::lround(point.daily_precip[i]));
@@ -370,7 +417,7 @@ void App::draw_screensaver() {
         // for where it comes from, and the speed in the user's unit.
         const float wind_right = card.x + card.w - 30.0f * sc;
         const float wind_y = y0 + 22.0f * sc;
-        const float rad = static_cast<float>(wind_arrow_radians(hub_.point().wind_direction));
+        const float rad = static_cast<float>(wind_arrow_radians(saver_panel_.wind_from_deg));
         const float ax = wind_right - 118.0f * sc, ay = wind_y + 14.0f * sc;
         const float dx = std::sin(rad), dy = -std::cos(rad);
         const Color wind_color = with_alpha(kSaverAccent, 0.9f * cur_a);

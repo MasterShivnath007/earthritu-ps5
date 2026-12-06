@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -259,6 +260,11 @@ bool App::init(const AppOptions &options) {
         prefetch_saver_data();
         saver_fetch_at_ = platform::monotonic_seconds() + 720.0;
         saver_blur_at_ = 0.0;
+        // Test hook: pretend this entry came from the idle timer, so the
+        // "exit must reset idle" path is exercised by the desktop harness.
+        if (std::getenv("NIMBUS_SAVER_TEST_EXIT")) {
+            idle_seconds_ = static_cast<double>(std::max(1, settings_.ambient_seconds));
+        }
     }
     initialized_ = true;
     std::fprintf(stderr, "[app] ready at %.3f, %.3f\n", settings_.home_lat, settings_.home_lon);
@@ -433,6 +439,21 @@ void App::update(const platform::Input &raw_input, double dt) {
         stick_l > SaverState::kStickThreshold * SaverState::kStickThreshold ||
         stick_r > SaverState::kStickThreshold * SaverState::kStickThreshold;
 
+    if (const char *exit_after = std::getenv("NIMBUS_SAVER_TEST_EXIT")) {
+        // Test hook: one synthetic button press after N seconds, so the desktop
+        // harness can prove any input leaves the panel and it does not re-enter.
+        static double injected_at = -1.0;
+        static bool injected = false;
+        if (injected_at < 0.0 && exit_after[0])
+            injected_at = static_cast<double>(std::atof(exit_after));
+        if (!injected && injected_at >= 0.0 && saver_now - screenshot_start_ > injected_at &&
+            saver_.mode() == UiMode::Screensaver) {
+            saver_in.pressed = true;
+            saver_in.held = true;
+            injected = true;
+            diag::event("test: synthetic saver exit press");
+        }
+    }
     if (saver_.mode() != UiMode::Screensaver && modal_ == ModalNone &&
         screen_ == ScreenGlobe && !filter_nav_ && !boot_active_ &&
         (input.pressed & platform::BtnCircle)) {
@@ -450,6 +471,7 @@ void App::update(const platform::Input &raw_input, double dt) {
         // Swallow the press: handle_globe would otherwise toggle the HUD again.
         input.pressed &= ~platform::BtnCircle;
     }
+    const bool saver_was_active = saver_.mode() == UiMode::Screensaver;
     const bool saver_swallow = saver_.consume(saver_in, saver_now);
     if (saver_swallow) {
         input.buttons = 0;
@@ -459,6 +481,26 @@ void App::update(const platform::Input &raw_input, double dt) {
         input.wheel = 0.0f;
         input.mouse_down = input.mouse_pressed = input.mouse_released = false;
         input.any_input = false;
+    }
+    // The press that leaves the saver is swallowed, so the idle timer below
+    // would otherwise still be over its threshold and re-enter the saver on the
+    // very next frame - the panel flickers and no button appears to dismiss it.
+    if (saver_was_active && saver_.mode() != UiMode::Screensaver) {
+        idle_seconds_ = 0;
+        ambient_ = false;
+        hud_visible_ = true;
+    }
+    if (std::getenv("NIMBUS_SAVER_CYCLE_SIZE") && saver_.visible()) {
+        // Crash-reporter repro harness: drive Large -> Medium -> Small while
+        // the panel is up, through the same settings path the user uses.
+        static double next_cycle = 0.0;
+        static int cycle_index = 0;
+        if (saver_now >= next_cycle) {
+            next_cycle = saver_now + 0.7;
+            settings_.saver_size = (cycle_index++) % 3;
+            apply_settings();
+            diag::eventf("test: saver size -> %d", settings_.saver_size);
+        }
     }
     if (saver_.mode() == UiMode::Screensaver && saver_now >= saver_fetch_at_) {
         prefetch_saver_data();
@@ -1722,7 +1764,14 @@ void App::render() {
     }
 
     if (saver_.visible()) {
-        if (settings_.saver_show_labels) draw_city_labels();
+        if (settings_.saver_show_labels) {
+            draw_city_labels();
+            // The isobar pass is the same one the map draws: labels are fitted
+            // to the field the shader samples, so reusing it keeps the saver's
+            // contours and their numbers in agreement.  It is a no-op unless
+            // the pressure layer is active.
+            draw_pressure_overlay();
+        }
         draw_screensaver();
     } else if (modal_ != ModalNone) {
         draw_toast();
@@ -1783,6 +1832,37 @@ void App::render() {
         fs.hub_sched_ms = hub_.last_schedule_ms();
         fs.sats_ms = hub_.last_satellites_ms();
         fs.hub_prepare_ms = hub_.last_prepare_ms();
+    }
+    if (const char *crash_after = std::getenv("NIMBUS_TEST_CRASH_AFTER")) {
+        // Crash-reporter self-test: prove the handler runs and flushes.
+        static bool fired = false;
+        if (!fired && crash_after[0] &&
+            platform::monotonic_seconds() - screenshot_start_ > std::atof(crash_after)) {
+            fired = true;
+            diag::event("test: deliberate crash requested");
+            std::raise(SIGSEGV);
+        }
+    }
+    {
+        // Session state for the crash report / previous-run check.  Kept
+        // compact; the once-a-second state file rotates this string.
+        float map_c = 0.0f;
+        const bool have_map_c = map_temperature(camera_.lat, camera_.lon, map_c);
+        char state[512];
+        std::snprintf(state, sizeof(state),
+                      "screen=%d modal=%d hud=%d ambient=%d saver=%d mode=%d layer=%d "
+                      "wind=%d size=%d slabels=%d labels=%d cam=%.3f,%.3f h=%.0f "
+                      "mapt=%.1f(%d) pointt=%.1f tex=%d bytes=%zu fb=%d",
+                      static_cast<int>(screen_), static_cast<int>(modal_), hud_visible_ ? 1 : 0,
+                      ambient_ ? 1 : 0, saver_.visible() ? 1 : 0,
+                      static_cast<int>(saver_.mode()), settings_.weather_layer,
+                      settings_.wind_layer ? 1 : 0, settings_.saver_size,
+                      settings_.saver_show_labels ? 1 : 0, settings_.labels ? 1 : 0,
+                      camera_.lat, camera_.lon, camera_.height, map_c, have_map_c ? 1 : 0,
+                      hub_.point().valid ? hub_.point().temperature : -999.0,
+                      gfx::textures_created(), gfx::texture_bytes(),
+                      gfx::framebuffer_count());
+        diag::statef("%s", state);
     }
     diag::render_breakdown((t_post_begin - t_begin) * 1000.0,
                            (t_sky - t_post_begin) * 1000.0,

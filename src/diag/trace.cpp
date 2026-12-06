@@ -5,12 +5,14 @@
 #include "diag/trace.hpp"
 
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <functional>
 #include <mutex>
 #include <thread>
@@ -20,10 +22,18 @@
 #define NIMBUS_WRITE _write
 #define NIMBUS_FILENO _fileno
 #else
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <ucontext.h>
 #include <unistd.h>
 #define NIMBUS_WRITE ::write
 #define NIMBUS_FILENO ::fileno
+#endif
+
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#elif !defined(_WIN32)
+#include <sys/resource.h>
 #endif
 
 namespace nimbus::diag {
@@ -77,6 +87,79 @@ std::thread g_thread;
 char g_last_event[2][192] = {};
 std::atomic<unsigned> g_last_slot{0};
 
+// The last few events, so a crash dump shows the sequence that led to it
+// rather than only the final breadcrumb.
+constexpr int kRingCount = 24;
+char g_ring[kRingCount][160] = {};
+std::atomic<unsigned> g_ring_head{0};
+
+// Live app state.  Double buffered for the same reason as the event string: a
+// signal can arrive while the frame thread is formatting the other slot.
+char g_state[2][512] = {};
+std::atomic<unsigned> g_state_slot{0};
+
+// Renderer strings, set once after GL init.
+char g_gl_info[3][192] = {};
+
+// Previous-run detection / clean-exit marker.
+char g_state_path[512] = {};
+std::atomic<bool> g_clean_exit{false};
+unsigned g_session_id = 0;
+
+unsigned long long rss_kb() {
+#if defined(__APPLE__)
+    // getrusage's ru_maxrss is hidden by _XOPEN_SOURCE, which this file needs
+    // for ucontext.  task_info gives the current resident size instead, which
+    // is also the number that matters for a leak.
+    mach_task_basic_info info {};
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                  reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS) {
+        return static_cast<unsigned long long>(info.resident_size / 1024);
+    }
+#elif !defined(_WIN32)
+    struct rusage usage {};
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+        return static_cast<unsigned long long>(usage.ru_maxrss);
+    }
+#endif
+    return 0;
+}
+
+// Write helper for the signal path.  Every crash line goes through here so a
+// half-written stdio buffer can never lose the report.
+void crash_write(const char *text, std::size_t length) {
+    if (g_crash_fd >= 0 && text && length) {
+        NIMBUS_WRITE(g_crash_fd, text, static_cast<unsigned>(length));
+    }
+    if (g_trace_fd >= 0 && text && length) {
+        NIMBUS_WRITE(g_trace_fd, text, static_cast<unsigned>(length));
+    }
+}
+
+void crash_printf(const char *fmt, ...) {
+    char line[512];
+    va_list args;
+    va_start(args, fmt);
+    const int n = std::vsnprintf(line, sizeof(line), fmt, args);
+    va_end(args);
+    if (n > 0) {
+        const std::size_t length =
+            std::min<std::size_t>(static_cast<std::size_t>(n), sizeof(line) - 1);
+        crash_write(line, length);
+    }
+}
+
+void crash_sync() {
+#if !defined(_WIN32)
+    if (g_crash_fd >= 0) fsync(g_crash_fd);
+    if (g_trace_fd >= 0) fsync(g_trace_fd);
+#else
+    if (g_crash_fd >= 0) _commit(g_crash_fd);
+    if (g_trace_fd >= 0) _commit(g_trace_fd);
+#endif
+}
+
 Window take() {
     std::lock_guard<std::mutex> lock(g_mutex);
     Window copy = g_window;
@@ -109,6 +192,18 @@ void loop() {
             }
         }
         if (static_cast<int>(elapsed() * 5.0) % 5 != 0) continue;   // ~1 Hz summary
+        // Heartbeat: the only evidence left when the process is killed without
+        // a signal.  Kept small and rewritten in place.
+        if (g_state_path[0]) {
+            const unsigned sslot = g_state_slot.load(std::memory_order_acquire);
+            std::FILE *state = std::fopen(g_state_path, "w");
+            if (state) {
+                std::fprintf(state, "clean=0\nsession=%u\nu=%.1f\n%s\n", g_session_id,
+                             elapsed(), g_state[sslot]);
+                std::fflush(state);
+                std::fclose(state);
+            }
+        }
         const Window w = take();
         if (!g_file || w.frames == 0) continue;
         const double t = elapsed();
@@ -136,7 +231,29 @@ void loop() {
     }
 }
 
-void crash_log_registers(void *uctx) {
+void crash_dump(const char *tag, int sig, int code, void *address, void *uctx) {
+    static volatile sig_atomic_t in_crash = 0;
+    if (in_crash) return;
+    in_crash = 1;
+
+    const unsigned slot = g_last_slot.load(std::memory_order_acquire);
+    const unsigned sslot = g_state_slot.load(std::memory_order_acquire);
+    const unsigned head = g_ring_head.load(std::memory_order_acquire);
+
+    crash_printf("\n===== CRASH %s signal=%d code=%d addr=%p uptime=%.2fs =====\n",
+                 tag ? tag : "", sig, code, address, elapsed());
+    crash_printf("session=%u rss_kb=%llu\n", g_session_id, rss_kb());
+    crash_printf("state: %s\n", g_state[sslot]);
+    crash_printf("last : %s\n", g_last_event[slot]);
+    crash_printf("gl   : vendor=%s renderer=%s version=%s\n", g_gl_info[0], g_gl_info[1],
+                 g_gl_info[2]);
+    // Newest first: the last thing the app did is at the top of the list.
+    for (int i = 0; i < kRingCount; ++i) {
+        const unsigned index = (head + kRingCount - 1 - static_cast<unsigned>(i)) % kRingCount;
+        if (!g_ring[index][0]) continue;
+        crash_printf("ev[%02d] %s\n", i, g_ring[index]);
+    }
+
     uintptr_t rip = 0, rsp = 0, rbp = 0;
 #if defined(NIMBUS_PS5)
     if (uctx) {
@@ -161,62 +278,62 @@ void crash_log_registers(void *uctx) {
 #else
     (void)uctx;
 #endif
-    char line[512];
-    int n = std::snprintf(line, sizeof(line),
-                          "\nREG rip=0x%llx rsp=0x%llx rbp=0x%llx\n",
-                          static_cast<unsigned long long>(rip),
-                          static_cast<unsigned long long>(rsp),
-                          static_cast<unsigned long long>(rbp));
-    if (n > 0) {
-        if (g_crash_fd >= 0) NIMBUS_WRITE(g_crash_fd, line, static_cast<unsigned>(n));
-        if (g_trace_fd >= 0) NIMBUS_WRITE(g_trace_fd, line, static_cast<unsigned>(n));
+    crash_printf("REG rip=0x%llx rsp=0x%llx rbp=0x%llx\n",
+                 static_cast<unsigned long long>(rip), static_cast<unsigned long long>(rsp),
+                 static_cast<unsigned long long>(rbp));
+    if (rsp == 0) {
+        crash_sync();
+        return;
     }
-    // A short stack scan.  The PS5 title text is based at 0x400000; a return
+
+    // Frame-pointer chain.  The build keeps frame pointers, so this is the
+    // closest thing to a real backtrace the stripped SELF can give.  Only walk
+    // inside the plausible stack window; a corrupt rbp otherwise faults again
+    // inside the handler.
+    const uintptr_t stack_lo = rsp;
+    const uintptr_t stack_hi = rsp + (64ull << 20);
+    uintptr_t fp = rbp;
+    int frame = 0;
+    for (int i = 0; i < 24 && fp >= stack_lo && fp < stack_hi && (fp & 7) == 0; ++i) {
+        const uintptr_t next = reinterpret_cast<const uintptr_t *>(fp)[0];
+        const uintptr_t ret = reinterpret_cast<const uintptr_t *>(fp)[1];
+        crash_printf("FP[%02d] ret=0x%llx frame=0x%llx\n", frame++, static_cast<unsigned long long>(ret),
+                     static_cast<unsigned long long>(fp));
+        if (next <= fp) break;
+        fp = next;
+    }
+
+    // Raw stack scan.  The PS5 title text is based at 0x400000; a return
     // address in that range identifies the caller even with a stripped SELF.
-    // On macOS the PIE text is at 0x100000000.
-    if (rsp == 0) return;
+    // On macOS the PIE text is at 0x100000000.  Print the first words too: a
+    // corrupt pointer (0x4001a9 etc.) is often sitting right on the stack.
 #if defined(NIMBUS_PS5)
     const uintptr_t lo = 0x400000ULL, hi = 0x4000000ULL;
 #else
     const uintptr_t lo = 0x100000000ULL, hi = 0x200000000ULL;
 #endif
     const uintptr_t *sp = reinterpret_cast<const uintptr_t *>(rsp);
-    uintptr_t bt[8] = {};
-    int nb = 0;
-    for (int i = 0; i < 96 && nb < 8; ++i) {
+    crash_printf("STACK");
+    for (int i = 0; i < 12; ++i)
+        crash_printf(" %llx", static_cast<unsigned long long>(sp[i]));
+    crash_printf("\n");
+    crash_printf("BT");
+    int printed = 0;
+    for (int i = 0; i < 256 && printed < 24; ++i) {
         const uintptr_t v = sp[i];
-        if (v >= lo && v < hi) bt[nb++] = v;
+        if (v >= lo && v < hi) {
+            crash_printf(" 0x%llx", static_cast<unsigned long long>(v));
+            ++printed;
+        }
     }
-    n = std::snprintf(line, sizeof(line), "BT");
-    for (int i = 0; i < nb && n > 0 && n < static_cast<int>(sizeof(line)) - 24; ++i)
-        n += std::snprintf(line + n, sizeof(line) - static_cast<size_t>(n), " 0x%llx",
-                           static_cast<unsigned long long>(bt[i]));
-    if (n > 0 && n < static_cast<int>(sizeof(line)) - 1) {
-        line[n++] = '\n';
-        line[n] = 0;
-        if (g_crash_fd >= 0) NIMBUS_WRITE(g_crash_fd, line, static_cast<unsigned>(n));
-        if (g_trace_fd >= 0) NIMBUS_WRITE(g_trace_fd, line, static_cast<unsigned>(n));
-    }
-}
+    crash_printf("\n===== END CRASH =====\n");
+    crash_sync();
 
-void crash_handler(int sig, void *address) {
-    const unsigned slot = g_last_slot.load(std::memory_order_acquire);
-    char line[320];
-    const int n = std::snprintf(line, sizeof(line),
-                                "\nCRASH signal=%d addr=%p last=%s\n", sig, address,
-                                g_last_event[slot]);
-    if (n > 0) {
-        if (g_crash_fd >= 0)
-            NIMBUS_WRITE(g_crash_fd, line, static_cast<unsigned>(n));
-        if (g_trace_fd >= 0)
-            NIMBUS_WRITE(g_trace_fd, line, static_cast<unsigned>(n));
-    }
 }
 
 #if !defined(_WIN32)
 void crash_handler_sig(int sig, siginfo_t *info, void *uctx) {
-    crash_log_registers(uctx);
-    crash_handler(sig, info ? info->si_addr : nullptr);
+    crash_dump("signal", sig, info ? info->si_code : 0, info ? info->si_addr : nullptr, uctx);
     // Restore the default disposition and let the system record the crash.
     struct sigaction sa {};
     sa.sa_handler = SIG_DFL;
@@ -226,16 +343,25 @@ void crash_handler_sig(int sig, siginfo_t *info, void *uctx) {
 }
 
 void install_handlers() {
+    // A stack overflow needs its own stack or the handler faults before it can
+    // write anything.
+    static char alt_stack[64 * 1024];
+    stack_t ss {};
+    ss.ss_sp = alt_stack;
+    ss.ss_size = sizeof(alt_stack);
+    ss.ss_flags = 0;
+    sigaltstack(&ss, nullptr);
+
     struct sigaction sa {};
     sa.sa_sigaction = crash_handler_sig;
-    sa.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    sa.sa_flags = SA_SIGINFO | SA_RESETHAND | SA_ONSTACK;
     sigemptyset(&sa.sa_mask);
-    for (const int sig : {SIGSEGV, SIGABRT, SIGBUS, SIGILL, SIGFPE})
+    for (const int sig : {SIGSEGV, SIGABRT, SIGBUS, SIGILL, SIGFPE, SIGSYS, SIGTRAP})
         sigaction(sig, &sa, nullptr);
 }
 #else
 void crash_handler_win(int sig) {
-    crash_handler(sig, nullptr);
+    crash_dump("win", sig, 0, nullptr, nullptr);
     signal(sig, SIG_DFL);
     raise(sig);
 }
@@ -307,17 +433,79 @@ void start(const std::string &path, const std::string &crash_path) {
     }
     std::setvbuf(g_file, nullptr, _IOFBF, 1u << 16);
     g_trace_fd = NIMBUS_FILENO(g_file);
-    g_crash_file = std::fopen(crash_path.c_str(), "w");
+
+    const std::size_t slash = path.find_last_of('/');
+    const std::string dir = slash == std::string::npos ? std::string(".") : path.substr(0, slash);
+    std::snprintf(g_state_path, sizeof(g_state_path), "%s/nimbus-state.txt", dir.c_str());
+
+    // Append to the crash log: a previous report is evidence, not scratch.
+    g_crash_file = std::fopen(crash_path.c_str(), "a");
     if (g_crash_file) {
         std::setvbuf(g_crash_file, nullptr, _IOFBF, 1u << 14);
         g_crash_fd = NIMBUS_FILENO(g_crash_file);
     }
+
+    g_session_id = static_cast<unsigned>(std::time(nullptr));
+    char stamp[64] = {};
+    const std::time_t wall = std::time(nullptr);
+    std::tm tm {};
+#if defined(_WIN32)
+    localtime_s(&tm, &wall);
+#elif defined(NIMBUS_PS5)
+    // The payload SDK's libc does not export localtime_r; start() runs once
+    // before any other thread touches the time functions.
+    if (const std::tm *local = std::localtime(&wall)) tm = *local;
+#else
+    localtime_r(&wall, &tm);
+#endif
+    std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &tm);
+    if (g_crash_fd >= 0) {
+        char header[256];
+        const int n = std::snprintf(header, sizeof(header),
+                                    "\n===== NIMBUS SESSION %u start %s =====\n", g_session_id,
+                                    stamp);
+        if (n > 0) NIMBUS_WRITE(g_crash_fd, header, static_cast<unsigned>(n));
+        crash_sync();
+    }
+
+    // Previous-run detector.  The console can terminate a title without
+    // delivering any signal (CE-108255-1 / watchdog); in that case the signal
+    // handler above never runs.  The once-a-second state file is the only
+    // record, so promote it into the crash log before starting a new one.
+    {
+        std::FILE *previous = std::fopen(g_state_path, "r");
+        if (previous) {
+            char buffer[2048] = {};
+            const std::size_t got = std::fread(buffer, 1, sizeof(buffer) - 1, previous);
+            buffer[got] = 0;
+            std::fclose(previous);
+            if (std::strstr(buffer, "clean=0")) {
+                std::FILE *report = std::fopen(crash_path.c_str(), "a");
+                if (report) {
+                    std::fprintf(report,
+                                 "\n===== PREVIOUS RUN DID NOT EXIT CLEANLY (%s) =====\n%s\n",
+                                 stamp, buffer);
+                    std::fflush(report);
+                    std::fclose(report);
+                }
+                event("previous run ended without a clean exit (see crash.log)");
+            }
+        }
+    }
+    {
+        std::FILE *state = std::fopen(g_state_path, "w");
+        if (state) {
+            std::fprintf(state, "clean=0\nsession=%u\nstart=%s\nu=0.0\nstate: boot\n",
+                         g_session_id, stamp);
+            std::fflush(state);
+            std::fclose(state);
+        }
+    }
+
     // Profiling is opt-in: NIMBUS_PROFILE=1 on desktop, or a profile.on file
     // beside the trace on the console.  The file is truncated per run.
     const char *env = std::getenv("NIMBUS_PROFILE");
     const bool env_on = env && env[0] && std::strcmp(env, "0") != 0;
-    const std::size_t slash = path.find_last_of('/');
-    const std::string dir = slash == std::string::npos ? std::string(".") : path.substr(0, slash);
     std::FILE *flag = std::fopen((dir + "/profile.on").c_str(), "r");
     const bool flag_on = flag != nullptr;
     if (flag) std::fclose(flag);
@@ -333,23 +521,51 @@ void start(const std::string &path, const std::string &crash_path) {
 void stop() {
     if (!g_running.exchange(false)) return;
     if (g_thread.joinable()) g_thread.join();
-    std::lock_guard<std::mutex> lock(g_write_mutex);
-    if (g_crash_file) {
-        std::fclose(g_crash_file);
-        g_crash_file = nullptr;
-        g_crash_fd = -1;
+    {
+        std::lock_guard<std::mutex> lock(g_write_mutex);
+        if (g_crash_file) {
+            std::fclose(g_crash_file);
+            g_crash_file = nullptr;
+            g_crash_fd = -1;
+        }
+        if (g_profile_file) {
+            std::fflush(g_profile_file);
+            std::fclose(g_profile_file);
+            g_profile_file = nullptr;
+        }
+        g_profiling.store(false);
+        if (g_file) {
+            std::fclose(g_file);
+            g_file = nullptr;
+            g_trace_fd = -1;
+        }
     }
-    if (g_profile_file) {
-        std::fflush(g_profile_file);
-        std::fclose(g_profile_file);
-        g_profile_file = nullptr;
-    }
-    g_profiling.store(false);
-    if (g_file) {
-        std::fclose(g_file);
-        g_file = nullptr;
-        g_trace_fd = -1;
-    }
+    clean_exit();
+}
+
+void clean_exit() {
+    g_clean_exit.store(true, std::memory_order_relaxed);
+    if (!g_state_path[0]) return;
+    std::FILE *state = std::fopen(g_state_path, "w");
+    if (!state) return;
+    std::fprintf(state, "clean=1\nsession=%u\n", g_session_id);
+    std::fflush(state);
+    std::fclose(state);
+}
+
+void statef(const char *fmt, ...) {
+    const unsigned slot = 1 - g_state_slot.load(std::memory_order_relaxed);
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(g_state[slot], sizeof(g_state[slot]), fmt, args);
+    va_end(args);
+    g_state_slot.store(slot, std::memory_order_release);
+}
+
+void set_gl_info(const char *vendor, const char *renderer, const char *version) {
+    std::snprintf(g_gl_info[0], sizeof(g_gl_info[0]), "%s", vendor ? vendor : "?");
+    std::snprintf(g_gl_info[1], sizeof(g_gl_info[1]), "%s", renderer ? renderer : "?");
+    std::snprintf(g_gl_info[2], sizeof(g_gl_info[2]), "%s", version ? version : "?");
 }
 
 bool profiling() { return g_profiling.load(std::memory_order_relaxed); }
@@ -387,6 +603,9 @@ void event(const char *text) {
     std::snprintf(g_last_event[slot], sizeof(g_last_event[slot]), "%s", text);
     g_last_slot.store(slot, std::memory_order_release);
     const double t = elapsed();
+    const unsigned head = g_ring_head.load(std::memory_order_relaxed);
+    std::snprintf(g_ring[head], sizeof(g_ring[head]), "t=%.1f %s", t, text);
+    g_ring_head.store((head + 1) % kRingCount, std::memory_order_release);
     std::lock_guard<std::mutex> lock(g_write_mutex);
     if (g_file) {
         std::fprintf(g_file, "t=%.1f ev %s\n", t, text);

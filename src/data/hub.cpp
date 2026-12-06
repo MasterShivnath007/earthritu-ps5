@@ -1229,8 +1229,14 @@ void DataHub::apply_pressure_field(const std::vector<float> &pressure,
         const int y1 = std::min(720, y0 + 1);
         const float ty = std::clamp(fy - static_cast<float>(y0), 0.0f, 1.0f);
         for (int x = 0; x < w; ++x) {
-            const float a = pressure[static_cast<size_t>(y0) * 1440 + x];
-            const float b = pressure[static_cast<size_t>(y1) * 1440 + x];
+            // The DODS grid starts at longitude 0 and wraps to 359.75, while
+            // the sphere's UV is 0 at -180 degrees.  Indexing the source
+            // column by texture x put the whole synoptic pattern 180 degrees
+            // away from the map it is drawn on (every refresh "moved" the
+            // contours); shift by half a globe when folding it into UV space.
+            const int sx = (x + w / 2) % w;
+            const float a = pressure[static_cast<size_t>(y0) * 1440 + sx];
+            const float b = pressure[static_cast<size_t>(y1) * 1440 + sx];
             field[static_cast<size_t>(y) * w + x] = a + (b - a) * ty;
         }
     }
@@ -1302,9 +1308,12 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
         for (int x = 0; x < w; ++x) {
+            // Same half-globe shift as the pressure field: source lon 0 is
+            // texture u 0.5, not u 0.
+            const int sx = (x + w / 2) % w;
             // Kelvin -> Celsius, stored over -90..60 C: 0.59 C per step, which
             // is finer than the legend can show.
-            const float c = temp[static_cast<size_t>(sy) * 1440 + x] - 273.15f;
+            const float c = temp[static_cast<size_t>(sy) * 1440 + sx] - 273.15f;
             const float v = std::clamp((c + 90.0f) / 150.0f, 0.0f, 1.0f);
             const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
             rgba[static_cast<size_t>(y) * w + x] = p8;
@@ -1335,7 +1344,8 @@ void DataHub::handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth) {
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
         for (int x = 0; x < w; ++x) {
-            float v = cloud[static_cast<size_t>(sy) * 1440 + x] / 100.0f;
+            const int sx = (x + w / 2) % w;
+            float v = cloud[static_cast<size_t>(sy) * 1440 + sx] / 100.0f;
             v = std::clamp(v, 0.0f, 1.0f);
             const uint8_t p = static_cast<uint8_t>(v * 255.0f);
             const size_t i = (static_cast<size_t>(y) * w + x) * 4;

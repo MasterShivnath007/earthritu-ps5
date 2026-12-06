@@ -542,41 +542,30 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     // its size.
     if (vw < 64.0f || vh < 64.0f) return;
 
-    // Catmull-Rom on the 1440x720 bytes the shader uploads - the same taps,
-    // the same weights as pressure_bicubic, so an anchor snapped onto this
-    // field is on the line that is actually drawn.  When the high-resolution
-    // field has not arrived yet the shader draws the 720x360 grid texture
-    // bilinearly instead, and the sampler follows it there too.
+    // Hardware bilinear on the 1440x720 field - exactly the single tap the
+    // fragment shader takes (`texture(uPressureTex, vUV).r`).  The label
+    // sampler used to run Catmull-Rom here, which was the right model when the
+    // shader was bicubic; after the shader dropped to one bilinear tap the two
+    // contours disagreed by up to ~0.1 hPa in steep gradients (a whole text
+    // height at city zoom), and every morning's new field re-rolled which
+    // labels were off.  The seam is wrapped so the anti-meridian is continuous.
     auto tex_sample = [&](float lat, float lon) -> float {
         if (hi_res) {
+            const float x = (lon + 180.0f) * 4.0f - 0.5f;
+            const float y = (90.0f - lat) * 4.0f - 0.5f;
+            const int x0 = static_cast<int>(std::floor(x));
+            const int y0 = static_cast<int>(std::floor(y));
+            const float fx = x - static_cast<float>(x0);
+            const float fy = y - static_cast<float>(y0);
             auto texel = [&](int xx, int yy) -> float {
                 xx = ((xx % 1440) + 1440) % 1440;
                 yy = std::clamp(yy, 0, 719);
                 return tex[static_cast<size_t>(yy) * 1440 + xx];
             };
-            const float x = (lon + 180.0f) * 4.0f - 0.5f;
-            const float y = (90.0f - lat) * 4.0f - 0.5f;
-            const int bx = static_cast<int>(std::floor(x));
-            const int by = static_cast<int>(std::floor(y));
-            const float fx = x - static_cast<float>(bx);
-            const float fy = y - static_cast<float>(by);
-            const float wx[4] = {
-                (-fx * fx * fx + 2.0f * fx * fx - fx) * 0.5f,
-                (3.0f * fx * fx * fx - 5.0f * fx * fx + 2.0f) * 0.5f,
-                (-3.0f * fx * fx * fx + 4.0f * fx * fx + fx) * 0.5f,
-                (fx * fx * fx - fx * fx) * 0.5f};
-            const float wy[4] = {
-                (-fy * fy * fy + 2.0f * fy * fy - fy) * 0.5f,
-                (3.0f * fy * fy * fy - 5.0f * fy * fy + 2.0f) * 0.5f,
-                (-3.0f * fy * fy * fy + 4.0f * fy * fy + fy) * 0.5f,
-                (fy * fy * fy - fy * fy) * 0.5f};
-            float acc = 0.0f;
-            for (int j = 0; j < 4; ++j) {
-                float row = 0.0f;
-                for (int i = 0; i < 4; ++i) row += wx[i] * texel(bx - 1 + i, by - 1 + j);
-                acc += wy[j] * row;
-            }
-            return acc;
+            const float v00 = texel(x0, y0), v10 = texel(x0 + 1, y0);
+            const float v01 = texel(x0, y0 + 1), v11 = texel(x0 + 1, y0 + 1);
+            return (v00 * (1.0f - fx) + v10 * fx) * (1.0f - fy) +
+                   (v01 * (1.0f - fx) + v11 * fx) * fy;
         }
         // Fallback pass: the shader samples uData (720x360 RGBA) bilinearly.
         constexpr int tw = 720, th = 360;
@@ -1148,6 +1137,19 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
         // Keep the digits off the frame edge, the HUD strip at the top and the
         // scale at the bottom; the sides only need room for the text itself.
         if (sx < 64 || sy < 152 || sx > vw - 64 || sy > vh - 132) { ++rej_edge; continue; }
+        // In the screensaver the glass card and its clock/date block are
+        // reserved: an isobar number must not print through the panel, same as
+        // the city labels below.
+        if (saver_.visible() && settings_.saver_show_labels) {
+            const Rect card = saver_card_rect();
+            const float sc = saver_scale();
+            const Rect excl{card.x - 24.0f, card.y - 340.0f * sc - 24.0f,
+                            card.w + 48.0f, card.h + 340.0f * sc + 48.0f};
+            if (sx > excl.x && sx < excl.x + excl.w && sy > excl.y && sy < excl.y + excl.h) {
+                ++rej_place;
+                continue;
+            }
+        }
         float angle = std::atan2(by - ay, bx - ax);
         if (angle > 1.5707963f) angle -= 3.1415926f;
         if (angle < -1.5707963f) angle += 3.1415926f;
@@ -1258,9 +1260,26 @@ void App::draw_pressure_overlay() {
     // the reference the label placement is measured against.
     static const bool no_text = std::getenv("NIMBUS_NO_ISOBAR_TEXT") != nullptr;
 
+    // Reserve the saver card at draw time as well: the H/L badges are placed
+    // per frame and would otherwise print through the frosted glass.
+    Rect saver_excl{};
+    bool has_saver_excl = false;
+    if (saver_.visible() && settings_.saver_show_labels) {
+        const Rect card = saver_card_rect();
+        const float sc = saver_scale();
+        saver_excl = {card.x - 24.0f, card.y - 340.0f * sc - 24.0f,
+                      card.w + 48.0f, card.h + 340.0f * sc + 48.0f};
+        has_saver_excl = true;
+    }
+    const auto under_card = [&](float sx, float sy) {
+        return has_saver_excl && sx > saver_excl.x && sx < saver_excl.x + saver_excl.w &&
+               sy > saver_excl.y && sy < saver_excl.y + saver_excl.h;
+    };
+
     // H/L badges: highest-priority marks, computed and cached per data
     // update, projected per frame in update_pressure_labels().
     for (const auto &c : pressure_centres_screen_) {
+        if (under_card(c.sx, c.sy)) continue;
         const char *letter = c.high ? "H" : "L";
         char value[8];
         std::snprintf(value, sizeof(value), "%.0f", c.value);
@@ -1827,11 +1846,16 @@ void App::draw_weather_minimal() {
     const std::string name = live && !point.name.empty() ? point.name : settings_.home_name;
     const std::string country = live ? settings_.home_country : settings_.home_country;
     float temp_value = 0.0f;
-    if (live) temp_value = point.temperature;
-    else if (hub_.grid().valid)
+    bool have_temp = map_temperature(settings_.home_lat, settings_.home_lon, temp_value);
+    if (!have_temp && live) {
+        temp_value = static_cast<float>(point.temperature);
+        have_temp = true;
+    } else if (!have_temp && hub_.grid().valid) {
         temp_value = hub_.grid().sample(settings_.home_lat, settings_.home_lon,
                                         hub_.grid().temperature);
-    const std::string temp = live || hub_.grid().valid ? temperature(temp_value) : "--";
+        have_temp = true;
+    }
+    const std::string temp = have_temp ? temperature(temp_value) : "--";
     const std::string condition = live ? weather_condition(point.weather_code) : hub_.status().point_loading ? "Updating…" : "";
 
     const float w = ui_.virtual_width();

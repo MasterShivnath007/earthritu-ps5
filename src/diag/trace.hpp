@@ -15,6 +15,21 @@ namespace nimbus::diag {
 
 void start(const std::string &path, const std::string &crash_path);
 void stop();
+// Records that the app reached the end of its main loop normally.  The
+// previous-run detector uses this marker to tell a crash from a clean exit
+// even when the process was killed without a signal (the console's own
+// watchdog / CE-108255-1 path).
+void clean_exit();
+
+// The live state snapshot written by both the crash handler and the
+// once-a-second session file: screen, ui mode, weather layer, saver size,
+// camera, texture/memory counters.  Cheap enough to call every frame; it
+// copies into a double buffer and flips an atomic index.
+void statef(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+// Renderer identity captured once at init (vendor/renderer/version).  Written
+// into every crash dump; a driver bug is often only visible from these.
+void set_gl_info(const char *vendor, const char *renderer, const char *version);
 
 // Event breadcrumbs.  Each call appends a line to the trace and to the crash
 // file, and keeps the text as the "last event" a signal handler can write.
