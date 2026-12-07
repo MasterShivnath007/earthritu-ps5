@@ -107,8 +107,8 @@ analytics and no telemetry.
 
 **Built and tested on PS5 system software 8.20.** EarthRitu calls no
 firmware-version-gated APIs — the same GL and runtime surface is used on every
-firmware the loader supports — and the installed system software version is
-visible in the app's state log.
+firmware the loader supports — so a failure on another firmware is diagnosable
+from the standard app log.
 
 ## Building
 
