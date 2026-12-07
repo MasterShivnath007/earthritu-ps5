@@ -45,6 +45,40 @@ line, rain in the house mm/h scale. Tags `v-01.000.015` / `stable-015`,
 release `releases/PPSA99060-01.000.015.zip`.
 
 
+## FINAL — 01.200.000 (2026-12-07)
+
+Tag `v-01.200.000`, branch `backup/01.200.000`, release
+`releases/PPSA99060-01.000.026.zip` (60,408,201 bytes, sha256
+`18858f391fd6a168a54f09beaba43c164130f4fcabe01085d7932d07311c2189`). Build
+`01.000.026`, contentVersion `01.200.000`. Installed on console 2026-12-07
+(eboot.bin 24,328,944 bytes sha256 `610793877831…e105e730`, param readback
+`contentVersion 01.200.000`, `app init begin 01.200.000` in the installed eboot).
+
+**Restore:** `git checkout v-01.200.000 && bash ps5/fast.sh`, then upload
+`sce_sys/param.json`. From the bundle: `git clone <bundle> <dir> --branch v-01.200.000`.
+
+What this build contains (all previously documented, frozen together here):
+
+- **Daily-refresh memory fix** — HTTP bodies reserved from
+  `sceHttpGetResponseContentLength` (`src/data/net.cpp:189`), bounded host queues
+  (`deferred_images_` ≤ 2, tile `upload_queue_` ≤ 64), and the strong 384 MiB
+  `ps5_opengl_heap_size` so the driver's 128 MiB weak default cannot spill into the
+  libc heap. RSS flat ~2.5 GB with the 0.25° field resident.
+- **Cached 0.25° MSLP adopted at any age** (`src/data/hub.cpp:1766`) with the
+  contour pass drawing that same field, so isobars and their inline labels never
+  blank out or drift onto a coarse grid.
+- **Crash reporter** (`src/diag/trace.cpp`) with session header, 1 s
+  `nimbus-state.txt` heartbeat, 24-event ring, decoded trapframe, RSS and stack
+  scan, plus the `PREVIOUS RUN DID NOT EXIT CLEANLY` block on the next boot.
+- **Screensaver** opens without a crash (`saver=1 mode=2` on console) — it was
+  never the crash cause; entry/dismissal reset `idle_seconds_`, `ambient_`,
+  `hud_visible_`.
+- **Centred beating-heart Credits icon** — heart curve fan on a lub-dub envelope
+  (0.80 s, 1.35x peak), chip-centred.
+
+History: the `01.100.010`, `01.100.012` and `01.100.014` sections below remain as
+the per-change records; 01.200.000 is the same code with the version frozen.
+
 ## FINAL — 01.100.000 (2026-12-03)
 
 Tag `v-01.100.000`, branch `backup/01.100.000`, release

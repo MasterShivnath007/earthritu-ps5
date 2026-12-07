@@ -7,11 +7,21 @@
 | v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
 | v1.1 | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
 | v1.2 | `v-01.100.010` | `backup/01.100.010` | `01.100.010` | Crash reporter, saver dismissal, saver isobars, map-matched widget, pressure field orientation + bilinear labels |
-| v1.3 (current) | (no tag) | `screensaver-v1.1` | `01.100.014` | Credits heart centred and beating (0.80 s lub-dub, 1.35x peak) + refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
+| v1.3 | (no tag) | `screensaver-v1.1` | `01.100.014` | Credits heart centred and beating (0.80 s lub-dub, 1.35x peak) + refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
+| v1.4 (current) | `v-01.200.000` | `backup/01.200.000` | `01.200.000` | Final freeze of the above: build `01.000.026`, daily-refresh memory fix, cached MSLP contours, crash reporter, crash-free saver, centred beating heart |
 
 ## How to restore
 
-### v1.3 (current)
+### v1.4 (current — 01.200.000, build 01.000.026)
+```bash
+git checkout v-01.200.000
+# or: git checkout backup/01.200.000
+bash ps5/fast.sh
+curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
+```
+From the bundle: `git clone ../01.200.000-<stamp>.bundle <dir> --branch v-01.200.000`.
+
+### v1.3
 ```bash
 git checkout screensaver-v1.1   # tip at the 01.100.014 build; or the 01.100.014 commit
 bash ps5/fast.sh
@@ -60,6 +70,25 @@ On screen:
 - `nimbus-trace.log` must show `[pressure] field loaded 1440x720 precision 16` and `labels field: hi_res=1 values=1036800`.
 
 ## Build fingerprints
+
+### v1.4 (current — 01.200.000)
+- Commit/tag: `v-01.200.000`, branch `backup/01.200.000`, build version `01.000.026`,
+  contentVersion `01.200.000`.
+- Release zip `releases/PPSA99060-01.000.026.zip`, 60,408,201 bytes, SHA-256
+  `18858f391fd6a168a54f09beaba43c164130f4fcabe01085d7932d07311c2189`.
+- Installed on console 2026-12-07 13:33: `eboot.bin` 24,328,944 bytes SHA-256
+  `610793877831fa62aaec6b2be1ec06b3fa27ff396c2f1d369a42d180e105e730`,
+  `sce_module/libc.prx` unchanged 1,335,962 bytes SHA-256
+  `7e82ce9a4259…` (12-char prefix printed by the installer), `sce_sys/param.json`
+  readback `contentVersion 01.200.000`; `app init begin 01.200.000` and
+  `EarthRitu 01.200.000` present in the installed eboot (`strings`).
+- Desktop `./build-desktop/nimbus_tests` → `nimbus tests passed` (6563 cities,
+  258 countries).
+- Contents: only version strings changed from 01.100.014 — the daily-refresh
+  memory fix (content-length reserve, bounded queues, 384 MiB Mesa arena), cached
+  MSLP adopted at any age with contours on the 0.25° field, crash reporter with
+  decoded trapframe/RSS, screensaver that opens without a crash, and the centred
+  beating-heart Credits icon.
 
 ### v1.3
 - Commit: tip of `screensaver-v1.1` at the 01.100.014 build (no tag yet; the branch
