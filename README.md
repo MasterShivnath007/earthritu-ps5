@@ -94,9 +94,6 @@ panel does not immediately return.
 | Forecast fields (temperature, pressure, wind, rain) | NOAA GFS via UCAR THREDDS |
 | Point forecasts and station temperatures | Open-Meteo |
 | Satellite imagery, terrain, streets | Esri, EOX, © OpenStreetMap contributors |
-| Live aircraft | adsb.lol, OpenSky Network |
-| Orbital elements | CelesTrak |
-| Tropical systems | NASA EONET, NOAA NHC |
 | Cities, borders, rivers | Natural Earth |
 
 Full attribution and licences are in the app under **Settings → Credits**.
