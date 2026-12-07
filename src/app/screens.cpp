@@ -1992,7 +1992,8 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
         const Rect pill(x, centre - 13, key_width, 26);
         ui_.rounded_rect(pill, 13, hex(0xFFFFFF, 0.10f));
         TextStyle key_style = style(ui_.font_semibold(), 10.5f, line, 1);
-        key_style.max_width = pill.w;
+        // No max_width here: with align=1 the wrap box starts at the given x,
+        // so a max_width shifted the centred text to the pill's right edge.
         std::string text = key;
         for (auto &c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         const float key_h = ui_.text_height(ui_.font_semibold(), 10.5f);
