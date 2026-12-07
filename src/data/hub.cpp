@@ -825,7 +825,14 @@ void DataHub::request_weather_now() {
 }
 
 bool DataHub::weather_refreshing() const {
-    return status_.weather_loading || platform::monotonic_seconds() < weather_force_until_;
+    // Derive this from what is actually in flight, not from a flag a failed
+    // request can leave stuck: the old build showed "Updating..." forever
+    // after one failed GFS fetch.
+    if (gfs_stage_ != 0 || gfs_inflight_ > 0 || weather_inflight_ > 0 ||
+        gfs_temp_inflight_ > 0 || gfs_pressure_inflight_ > 0 ||
+        point_inflight_ > 0 || met_inflight_ > 0)
+        return true;
+    return platform::monotonic_seconds() < weather_force_until_;
 }
 
 void DataHub::request_cyclones_now() {
