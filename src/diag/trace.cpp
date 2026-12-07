@@ -258,18 +258,37 @@ void crash_dump(const char *tag, int sig, int code, void *address, void *uctx) {
     uintptr_t rip = 0, rsp = 0, rbp = 0;
 #if defined(NIMBUS_PS5)
     if (uctx) {
-        // The console's FreeBSD-derived kernel does not always populate the
-        // SDK's mc_rsp at the offset the header names; dump the raw words so
-        // the layout can be read off a real crash frame.
+        // The console's FreeBSD-derived kernel does not populate the SDK's
+        // mc_rsp at the offset the header names; dump the raw words so the
+        // layout can be read off a real crash frame.
         const unsigned long long *words =
             reinterpret_cast<const unsigned long long *>(uctx);
         crash_printf("UCTX");
         for (int i = 0; i < 40; ++i) crash_printf(" %llx", words[i]);
         crash_printf("\n");
-        auto *uc = static_cast<ucontext_t *>(uctx);
-        rip = uc->uc_mcontext.mc_rip;
-        rsp = uc->uc_mcontext.mc_rsp;
-        rbp = uc->uc_mcontext.mc_rbp;
+        // Find the saved trapframe by shape: [rip][cs][rflags][rsp][ss].
+        // cs/ss are the console's user selectors and rsp is canonical; this
+        // works for SIGILL (si_addr == rip) and SIGSEGV (si_addr is data).
+        for (int i = 0; i + 4 < 40; ++i) {
+            const unsigned long long cs = words[i + 1];
+            const unsigned long long flags = words[i + 2];
+            const unsigned long long sp = words[i + 3];
+            const unsigned long long ss = words[i + 4];
+            if ((cs == 0x33 || cs == 0x3b || cs == 0x43) &&
+                (flags & 0x2ull) && sp > 0x10000ull &&
+                (ss == 0x2b || ss == 0x3b)) {
+                rip = words[i];
+                rsp = sp;
+                rbp = 0;
+                break;
+            }
+        }
+        if (rsp == 0) {
+            auto *uc = static_cast<ucontext_t *>(uctx);
+            rip = uc->uc_mcontext.mc_rip;
+            rsp = uc->uc_mcontext.mc_rsp;
+            rbp = uc->uc_mcontext.mc_rbp;
+        }
     }
 #elif defined(__APPLE__)
     if (uctx) {

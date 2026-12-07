@@ -13,6 +13,23 @@
 #include "gfx/texture.hpp"
 #include "platform/platform.hpp"
 
+#if defined(NIMBUS_PS5)
+// ps5-opengl's native app allocator (native-app/app_heap.c) defines this weak
+// const at 128 MiB and then routes every malloc/calloc/realloc/free through a
+// libc mspace of that size.  Nimbus holds six 4096-wide satellite frames, the
+// 0.25 degree GFS fields and the tile deck at once; 128 MiB ran out and the
+// allocations silently continued on the libc heap, which is the memory the
+// console reported as exhausted.  384 MiB is taken from CPU-cached direct
+// memory (see ps5_heap_ready), so it does not compete with the GPU.  The extern
+// declaration is what gives this const object external linkage; it must stay
+// outside the anonymous namespace below or it would never override the weak
+// definition, and the strong definition here replaces it at link time.
+extern "C" {
+extern const size_t ps5_opengl_heap_size;
+const size_t ps5_opengl_heap_size = 384u * 1024u * 1024u;
+}
+#endif
+
 namespace {
 
 // The console's SELF -> ELF converter skips a write when the input SELF has

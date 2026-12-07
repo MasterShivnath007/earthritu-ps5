@@ -759,6 +759,18 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
 
 void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
     diag::ProfileScope scope("drain_network");
+    // One deferred frame is consumed per rendered frame, so a queue that grows
+    // faster than that keeps every entry resident - and each one is a full
+    // 4096x2048 RGBA frame (8 MB after the upload-side halving, 32 MB before
+    // it).  Bound the queue at two and keep the newest frames.
+    auto defer_image = [this](PendingImage kind, std::vector<uint8_t> pixels, int width,
+                              int height) {
+        if (deferred_images_.size() >= 2) {
+            deferred_images_.pop_front();
+            diag::eventf("deferred image dropped (queue full)");
+        }
+        deferred_images_.push_back({kind, std::move(pixels), width, height});
+    };
     FetchResult result;
     while (net_.poll(result)) {
         switch (result.kind) {
@@ -807,40 +819,40 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::GisCloud:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    deferred_images_.push_back({PendingImage::Cloud, std::move(result.pixels),
-                                                result.width, result.height});
+                    defer_image(PendingImage::Cloud, std::move(result.pixels), result.width,
+                                result.height);
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudWest:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    deferred_images_.push_back({PendingImage::West, std::move(result.pixels),
-                                                result.width, result.height});
+                    defer_image(PendingImage::West, std::move(result.pixels), result.width,
+                                result.height);
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudIodc:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    deferred_images_.push_back({PendingImage::Iodc, std::move(result.pixels),
-                                                result.width, result.height});
+                    defer_image(PendingImage::Iodc, std::move(result.pixels), result.width,
+                                result.height);
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudMeteosat:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    deferred_images_.push_back({PendingImage::Meteosat, std::move(result.pixels),
-                                                result.width, result.height});
+                    defer_image(PendingImage::Meteosat, std::move(result.pixels), result.width,
+                                result.height);
                     status_.gis_updated = now;
                 }
                 break;
             case FetchKind::GisCloudHimawari:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
-                    deferred_images_.push_back({PendingImage::Himawari, std::move(result.pixels),
-                                                result.width, result.height});
+                    defer_image(PendingImage::Himawari, std::move(result.pixels), result.width,
+                                result.height);
                     status_.gis_updated = now;
                 }
                 break;
@@ -1744,16 +1756,14 @@ void DataHub::load_cached_pressure(gfx::EarthRenderer &earth) {
         return;
     }
     const double age = std::max(0.0, platform::wall_seconds() - static_cast<double>(st.st_mtime));
-    // 6 h silently rejected the cached field on a warm start, so the pressure
-    // layer fell back to the coarse 1 degree grid for the whole session - the
-    // contours stepped and the labels (fitted to that same coarse field) drifted.
-    // MSLP is a synoptic field: a day-old analysis is still the right shape, and
-    // the live cycle replaces it when it lands.
-    if (age > 24.0 * 3600.0) {
-        std::fclose(file);
-        diag::eventf("pressure cache too old (%.1f h), ignored", age / 3600.0);
-        return;
-    }
+    // 6 h, then 24 h, still silently left the layer empty on a warm start: a
+    // cache older than the window (the console's was 84.8 h behind) was dropped
+    // and the fetch that would replace it has never completed, so no contours
+    // drew at all.  MSLP is a synoptic analysis field - the isobar pattern of a
+    // days-old analysis is still the right shape and far better than a blank
+    // layer - and the live cycle replaces it as soon as it lands.  Adopt it at
+    // any age and log how old it is; only a parse failure drops it.
+    diag::eventf("pressure cache %.1f h old (adopted at any age)", age / 3600.0);
     std::vector<char> body(static_cast<size_t>(st.st_size));
     const bool ok = !body.empty() && std::fread(body.data(), 1, body.size(), file) == body.size();
     std::fclose(file);

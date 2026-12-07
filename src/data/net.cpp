@@ -179,7 +179,14 @@ bool http_get(const std::string &url, const std::string &ca_path, std::vector<ui
                 known = 1;
                 expected = 0;
             }
-            body.reserve(known == 0 && expected > 0 && expected < 12 * 1024 * 1024
+            // sceHttpGetResponseContentLength() sets known=1 when it has a
+            // length, so testing known==0 reserved 64 KiB for every body and
+            // grew the vector by doubling: the 11 MB GFS fields reallocated
+            // through 16/32 MB peaks.  Reserve the reported length (bounded by
+            // the same 12 MB cap enforced on the read loop below) and fall back
+            // to a small seed that the vector can still grow from.
+            (void)known;
+            body.reserve(expected > 0 && expected <= 12 * 1024 * 1024
                              ? static_cast<size_t>(expected)
                              : 65536);
             std::vector<uint8_t> buffer(64 * 1024);

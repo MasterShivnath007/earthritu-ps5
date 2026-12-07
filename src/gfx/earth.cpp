@@ -739,7 +739,13 @@ void halve_image(std::vector<uint8_t> &pixels, int &width, int &height) {
             }
         }
     }
-    pixels.swap(out);
+    // Swap the downsized rows into place, then release the full-size frame here
+    // rather than at return: the caller keeps holding this vector across the
+    // next texture step, so the old block would stay resident next to the new
+    // one for the whole upload.  The 4 MB/8 MB overlap during the loop itself is
+    // inherent to any downsample that allocates its output.
+    out.swap(pixels);
+    std::vector<uint8_t>().swap(out);
     width = w;
     height = h;
 }
@@ -1560,7 +1566,7 @@ void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, in
     // and eventually pushed the driver into its 80 ms allocation phase.
     if (tiles_.find(token) != tiles_.end()) return;
     if (!queued_set_.insert(token).second) return;
-    if (upload_queue_.size() >= 160) {
+    if (upload_queue_.size() >= 64) {
         // Keep the work already queued and retry this tile shortly.  Dropping
         // the oldest instead starved the front of the queue and churned.
         queued_set_.erase(token);
@@ -1590,7 +1596,7 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
     // Same rules as the move overload: no duplicate work, no dropped queue.
     if (tiles_.find(token) != tiles_.end()) return;
     if (!queued_set_.insert(token).second) return;
-    if (upload_queue_.size() >= 160) {
+    if (upload_queue_.size() >= 64) {
         queued_set_.erase(token);
         failed_[token] = platform::monotonic_seconds() + 1.5;
         return;
