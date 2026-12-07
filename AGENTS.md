@@ -284,6 +284,22 @@ if a larger heart is ever wanted, enlarge the chip first.
 Do not go back to the old lobe-and-stroke construction; it did not read as a heart.
 Version 01.100.014 / build 01.000.025.
 
+## Country and place names (f01a44d)
+
+`assets/countries.tsv` is the single source of country labels and is keyed by
+name in `cities.tsv`, `capitals.tsv`, `admin1.tsv` and `admin1_capitals.tsv`.
+Names use the current English short form (Türkiye, Czechia, Eswatini, North
+Macedonia, Côte d'Ivoire, Cabo Verde, Timor-Leste, Democratic Republic of the
+Congo, Republic of the Congo, United States) — not Natural Earth abbreviations
+and not pre-2022 spellings. Renaming a country means remapping column 2 in all
+four reference files in the same commit; `nimbus_tests` checks that every city,
+capital and state capital resolves to a country row (currently 0 unresolved).
+Old spellings stay searchable through the alias table in
+`Places::search` (`src/data/places.cpp`): Turkey, Ivory Coast, Burma, Cape
+Verde, Czech Republic, Swaziland, Macedonia, eSwatini, Guinea Bissau, The
+Bahamas/Gambia, Congo Kinshasa/Brazzaville. France (FR), Norway (NO) and Taiwan
+(TW) had sentinel/wrong ISO codes and were repaired at the same time.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
