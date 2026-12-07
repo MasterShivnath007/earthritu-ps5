@@ -240,6 +240,14 @@ Rules that must not regress:
 
 Observed real RSS baseline on console: ~2.5 GB with the 0.25° field resident, flat.
 
+## Credits heart (01.100.013)
+
+The credits heart is the classic heart curve (`16 sin³t`, `13 cos t - 5 cos 2t - 2 cos 3t
+- cos 4t`) filled as a 64-segment triangle fan, with a radial glow behind it, pulsed by
+a two-thump ("lub-dub") envelope on `wall_time_`: period 1.15 s, up to 1.18x at peak.
+Do not go back to the old lobe-and-stroke construction; it did not read as a heart.
+Version 01.100.013 / build 01.000.024.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.

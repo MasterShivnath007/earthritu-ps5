@@ -215,15 +215,47 @@ void App::draw_settings_hud() {
                  "Design, engineering and every console test — one developer.", cx,
                  panel_top + 140);
         ui_.rounded_rect({cx, panel_top + 176, 36.0f, 36.0f}, 10.0f, hex(0xFFFFFF, 0.08f));
-        // No U+2665 in the fonts and no heart in the icon atlas, so the shape is
-        // built: two filled lobes and two thick strokes forming the point.
         {
-            const float hx = cx + 18.0f, hy = panel_top + 190.0f;
-            const Color pink = hex(0xE0409B, 0.95f);
-            ui_.circle(hx - 4.6f, hy - 2.4f, 5.4f, pink);
-            ui_.circle(hx + 4.6f, hy - 2.4f, 5.4f, pink);
-            ui_.line(hx - 8.2f, hy - 1.0f, hx, hy + 8.4f, 6.2f, pink);
-            ui_.line(hx + 8.2f, hy - 1.0f, hx, hy + 8.4f, 6.2f, pink);
+            // Heart: the classic parametric heart curve, filled as a triangle
+            // fan, with a soft glow behind it.  It beats on wall time with a
+            // two-thump envelope ("lub-dub") and rests between beats.
+            const float hx = cx + 18.0f, hy = panel_top + 194.0f;
+            const double period = 1.15;
+            const double phase = std::fmod(wall_time_, period) / period;
+            auto bump = [](double t, double at, double width) {
+                const double d = (t - at) / width;
+                return std::exp(-d * d);
+            };
+            const float beat = static_cast<float>(0.70 * bump(phase, 0.06, 0.05) +
+                                                  0.30 * bump(phase, 0.24, 0.05));
+            const float s = 1.0f + 0.18f * beat;
+            const Color pink = hex(0xE8408F, 0.96f);
+            ui_.radial_gradient(hx, hy, (17.0f + 7.0f * beat) * s, (15.0f + 6.0f * beat) * s,
+                                hex(0xE8408F, 0.20f + 0.16f * beat));
+            constexpr int kSegments = 64;
+            constexpr float kUnit = 0.78f;
+            // Curve (x, y) = (16 sin^3 t, 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t)
+            // spans x in [-16, 16], y in [-17, 5]; y is flipped for screen space
+            // and recentred so the shape sits centred in the 36 px chip.
+            const float fan_x = hx;
+            const float fan_y = hy - 3.0f * kUnit * s;
+            float prev_x = hx;
+            float prev_y = hy - 11.0f * kUnit * s;
+            auto edge = [&](int i, float &px, float &py) {
+                const double t = 2.0 * 3.141592653589793 * i / kSegments;
+                const double sx = std::sin(t);
+                px = hx + static_cast<float>(16.0 * sx * sx * sx) * kUnit * s;
+                py = hy - static_cast<float>(13.0 * std::cos(t) - 5.0 * std::cos(2 * t) -
+                                             2.0 * std::cos(3 * t) - std::cos(4 * t) + 6.0) *
+                             kUnit * s;
+            };
+            for (int i = 1; i <= kSegments; ++i) {
+                float px = 0, py = 0;
+                edge(i, px, py);
+                ui_.triangle(fan_x, fan_y, prev_x, prev_y, px, py, pink);
+                prev_x = px;
+                prev_y = py;
+            }
         }
         TextStyle body = style(ui_.font_ui(), 19.0f, hex(0xDCEBF5, 0.94f), 0);
         body.max_width = 700.0f;
@@ -244,7 +276,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 11.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.100.012", cx, panel_top + 504);
+                 "EarthRitu 01.100.013", cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -274,7 +306,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.100.012 · PPSA99060", w - 64, footer + 22);
+             "EARTHRITU 01.100.013 · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -628,7 +660,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.100.012 (PPSA99060) · native PS5 homebrew.",
+            "Build — 01.100.013 (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));
