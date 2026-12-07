@@ -345,11 +345,10 @@ void main() {
     // every cell and its contour was not the contour the labels were fitted
     // to.  Sampled bicubically, exactly as the label pass models it.
     if (uLayer == 2 && uPressureLayer > 0.5) {
-        // One hardware bilinear tap instead of a 16-tap Catmull-Rom over the
-        // whole screen.  The field is 16 bit and 0.25 degrees, so bilinear is
-        // smooth; the bicubic was the single largest per-pixel cost and it only
-        // exists when a filter draws.
-        raw = clamp(texture(uPressureTex, vUV).r, 0.0, 1.0);
+        // Catmull-Rom, exactly as the label pass models it.  A single bilinear
+        // tap at 0.25 degrees makes the iso-line run along cell edges; at city
+        // zoom that draws a staircase, not a contour.
+        raw = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
     }
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
@@ -466,6 +465,11 @@ void main() {
         color = texture(uPressureLut, vec2(pt, 0.5)).rgb * 0.62;   // field held down so lines and streaks read
         // Isobars.  At planetary scale they whisper; close to the ground they
         // become a real meteorological overlay.
+        // Only on the model's own 0.25 degree field: the coarse 1 degree grid
+        // steps at every cell and its contour is not the line the labels are
+        // fitted to.  That fallback drew the staircase the console showed
+        // after every data refresh, so it draws the field colour only.
+        if (uPressureLayer > 0.5) {
         // Isobars: constant screen width, antialiased by distance to the line,
         // with a dark under-stroke so white survives the pale 1015 hPa band.
         float step_hpa = max(uContourStep, 0.5);
@@ -510,6 +514,7 @@ void main() {
         // pale terrain map, which read as dirt around the lines.
         color = mix(color, vec3(1.0), line * uContourAlpha);
         alpha += line * uContourAlpha;
+        }
     }
 
     // A touch more saturation and contrast so the temperature field reads at

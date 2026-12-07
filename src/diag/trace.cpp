@@ -106,6 +106,7 @@ char g_state_path[512] = {};
 std::atomic<bool> g_clean_exit{false};
 unsigned g_session_id = 0;
 
+
 unsigned long long rss_kb() {
 #if defined(__APPLE__)
     // getrusage's ru_maxrss is hidden by _XOPEN_SOURCE, which this file needs
@@ -257,6 +258,14 @@ void crash_dump(const char *tag, int sig, int code, void *address, void *uctx) {
     uintptr_t rip = 0, rsp = 0, rbp = 0;
 #if defined(NIMBUS_PS5)
     if (uctx) {
+        // The console's FreeBSD-derived kernel does not always populate the
+        // SDK's mc_rsp at the offset the header names; dump the raw words so
+        // the layout can be read off a real crash frame.
+        const unsigned long long *words =
+            reinterpret_cast<const unsigned long long *>(uctx);
+        crash_printf("UCTX");
+        for (int i = 0; i < 40; ++i) crash_printf(" %llx", words[i]);
+        crash_printf("\n");
         auto *uc = static_cast<ucontext_t *>(uctx);
         rip = uc->uc_mcontext.mc_rip;
         rsp = uc->uc_mcontext.mc_rsp;
@@ -282,6 +291,8 @@ void crash_dump(const char *tag, int sig, int code, void *address, void *uctx) {
                  static_cast<unsigned long long>(rip), static_cast<unsigned long long>(rsp),
                  static_cast<unsigned long long>(rbp));
     if (rsp == 0) {
+        crash_printf("note: ucontext has no stack pointer; raw frame above\n");
+        crash_printf("===== END CRASH =====\n");
         crash_sync();
         return;
     }
@@ -375,6 +386,9 @@ void install_handlers() {
 #endif
 
 }  // namespace
+
+unsigned long long rss_kb_public() { return rss_kb(); }
+
 
 void mark(const char *stage) {
     g_stage.store(stage, std::memory_order_relaxed);

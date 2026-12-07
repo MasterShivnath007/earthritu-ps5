@@ -31,6 +31,10 @@ void statef(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 // into every crash dump; a driver bug is often only visible from these.
 void set_gl_info(const char *vendor, const char *renderer, const char *version);
 
+// Resident set size in KiB (macOS task_info, getrusage elsewhere).  Used by
+// the once-a-second state line so a slow leak is visible before it crashes.
+unsigned long long rss_kb_public();
+
 // Event breadcrumbs.  Each call appends a line to the trace and to the crash
 // file, and keeps the text as the "last event" a signal handler can write.
 // Call these from the render/update thread only; they are not hot.

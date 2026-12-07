@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <ctime>
+#include <string_view>
 #include <unordered_map>
 
 #include <sys/stat.h>
@@ -57,7 +58,10 @@ long long days_from_civil(int year, int month, int day) {
 
 // Reads one OPeNDAP ASCII array: the response prints a header line
 // "<name>.<name>[dims]" followed by one line per row of comma-separated values.
-bool parse_opendap_grid(const std::string &text, const std::string &name, int rows, int cols,
+// Takes a view: the 0.25 degree bodies are eleven megabytes and a std::string
+// copy of every one of them was a third of the peak allocation on the console.
+// The caller guarantees a NUL one past the end (strtod reads it).
+bool parse_opendap_grid(std::string_view text, const std::string &name, int rows, int cols,
                         std::vector<float> &out) {
     diag::ProfileScope scope("parse_grid");
     scope.set_detail("name=%s rows=%d cols=%d bytes=%zu", name.c_str(), rows, cols, text.size());
@@ -70,25 +74,25 @@ bool parse_opendap_grid(const std::string &text, const std::string &name, int ro
     int row = 0;
     while (pos < text.size() && row < rows) {
         const size_t line_end = text.find('\n', pos + 1);
-        const size_t end = line_end == std::string::npos ? text.size() : line_end;
+        const size_t end = line_end == std::string_view::npos ? text.size() : line_end;
         if (text[pos + 1] != '[') break;  // the array is finished
         // Skip the "[i][j]," prefix, then read the values.
         size_t cursor = text.find(',', pos);
-        if (cursor == std::string::npos || cursor > end) break;
+        if (cursor == std::string_view::npos || cursor > end) break;
         ++cursor;
         int col = 0;
         while (cursor < end && col < cols) {
             while (cursor < end && (text[cursor] == ' ' || text[cursor] == ',')) ++cursor;
             if (cursor >= end) break;
             char *stop = nullptr;
-            const double value = std::strtod(text.c_str() + cursor, &stop);
-            if (stop == text.c_str() + cursor) break;
+            const double value = std::strtod(text.data() + cursor, &stop);
+            if (stop == text.data() + cursor) break;
             out[static_cast<size_t>(row) * cols + col] = static_cast<float>(value);
             ++col;
-            cursor = static_cast<size_t>(stop - text.c_str());
+            cursor = static_cast<size_t>(stop - text.data());
         }
         ++row;
-        if (line_end == std::string::npos) break;
+        if (line_end == std::string_view::npos) break;
         pos = line_end;
     }
     return row == rows;
@@ -1198,9 +1202,15 @@ void DataHub::handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth
         return;
     }
     diag::eventf("gfs pressure parse begin bytes=%zu", result.body.size());
-    std::string text(result.body.begin(), result.body.end());
+    result.body.push_back(0);
+    std::string_view text(reinterpret_cast<const char *>(result.body.data()),
+                          result.body.size() - 1);
     std::vector<float> pressure;
-    if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) {
+    const bool parsed =
+        parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure);
+    result.body.clear();
+    result.body.shrink_to_fit();
+    if (!parsed) {
         diag::event("gfs pressure parse failed");
         return;
     }
@@ -1294,9 +1304,15 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
         return;
     }
     diag::eventf("gfs temp parse begin bytes=%zu", result.body.size());
-    std::string text(result.body.begin(), result.body.end());
+    result.body.push_back(0);
+    std::string_view text(reinterpret_cast<const char *>(result.body.data()),
+                          result.body.size() - 1);
     std::vector<float> temp;
-    if (!parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp)) {
+    const bool parsed =
+        parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp);
+    result.body.clear();
+    result.body.shrink_to_fit();
+    if (!parsed) {
         diag::event("gfs temp parse failed");
         return;
     }
@@ -1328,11 +1344,15 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
 void DataHub::handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth) {
     if (gfs_cloud_inflight_ > 0) --gfs_cloud_inflight_;
     if (!result.ok) return;
-    std::string text(result.body.begin(), result.body.end());
+    result.body.push_back(0);
+    std::string_view text(reinterpret_cast<const char *>(result.body.data()),
+                          result.body.size() - 1);
     std::vector<float> cloud;
-    if (!parse_opendap_grid(text, "Total_cloud_cover_entire_atmosphere_Mixed_intervals_Average",
-                            721, 1440, cloud))
-        return;
+    const bool parsed = parse_opendap_grid(
+        text, "Total_cloud_cover_entire_atmosphere_Mixed_intervals_Average", 721, 1440, cloud);
+    result.body.clear();
+    result.body.shrink_to_fit();
+    if (!parsed) return;
     // One global field at 0.25 degrees, straight into the cloud texture the
     // renderer draws.  It is the same field for every point on the planet, so
     // there is nothing to stitch and no region that is left out.
@@ -1738,17 +1758,16 @@ void DataHub::load_cached_pressure(gfx::EarthRenderer &earth) {
     const bool ok = !body.empty() && std::fread(body.data(), 1, body.size(), file) == body.size();
     std::fclose(file);
     if (!ok) return;
-    constexpr int w = 1440;
-    constexpr int h = 720;
+    body.push_back(0);
+    std::string_view text(body.data(), body.size() - 1);
     std::vector<float> pressure;
-    std::string text(body.begin(), body.end());
+    const bool parsed =
+        parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure);
     body.clear();
     body.shrink_to_fit();
-    if (!parse_opendap_grid(text, "Pressure_reduced_to_MSL_msl", 721, 1440, pressure)) return;
+    if (!parsed) return;
     apply_pressure_field(pressure, earth);
     std::fprintf(stderr, "[pressure] cached 0.25 deg field adopted (%.0f min old)\n", age / 60.0);
-    (void)w;
-    (void)h;
 }
 
 // One satellite frame per frame.  The first of each kind is applied at once

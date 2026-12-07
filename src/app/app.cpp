@@ -1852,7 +1852,7 @@ void App::render() {
         std::snprintf(state, sizeof(state),
                       "screen=%d modal=%d hud=%d ambient=%d saver=%d mode=%d layer=%d "
                       "wind=%d size=%d slabels=%d labels=%d cam=%.3f,%.3f h=%.0f "
-                      "mapt=%.1f(%d) pointt=%.1f tex=%d bytes=%zu fb=%d",
+                      "mapt=%.1f(%d) pointt=%.1f tex=%d bytes=%zu fb=%d rss=%llu",
                       static_cast<int>(screen_), static_cast<int>(modal_), hud_visible_ ? 1 : 0,
                       ambient_ ? 1 : 0, saver_.visible() ? 1 : 0,
                       static_cast<int>(saver_.mode()), settings_.weather_layer,
@@ -1861,7 +1861,7 @@ void App::render() {
                       camera_.lat, camera_.lon, camera_.height, map_c, have_map_c ? 1 : 0,
                       hub_.point().valid ? hub_.point().temperature : -999.0,
                       gfx::textures_created(), gfx::texture_bytes(),
-                      gfx::framebuffer_count());
+                      gfx::framebuffer_count(), diag::rss_kb_public());
         diag::statef("%s", state);
     }
     diag::render_breakdown((t_post_begin - t_begin) * 1000.0,

@@ -529,6 +529,11 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     // Follow the pass the shader is actually drawing: the 0.25 degree field
     // only when the renderer took it, otherwise the 720x360 grid texture.
     const bool hi_res = earth_.pressure_hi_res() && tex.size() == 1440ull * 720ull;
+    // A coarse 1 degree field has no isobars: they step at every one-degree
+    // cell and the labels fitted to them read as a staircase (the "wavy"
+    // contour after every data refresh).  Until the 0.25 degree field is
+    // applied, draw no labels at all - the field colour still shows.
+    if (!hi_res) return;
     // The weather shell sits above the surface; project anchors at that
     // radius or the label lands inland of its contour by the shell parallax.
     const double h = std::max(1.0, static_cast<double>(camera_.height));
@@ -542,30 +547,41 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     // its size.
     if (vw < 64.0f || vh < 64.0f) return;
 
-    // Hardware bilinear on the 1440x720 field - exactly the single tap the
-    // fragment shader takes (`texture(uPressureTex, vUV).r`).  The label
-    // sampler used to run Catmull-Rom here, which was the right model when the
-    // shader was bicubic; after the shader dropped to one bilinear tap the two
-    // contours disagreed by up to ~0.1 hPa in steep gradients (a whole text
-    // height at city zoom), and every morning's new field re-rolled which
-    // labels were off.  The seam is wrapped so the anti-meridian is continuous.
+    // Catmull-Rom on the 1440x720 field - exactly the kernel the fragment
+    // shader uses (`pressure_bicubic`).  Beta29 dropped the shader to one
+    // bilinear tap; at 0.25 degree cells the iso-line then ran along cell
+    // edges and read as a staircase at city zoom, and this sampler followed it
+    // so labels sat on the staircase.  Both are cubic again.
     auto tex_sample = [&](float lat, float lon) -> float {
         if (hi_res) {
-            const float x = (lon + 180.0f) * 4.0f - 0.5f;
-            const float y = (90.0f - lat) * 4.0f - 0.5f;
-            const int x0 = static_cast<int>(std::floor(x));
-            const int y0 = static_cast<int>(std::floor(y));
-            const float fx = x - static_cast<float>(x0);
-            const float fy = y - static_cast<float>(y0);
             auto texel = [&](int xx, int yy) -> float {
                 xx = ((xx % 1440) + 1440) % 1440;
                 yy = std::clamp(yy, 0, 719);
                 return tex[static_cast<size_t>(yy) * 1440 + xx];
             };
-            const float v00 = texel(x0, y0), v10 = texel(x0 + 1, y0);
-            const float v01 = texel(x0, y0 + 1), v11 = texel(x0 + 1, y0 + 1);
-            return (v00 * (1.0f - fx) + v10 * fx) * (1.0f - fy) +
-                   (v01 * (1.0f - fx) + v11 * fx) * fy;
+            const float x = (lon + 180.0f) * 4.0f - 0.5f;
+            const float y = (90.0f - lat) * 4.0f - 0.5f;
+            const int bx = static_cast<int>(std::floor(x));
+            const int by = static_cast<int>(std::floor(y));
+            const float fx = x - static_cast<float>(bx);
+            const float fy = y - static_cast<float>(by);
+            const float wx[4] = {
+                (-fx * fx * fx + 2.0f * fx * fx - fx) * 0.5f,
+                (3.0f * fx * fx * fx - 5.0f * fx * fx + 2.0f) * 0.5f,
+                (-3.0f * fx * fx * fx + 4.0f * fx * fx + fx) * 0.5f,
+                (fx * fx * fx - fx * fx) * 0.5f};
+            const float wy[4] = {
+                (-fy * fy * fy + 2.0f * fy * fy - fy) * 0.5f,
+                (3.0f * fy * fy * fy - 5.0f * fy * fy + 2.0f) * 0.5f,
+                (-3.0f * fy * fy * fy + 4.0f * fy * fy + fy) * 0.5f,
+                (fy * fy * fy - fy * fy) * 0.5f};
+            float acc = 0.0f;
+            for (int j = 0; j < 4; ++j) {
+                float row = 0.0f;
+                for (int i = 0; i < 4; ++i) row += wx[i] * texel(bx - 1 + i, by - 1 + j);
+                acc += wy[j] * row;
+            }
+            return acc;
         }
         // Fallback pass: the shader samples uData (720x360 RGBA) bilinearly.
         constexpr int tw = 720, th = 360;

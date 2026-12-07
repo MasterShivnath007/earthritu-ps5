@@ -33,7 +33,7 @@ PY
 )
 app="$work/$title"
 out="$root/out"
-version=01.000.021
+version=01.000.022
 
 for path in "$template/Makefile" "$template/tooling/prospero-clang18" \
             "$template/runtime/libc.prx" "$sdk/bin/prospero-lld" \
@@ -123,13 +123,16 @@ from pathlib import Path
 
 app = Path(sys.argv[1])
 
-# 256 MiB process heap rather than the boilerplate default.
+# 1 GiB process heap instead of the boilerplate default.  The title decoded
+# the 4096-wide satellite and basemap assets plus the 0.25 degree GFS bodies in
+# a 512 MiB heap; the daily refresh allocation failed (SIGILL at operator new)
+# a few seconds after the pressure request started.  Headroom is cheap.
 writer = app / "tooling/native/sce_module_writer.cpp"
 text = writer.read_text()
 needle = "write_u64(result.data, result.heap_size, std::numeric_limits<std::uint64_t>::max());"
 if needle not in text:
     raise SystemExit("unexpected heap constant in sce_module_writer.cpp")
-writer.write_text(text.replace(needle, "write_u64(result.data, result.heap_size, 0x20000000ULL);"))
+writer.write_text(text.replace(needle, "write_u64(result.data, result.heap_size, 0x40000000ULL);"))
 
 # Fast iteration does not need either distribution zip; packaging rewrites the
 # whole archive twice, which dominated the edit/test loop.
