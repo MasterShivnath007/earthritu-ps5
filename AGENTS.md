@@ -318,6 +318,26 @@ notification, but compared as integers.  Do not show the unpadded "1.0.1".
 Installed 01.200.001: eboot 24,346,144 bytes sha256
 `840c6d6e9ed7cfe9064ac90d2ecb21b2a637c192a37697c0fcfbe5260ce3f3c0`.
 
+## Controls page and reticle (01.200.002)
+
+The Controller map lists only bindings that exist in `handle_global` /
+`handle_globe`.  Do not add data attributions, screensaver notes or keyboard
+hints there — they belong in Credits.  Known-correct rows at this build: left
+stick pan; right stick pan (faster); R2/L2 zoom; Cross fly to the reticle city;
+Circle hide, twice for the screensaver; Square wind; D-pad up/down layer rail
+and left/right basemap; L1/R1 satellite or model rain (rain layer only); L3 +
+right stick scrub; R3 surprise; Triangle search; Touchpad home; Options opens
+Settings.  The Flights and Satellites screens are unreachable, and the camera
+clamps at 1000 km, so no surface-mode claims belong in this list.
+
+Every key is centred on one 44 px slot (`cx = x + 22`), so pills, face
+buttons and stick clicks line up down the column; pill text is centred on the
+pill, not its left edge.  L3/R3 are circles with the label centred inside.
+
+The reticle is drawn last in `draw_globe_hud`, after labels and the pressure
+overlay, and calls `ui_.flush()` first so it owns a fresh batch.  A label plate
+used to sit over it; keep the ordering.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
