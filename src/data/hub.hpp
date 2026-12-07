@@ -107,6 +107,17 @@ struct DataStatus {
     double gis_updated = 0;
 };
 
+// Result of the GitHub release probe: which version is published, where to
+// read about it, and why the last probe did not find anything newer.
+struct VersionCheck {
+    bool checked = false;
+    bool available = false;
+    std::string latest;
+    std::string url;
+    std::string error;
+    double checked_at = 0;
+};
+
 class DataHub {
 public:
     bool init(const std::string &asset_dir, const std::string &data_dir, const std::string &ca_path,
@@ -131,6 +142,7 @@ public:
     const std::vector<Satellite> &satellites() const { return satellites_; }
     const std::vector<Cyclone> &cyclones() const { return cyclones_; }
     const DataStatus &status() const { return status_; }
+    const VersionCheck &version_check() const { return version_check_; }
     const Places &places() const { return places_; }
     int pending_requests() const { return net_.pending(); }
     bool online() const { return net_.online(); }
@@ -184,6 +196,7 @@ private:
     void handle_flights(FetchResult &result, bool world);
     void handle_cyclones(FetchResult &result);
     void handle_geocode(FetchResult &result);
+    void handle_version_check(FetchResult &result);
     void schedule(double now, int screen, bool online, gfx::EarthRenderer &earth,
                   const Camera &camera);
     void compute_satellites(double now);
@@ -211,6 +224,9 @@ private:
     std::string search_error_;
     uint64_t search_token_ = 0;
     DataStatus status_;
+    VersionCheck version_check_;
+    double version_next_ = 0;
+    bool version_inflight_ = false;
     std::vector<Vec3> orbit_cache_;
     int orbit_cache_sat_ = -1;
     double orbit_cache_time_ = 0;

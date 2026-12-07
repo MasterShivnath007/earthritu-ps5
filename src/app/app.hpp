@@ -281,6 +281,7 @@ private:
     bool ambient_ = false;
     bool hud_visible_ = true;
     bool settings_dirty_ = false;
+    bool update_notified_ = false;
     bool location_for_home_ = true;
     bool flight_world_ = false;
     int settings_focus_ = 0;

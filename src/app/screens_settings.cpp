@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "app/astro.hpp"
+#include "app/app_version.hpp"
 #include "gfx/math.hpp"
 
 namespace nimbus {
@@ -276,7 +277,7 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_semibold(), 11.0f, hex(0x6EE7D8, 0), 1.6f), "VERSION",
                  cx, panel_top + 486);
         ui_.text(style(ui_.font_display_bold(), 20, hex(0xF4FBFF), 0),
-                 "EarthRitu 01.200.000", cx, panel_top + 504);
+                 std::string("EarthRitu ") + kAppVersion, cx, panel_top + 504);
         ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Title PPSA99060 · native PS5 homebrew · single-scene build", cx,
                  panel_top + 538);
@@ -286,8 +287,19 @@ void App::draw_settings_hud() {
         ui_.text(style(ui_.font_ui(), 14.5f, hex(0xA8C7DA, 0.92f), 0),
                  "Settings, tile cache and forecast cache stay on this console.", cx,
                  panel_top + 582);
+        // Update notice: only when the GitHub probe found a newer release.  The
+        // two lines sit under the version block and push the thank-you line
+        // down, so nothing overlaps the block at +538/+560/+582.
+        const bool update_available = hub_.version_check().available;
+        if (update_available) {
+            ui_.text(style(ui_.font_semibold(), 13.5f, hex(0x6EE7D8, 0.95f), 0),
+                     "Update available: " + hub_.version_check().latest, cx, panel_top + 606);
+            ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.78f), 0),
+                     "github.com/MasterShivnath007/nimbus-ps5/releases", cx, panel_top + 624);
+        }
         ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.75f), 0),
-                 "Thank you for flying with EarthRitu.", cx, panel_top + 626);
+                 "Thank you for flying with EarthRitu.", cx,
+                 panel_top + (update_available ? 654 : 626));
     }
 
     const float footer = h - 62;
@@ -306,7 +318,7 @@ void App::draw_settings_hud() {
                                        : "OFFLINE · cached tiles only";
     ui_.text(style(ui_.font_ui(), 10.5f, kDim, 2), status, w - 64, footer + 2);
     ui_.text(style(ui_.font_ui(), 9.5f, kDim, 2),
-             "EARTHRITU 01.200.000 · PPSA99060", w - 64, footer + 22);
+             std::string("EARTHRITU ") + kAppVersion + " · PPSA99060", w - 64, footer + 22);
 }
 
 void App::draw_location_modal() {
@@ -650,7 +662,7 @@ void App::draw_help_modal() {
             "Tropical systems — NASA EONET and NOAA NHC.",
             "Cities & borders — Natural Earth (public domain).",
         };
-        const char *lines2[] = {
+        const std::string lines2[] = {
             "Fonts — Manrope and Space Grotesk (SIL OFL 1.1).",
             "Icons — Lucide (ISC).",
             "Satellite propagation — SGP4/SDP4, public domain implementation.",
@@ -660,7 +672,7 @@ void App::draw_help_modal() {
             "No account, no analytics, no telemetry. Weather coordinates leave the console only",
             "when a forecast or flight scan is requested, to the public services named here.",
             "License — GPL-3.0-or-later for EarthRitu's own source.",
-            "Build — 01.200.000 (PPSA99060) · native PS5 homebrew.",
+            std::string("Build — ") + kAppVersion + " (PPSA99060) · native PS5 homebrew.",
         };
         for (int i = 0; i < 10; ++i) {
             ui_.circle(col1 + 4, y1 + 9, 2.2f, with_alpha(kAccent, 0.75f));

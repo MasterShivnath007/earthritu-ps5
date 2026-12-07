@@ -594,6 +594,13 @@ void App::update(const platform::Input &raw_input, double dt) {
             settings_.home_utc_offset = hub_.point().utc_offset_seconds;
     }
 
+    // One toast per session when the GitHub probe finds a release newer than
+    // this build.  The Credits panel keeps the link; this is the nudge.
+    if (hub_.version_check().available && !update_notified_) {
+        update_notified_ = true;
+        toast("Update available: " + hub_.version_check().latest, 14.0);
+    }
+
     if (settings_dirty_ && platform::monotonic_seconds() - last_save_ > 1.5) {
         settings_.save(platform::data_dir());
         settings_dirty_ = false;

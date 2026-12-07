@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "SGP4.h"
+#include "app/app_version.hpp"
 #include "app/timeutil.hpp"
 #include "data/json.hpp"
 #include "data/text.hpp"
@@ -644,6 +645,24 @@ void DataHub::request_cyclones_now() {
 void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &earth,
                        const Camera &camera) {
     if (!online) return;
+    // One probe of the GitHub releases feed every six hours.  It is a few kB of
+    // JSON and the only outbound request that is not a data layer, so it is
+    // parked at the lowest priority and never blocks a fetch.
+    if (!version_inflight_ && now >= version_next_) {
+        FetchRequest request;
+        request.kind = FetchKind::VersionCheck;
+        request.priority = 5;
+        request.max_bytes = 256 * 1024;
+        request.url = "https://api.github.com/repos/MasterShivnath007/nimbus-ps5/releases/latest";
+        version_next_ = now + 21600.0;
+        version_inflight_ = true;
+        if (!net_.enqueue(std::move(request))) {
+            // Nothing will come back for it, so clear the flag: the six-hour
+            // cooldown above still keeps this off the per-frame path.
+            version_inflight_ = false;
+            diag::eventf("version check enqueue failed (offline or queue full)");
+        }
+    }
     // The field is global: one degree, whole planet.  It needs no region of
     // its own, so panning costs nothing and the layer always covers the Earth
     // instead of a patch around the camera.
@@ -816,6 +835,9 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::Geocode:
                 handle_geocode(result);
                 break;
+            case FetchKind::VersionCheck:
+                handle_version_check(result);
+                break;
             case FetchKind::GisCloud:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
@@ -866,7 +888,8 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             default:
                 break;
         }
-        if (!result.ok && result.kind != FetchKind::Tile && result.kind != FetchKind::Cyclones)
+        if (!result.ok && result.kind != FetchKind::Tile && result.kind != FetchKind::Cyclones &&
+            result.kind != FetchKind::VersionCheck)
             status_.last_network_error = now;
     }
     if (grid_.complete()) {
@@ -954,6 +977,51 @@ void DataHub::handle_geocode(FetchResult &result) {
         if (!place.name.empty()) search_results_.push_back(std::move(place));
     }
     std::fprintf(stderr, "[geocode] %zu results\n", search_results_.size());
+}
+
+void DataHub::handle_version_check(FetchResult &result) {
+    version_inflight_ = false;
+    version_check_.checked = true;
+    version_check_.checked_at = platform::monotonic_seconds();
+    if (!result.ok) {
+        version_check_.available = false;
+        version_check_.error = result.error.empty()
+                                   ? "http " + std::to_string(result.http_status)
+                                   : result.error;
+        diag::eventf("version check failed: status=%d error=%s", result.http_status,
+                     version_check_.error.c_str());
+        return;
+    }
+    Json root;
+    std::string error;
+    if (!parse_json(std::string_view(reinterpret_cast<const char *>(result.body.data()),
+                                     result.body.size()),
+                    root, error)) {
+        version_check_.available = false;
+        version_check_.error = "bad json: " + error;
+        diag::eventf("version check parse failed: status=%d error=%s", result.http_status,
+                     error.c_str());
+        return;
+    }
+    // GitHub's "latest" payload: tag_name is the release tag, html_url the page.
+    const std::string tag = root.get("tag_name").string_or("");
+    const std::string html = root.get("html_url").string_or("");
+    std::string latest;
+    const bool newer = version_is_newer(tag, kAppVersion, latest);
+    version_check_.latest = latest;
+    version_check_.url = html.empty() ? "https://github.com/MasterShivnath007/nimbus-ps5/releases"
+                                      : html;
+    version_check_.available = newer;
+    if (newer) {
+        version_check_.error.clear();
+    } else if (latest.empty()) {
+        version_check_.error = "tag '" + tag + "' has no version triple";
+    } else {
+        version_check_.error = "remote " + latest + " is not newer than " + kAppVersion;
+    }
+    diag::eventf("version check ok: status=%d tag=%s latest=%s available=%d url=%s",
+                 result.http_status, tag.c_str(), version_check_.latest.c_str(),
+                 static_cast<int>(version_check_.available), version_check_.url.c_str());
 }
 
 
