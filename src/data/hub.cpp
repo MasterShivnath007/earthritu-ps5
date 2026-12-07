@@ -1162,11 +1162,26 @@ void DataHub::handle_gfs_das(FetchResult &result) {
     }
     gfs_epoch_ = epoch;
     const double hours = (platform::wall_seconds() - epoch) / 3600.0;
-    gfs_index_ = std::clamp(static_cast<int>(std::floor(hours + 0.5)), 0, 186);
+    // The THREDDS "Best" aggregation carries a 3-hourly time axis
+    // (time = 0, 3, 6, ... hours since the cycle), not an hourly one.  Using
+    // the raw hour count as the axis index selected a forecast ~two weeks in
+    // the future: at 15:00 IST on 7 December it served the 22 December 09Z
+    // step, which is why Chandigarh read 9-11 C while every other app showed
+    // 20 C.  Divide by the axis step before indexing.
+    constexpr double kTimeStepHours = 3.0;
+    gfs_index_ = std::clamp(static_cast<int>(std::floor(hours / kTimeStepHours + 0.5)), 0, 186);
+    diag::eventf("gfs time axis: %.1f h since cycle -> index %d (%.0f h forecast)", hours,
+                 gfs_index_, gfs_index_ * kTimeStepHours);
     const double cloud_epoch = axis_epoch("time2");
     if (cloud_epoch > 0.0) {
         const double cloud_hours = (platform::wall_seconds() - cloud_epoch) / 3600.0;
-        gfs_cloud_index_ = std::clamp(static_cast<int>(std::floor(cloud_hours + 0.5)), 0, 185);
+        // time2 is a mixed 1.5 h / 3 h axis (338 steps over 552 h), densest in
+        // the first days, so a fixed divisor cannot be exact.  Two hours per
+        // step matches the part of the axis we actually sit on (about 7 days
+        // in) and keeps the cloud layer on the right day; it is a visual field,
+        // not a number the panel quotes.
+        gfs_cloud_index_ =
+            std::clamp(static_cast<int>(std::floor(cloud_hours / 2.0 + 0.5)), 0, 337);
         std::fprintf(stderr, "[weather] gfs axes: field t=%d, cloud t=%d\n", gfs_index_,
                      gfs_cloud_index_);
     } else {

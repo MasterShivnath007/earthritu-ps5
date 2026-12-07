@@ -12,7 +12,7 @@
 
 namespace nimbus {
 
-inline constexpr char kAppVersion[] = "01.200.002";
+inline constexpr char kAppVersion[] = "01.200.003";
 
 // Read one run of decimal digits, bounded so a hostile tag cannot overflow.
 inline bool version_read_component(std::string_view text, size_t &index, int &value) {
