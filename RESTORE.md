@@ -7,13 +7,13 @@
 | v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
 | v1.1 | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
 | v1.2 | `v-01.100.010` | `backup/01.100.010` | `01.100.010` | Crash reporter, saver dismissal, saver isobars, map-matched widget, pressure field orientation + bilinear labels |
-| v1.3 (current) | `f4ad0fd` (no tag) | — | `01.100.013` | Credits beating heart (heart-curve fan + lub-dub pulse) + refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
+| v1.3 (current) | (no tag) | `screensaver-v1.1` | `01.100.014` | Credits heart centred and beating (0.80 s lub-dub, 1.35x peak) + refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
 
 ## How to restore
 
 ### v1.3 (current)
 ```bash
-git checkout f4ad0fd
+git checkout screensaver-v1.1   # tip at the 01.100.014 build; or the 01.100.014 commit
 bash ps5/fast.sh
 curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
 ```
@@ -62,14 +62,16 @@ On screen:
 ## Build fingerprints
 
 ### v1.3
-- Commit: `f4ad0fd` (no tag/branch yet), build version `01.000.024`, contentVersion `01.100.013`.
+- Commit: tip of `screensaver-v1.1` at the 01.100.014 build (no tag yet; the branch
+  advances with later builds), build version `01.000.025`, contentVersion `01.100.014`.
 - Installed on console 2026-12-07: `eboot.bin` 24,328,944 bytes SHA-256
-  `4e46797970c31bbfbd9cc25d62541c44079b5c4a18c0b1484001f2beaefd6fa0`,
+  `66b04b430ba1fc46b5da1563d2207221861bf4baa1117dccce8ce3699eae1700`,
   `sce_module/libc.prx` unchanged 1,335,962 bytes, `sce_sys/param.json` readback
-  `contentVersion 01.100.013`; `app init begin 01.100.013` present in the installed eboot.
-- Credits heart: the classic heart curve filled as a 64-segment triangle fan with a radial
-  glow, pulsed by a two-thump lub-dub envelope on `wall_time_` (period 1.15 s, up to 1.18x
-  at peak).  Do not go back to the old lobe-and-stroke construction.
+  `contentVersion 01.100.014`; `app init begin 01.100.014` present in the installed eboot.
+- Credits heart centred and beating: the classic heart curve filled as a 64-segment
+  triangle fan with a radial glow, pulsed by a two-thump lub-dub envelope on
+  `wall_time_` (period 0.80 s, up to 1.35x at peak).  Do not go back to the old
+  lobe-and-stroke construction.
 - Console session on 01.100.012 (same base): 144 s+, 0.25° field applied
   (`labels field: hi_res=1 values=1036800`), RSS flat 2503 MB, no crash; screensaver
   opened (`saver=1 mode=2`) without a crash.

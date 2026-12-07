@@ -240,13 +240,15 @@ Rules that must not regress:
 
 Observed real RSS baseline on console: ~2.5 GB with the 0.25° field resident, flat.
 
-## Credits heart (01.100.013)
+## Credits heart (01.100.014)
 
 The credits heart is the classic heart curve (`16 sin³t`, `13 cos t - 5 cos 2t - 2 cos 3t
 - cos 4t`) filled as a 64-segment triangle fan, with a radial glow behind it, pulsed by
-a two-thump ("lub-dub") envelope on `wall_time_`: period 1.15 s, up to 1.18x at peak.
+a two-thump ("lub-dub") envelope on `wall_time_`: period 0.80 s (~75 bpm), up to 1.35x
+at peak.  The chip is 36 px, so the amplitude is near its maximum (peak width ~32 px);
+if a larger heart is ever wanted, enlarge the chip first.
 Do not go back to the old lobe-and-stroke construction; it did not read as a heart.
-Version 01.100.013 / build 01.000.024.
+Version 01.100.014 / build 01.000.025.
 
 ## Other standing preferences
 
