@@ -850,7 +850,7 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         request.kind = FetchKind::VersionCheck;
         request.priority = 5;
         request.max_bytes = 256 * 1024;
-        request.url = "https://api.github.com/repos/MasterShivnath007/nimbus-ps5/releases/latest";
+        request.url = "https://api.github.com/repos/MasterShivnath007/earthritu-ps5/releases/latest";
         version_next_ = now + 21600.0;
         version_inflight_ = true;
         if (!net_.enqueue(std::move(request))) {
@@ -1222,7 +1222,7 @@ void DataHub::handle_version_check(FetchResult &result) {
     std::string latest;
     const bool newer = version_is_newer(tag, kAppVersion, latest);
     version_check_.latest = latest;
-    version_check_.url = html.empty() ? "https://github.com/MasterShivnath007/nimbus-ps5/releases"
+    version_check_.url = html.empty() ? "https://github.com/MasterShivnath007/earthritu-ps5/releases"
                                       : html;
     version_check_.available = newer;
     if (newer) {

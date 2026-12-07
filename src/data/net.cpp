@@ -51,7 +51,7 @@ namespace nimbus {
 namespace {
 
 const char *kUserAgent =
-    "EarthRituPS5/1.0 (native PS5 homebrew; +https://github.com/MasterShivnath007/nimbus-ps5)";
+    "EarthRituPS5/1.0 (native PS5 homebrew; +https://github.com/MasterShivnath007/earthritu-ps5)";
 
 #ifndef NIMBUS_PS5
 size_t write_body(char *ptr, size_t size, size_t nmemb, void *userdata) {

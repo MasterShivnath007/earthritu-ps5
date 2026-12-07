@@ -1,0 +1,21 @@
+EarthRitu
+Copyright (C) 2026 MasterShivnath007
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.  See LICENSE.
+
+Third-party components and data
+- Mesa / ps5-opengl and the PS5 native app boilerplate: MIT licences.
+- Manrope and Space Grotesk fonts: SIL Open Font License 1.1.
+- Lucide icons: ISC licence.
+- Natural Earth: public domain.
+- Weather data: NOAA GFS via UCAR THREDDS and Open-Meteo, used under their
+  free/non-commercial terms with attribution.  Open-Meteo requires a paid
+  plan for commercial use.
+- Basemap imagery: Esri, EOX::Maps, © OpenStreetMap contributors; NASA GIBS.
+  Attribution is displayed in the app's Credits screen.
+- Flights: adsb.lol, OpenSky Network (non-commercial research terms).
+
+"EarthRitu" and the EarthRitu logo are trademarks of MasterShivnath007.

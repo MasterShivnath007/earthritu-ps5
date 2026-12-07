@@ -302,7 +302,7 @@ void App::draw_settings_hud() {
             ui_.text(style(ui_.font_semibold(), 13.5f, hex(0x6EE7D8, 0.95f), 0),
                      "Update available: " + hub_.version_check().latest, cx, panel_top + 606);
             ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.78f), 0),
-                     "github.com/MasterShivnath007/nimbus-ps5/releases", cx, panel_top + 624);
+                     "github.com/MasterShivnath007/earthritu-ps5/releases", cx, panel_top + 624);
         }
         ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.75f), 0),
                  "Thank you for flying with EarthRitu.", cx,
