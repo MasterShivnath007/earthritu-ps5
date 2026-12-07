@@ -376,7 +376,7 @@ than zoom.earth, which uses today's ECMWF run.  The correct fix is a current
 feed (NCEP NCSS NetCDF for the dated GRIB file, which returns the 7 December
 run) and that is a separate piece of work; it needs a small NetCDF reader.
 
-## Other standing preferences## Other standing preferences
+## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
 - Basemaps: Esri Imagery (default) and Esri Terrain, cycled in Settings.
