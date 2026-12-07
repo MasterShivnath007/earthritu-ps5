@@ -114,6 +114,181 @@ float bilinear(const std::vector<float> &values, int rows, int cols, int i0, int
     return static_cast<float>(top + (bottom - top) * ty);
 }
 
+// ---------------------------------------------------------------------------
+// netCDF classic (CDF-1) reader
+//
+// The NCSS endpoint answers with a single-variable CDF-1 file: a header of dims,
+// global attributes and variables, followed by the raw arrays.  Linking a
+// netCDF library for one array is not worth it, so the header is parsed here:
+// magic, numrecs, dim list, attribute list, variable list, each name and value
+// block padded to four bytes.  The array is then read straight from its `begin`
+// offset.  Anything that is not CDF-1 is rejected rather than guessed at.
+struct CdfVariable {
+    std::string name;
+    std::vector<uint32_t> dimids;
+    uint32_t type = 0;
+    uint32_t vsize = 0;
+    uint32_t begin = 0;
+};
+
+struct CdfHeader {
+    std::vector<uint32_t> dims;
+    std::vector<CdfVariable> vars;
+};
+
+uint32_t cdf_be32(const uint8_t *p) {
+    return (static_cast<uint32_t>(p[0]) << 24) | (static_cast<uint32_t>(p[1]) << 16) |
+           (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
+}
+
+size_t cdf_pad4(size_t n) { return (n + 3u) & ~static_cast<size_t>(3u); }
+
+bool cdf_read_u32(const std::vector<uint8_t> &body, size_t &p, uint32_t &out) {
+    if (p + 4 > body.size()) return false;
+    out = cdf_be32(body.data() + p);
+    p += 4;
+    return true;
+}
+
+bool cdf_read_name(const std::vector<uint8_t> &body, size_t &p, std::string &out) {
+    uint32_t length = 0;
+    if (!cdf_read_u32(body, p, length)) return false;
+    if (length > body.size() || p + length > body.size()) return false;
+    out.assign(reinterpret_cast<const char *>(body.data() + p), length);
+    p += cdf_pad4(length);
+    return p <= body.size();
+}
+
+// An attribute list: NC_ATTRIBUTE (12) and a count, or NC_ABSENT (0).
+bool cdf_skip_attrs(const std::vector<uint8_t> &body, size_t &p) {
+    uint32_t tag = 0;
+    if (!cdf_read_u32(body, p, tag)) return false;
+    if (tag == 0) return true;
+    if (tag != 12) return false;
+    uint32_t count = 0;
+    if (!cdf_read_u32(body, p, count)) return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        std::string name;
+        if (!cdf_read_name(body, p, name)) return false;
+        uint32_t type = 0;
+        uint32_t nelems = 0;
+        if (!cdf_read_u32(body, p, type) || !cdf_read_u32(body, p, nelems)) return false;
+        size_t unit = 0;
+        switch (type) {
+            case 1:  // NC_BYTE
+            case 2: unit = 1; break;  // NC_CHAR
+            case 3: unit = 2; break;  // NC_SHORT
+            case 4: unit = 4; break;  // NC_INT
+            case 5: unit = 4; break;  // NC_FLOAT
+            case 6: unit = 8; break;  // NC_DOUBLE
+            default: return false;
+        }
+        const size_t bytes = unit * static_cast<size_t>(nelems);
+        if (p + bytes > body.size()) return false;
+        p += cdf_pad4(bytes);
+    }
+    return p <= body.size();
+}
+
+bool cdf_parse_header(const std::vector<uint8_t> &body, CdfHeader &header) {
+    if (body.size() < 8) return false;
+    if (body[0] != 'C' || body[1] != 'D' || body[2] != 'F' || body[3] != 1) return false;
+    size_t p = 4;
+    uint32_t numrecs = 0;  // the temperature field is not a record variable
+    if (!cdf_read_u32(body, p, numrecs)) return false;
+    (void)numrecs;
+    uint32_t tag = 0;
+    if (!cdf_read_u32(body, p, tag)) return false;
+    if (tag != 10) return false;  // NC_DIMENSION; a field always has dims
+    uint32_t count = 0;
+    if (!cdf_read_u32(body, p, count)) return false;
+    if (count > 64) return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        std::string name;
+        uint32_t length = 0;
+        if (!cdf_read_name(body, p, name)) return false;
+        if (!cdf_read_u32(body, p, length)) return false;
+        header.dims.push_back(length);
+    }
+    if (!cdf_skip_attrs(body, p)) return false;
+    if (!cdf_read_u32(body, p, tag)) return false;
+    if (tag != 11) return false;  // NC_VARIABLE
+    if (!cdf_read_u32(body, p, count)) return false;
+    if (count > 256) return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        CdfVariable var;
+        uint32_t ndims = 0;
+        if (!cdf_read_name(body, p, var.name)) return false;
+        if (!cdf_read_u32(body, p, ndims)) return false;
+        if (ndims > 8) return false;
+        for (uint32_t d = 0; d < ndims; ++d) {
+            uint32_t id = 0;
+            if (!cdf_read_u32(body, p, id)) return false;
+            var.dimids.push_back(id);
+        }
+        if (!cdf_skip_attrs(body, p)) return false;
+        if (!cdf_read_u32(body, p, var.type) || !cdf_read_u32(body, p, var.vsize) ||
+            !cdf_read_u32(body, p, var.begin)) {
+            return false;
+        }
+        header.vars.push_back(std::move(var));
+    }
+    return true;
+}
+
+// One array out of the file, as floats.  `expected` is the element count the
+// caller needs, so a different variable shape is refused instead of read.
+bool cdf_read_float_field(const std::vector<uint8_t> &body, const CdfHeader &header,
+                          const char *name, size_t expected, std::vector<float> &out) {
+    const CdfVariable *var = nullptr;
+    for (const CdfVariable &candidate : header.vars) {
+        if (candidate.name == name) {
+            var = &candidate;
+            break;
+        }
+    }
+    if (!var) return false;
+    size_t count = 1;
+    for (uint32_t id : var->dimids) {
+        if (id >= header.dims.size()) return false;
+        count *= header.dims[id];
+    }
+    if (count != expected) return false;
+    const size_t unit = var->type == 5 ? 4u : (var->type == 6 ? 8u : 0u);
+    if (unit == 0) return false;
+    if (static_cast<size_t>(var->begin) + count * unit > body.size()) return false;
+    const uint8_t *src = body.data() + var->begin;
+    out.resize(count);
+    if (unit == 4) {
+        for (size_t i = 0; i < count; ++i) {
+            const uint32_t bits = cdf_be32(src + i * 4);
+            std::memcpy(&out[i], &bits, sizeof(float));
+        }
+    } else {
+        for (size_t i = 0; i < count; ++i) {
+            const uint64_t bits = (static_cast<uint64_t>(cdf_be32(src + i * 8)) << 32) |
+                                  cdf_be32(src + i * 8 + 4);
+            double value = 0.0;
+            std::memcpy(&value, &bits, sizeof(value));
+            out[i] = static_cast<float>(value);
+        }
+    }
+    return true;
+}
+
+// The most recent 3-hourly GFS valid time at or before now, in the shape NCSS
+// wants: "YYYY-MM-DDTHH:00:00Z".
+std::string ncss_valid_time_iso(double now) {
+    constexpr int64_t kStep = 3 * 3600;
+    const int64_t valid = static_cast<int64_t>(std::floor(now / static_cast<double>(kStep))) * kStep;
+    const UtcTime t = utc_from_unix(valid);
+    char buffer[32];
+    std::snprintf(buffer, sizeof(buffer), "%04d-%02u-%02uT%02u:00:00Z", t.year, t.month, t.day,
+                  t.hour);
+    return buffer;
+}
+
+
 }  // namespace
 
 
@@ -635,7 +810,22 @@ void DataHub::request_flights(double lat, double lon, bool world) {
 }
 
 void DataHub::request_weather_now() {
+    // Clearing the cooldowns is not enough on its own: the grid gate also
+    // requires the field to be half an hour old, so pressing Reload inside that
+    // window used to do nothing at all.  Open a bounded force window instead —
+    // it marks the field as wanted, drops the cached DAS and pressure
+    // responses, and expires by itself, so a fetch that keeps failing cannot
+    // turn this into a hot loop.
+    const double now = platform::monotonic_seconds();
     weather_next_ = 0;
+    gfs_next_ = 0;
+    point_next_ = 0;
+    weather_force_until_ = now + 180.0;
+    diag::event("manual refresh: force window opened");
+}
+
+bool DataHub::weather_refreshing() const {
+    return status_.weather_loading || platform::monotonic_seconds() < weather_force_until_;
 }
 
 void DataHub::request_cyclones_now() {
@@ -666,13 +856,19 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
     // The field is global: one degree, whole planet.  It needs no region of
     // its own, so panning costs nothing and the layer always covers the Earth
     // instead of a patch around the camera.
+    // A Reload opened this window: the field is fetched regardless of age, and
+    // the cached responses are bypassed so the refresh actually reaches the
+    // server.  The window is short, expires on its own, and the first fetch it
+    // starts consumes it, so one press is one refresh instead of a loop.
+    const bool forced = now < weather_force_until_;
+    if (!forced) force_started_ = false;
     if (gfs_stage_ == 1 && gfs_inflight_ == 0 && now >= gfs_next_) {
         FetchRequest request;
         request.kind = FetchKind::WeatherGfs;
         request.priority = 84;
         request.url = std::string(kGfsBase) + ".das";
         request.cache_key = "gfs/das.txt";
-        request.max_cache_age = 3600.0;
+        request.max_cache_age = forced ? 0.0 : 3600.0;
         request.max_bytes = 1024 * 1024;
         if (net_.enqueue(std::move(request))) {
             ++gfs_inflight_;
@@ -685,15 +881,25 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         request.priority = 84;
         request.url = gfs_field_url();
         request.max_bytes = 16 * 1024 * 1024;
+        // No cache key: this body is always fetched, so the force window has
+        // nothing extra to bypass here.
         if (net_.enqueue(std::move(request))) {
             ++gfs_inflight_;
             gfs_next_ = now + 900.0;
         }
     }
 
-    const bool stale = !grid_.valid || now - weather_fetched_at_ > 3600.0;
-    if (weather_wanted_ && weather_inflight_ == 0 && gfs_inflight_ == 0 &&
-        met_inflight_ == 0 && gfs_stage_ == 0 && now >= weather_next_ && stale) {
+    // Half an hour: the model cycle rolls a few times a day, so an hour-old
+    // field was leaving the map visibly behind after a cycle change.
+    const bool stale = !grid_.valid || now - weather_fetched_at_ > 1800.0;
+    if ((weather_wanted_ || forced) && weather_inflight_ == 0 && gfs_inflight_ == 0 &&
+        met_inflight_ == 0 && gfs_stage_ == 0 && now >= weather_next_ &&
+        (stale || (forced && !force_started_))) {
+        if (forced) {
+            diag::event("manual refresh: grid requested");
+            force_started_ = true;
+            status_.weather_loading = true;  // the Settings row must say so
+        }
         // GFS first: one request covers the planet at one degree.  The point
         // based sources are the fallback when the THREDDS host is unreachable
         // or the model has not rolled a new cycle.
@@ -817,8 +1023,8 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::WeatherGfsCloud:
                 handle_gfs_cloud(result, earth);
                 break;
-            case FetchKind::WeatherGfsTemp:
-                handle_gfs_temp(result, earth);
+            case FetchKind::CurrentTemp:
+                handle_current_temp(result, earth);
                 break;
             case FetchKind::WeatherGfsPressure:
                 handle_gfs_pressure(result, earth);
@@ -1075,20 +1281,16 @@ std::string DataHub::gfs_cloud_url() const {
     return std::string(kGfsBase) + ".ascii?" + encode(query);
 }
 
-std::string DataHub::gfs_temp_url() const {
-    auto encode = [](const std::string &raw) {
-        std::string out;
-        out.reserve(raw.size() + 24);
-        for (char c : raw) {
-            if (c == '[') out += "%5B";
-            else if (c == ']') out += "%5D";
-            else out += c;
-        }
-        return out;
-    };
-    const std::string t = "[" + std::to_string(gfs_index_) + ":1:" + std::to_string(gfs_index_) + "]";
-    const std::string query = "Temperature_height_above_ground" + t + "[0:1:0][0:1:720][0:1:1439]";
-    return std::string(kGfsBase) + ".ascii?" + encode(query);
+std::string DataHub::current_temp_url() {
+    // The NCSS endpoint serves the current run as a NetCDF file.  The OPeNDAP
+    // "Best" aggregation (kGfsBase) the other fields still use was answering
+    // with a run from 30 November on 7 December, which made the whole of India
+    // read flat and cool.  One frame, one 2 m level, the full globe.
+    current_temp_time_ = ncss_valid_time_iso(platform::wall_seconds());
+    return "https://thredds.ucar.edu/thredds/ncss/grid/grib/NCEP/GFS/Global_0p25deg/TwoD"
+           "?var=Temperature_height_above_ground&time_start=" +
+           current_temp_time_ + "&time_end=" + current_temp_time_ +
+           "&vertCoord=2&north=90&south=-90&west=-180&east=180&horizStride=1&accept=netcdf";
 }
 
 std::string DataHub::gfs_pressure_url() const {
@@ -1259,17 +1461,25 @@ void DataHub::handle_gfs_field(FetchResult &result) {
     // High-resolution companions, at the model's own 0.25 degrees: 2 m
     // temperature and mean surface pressure for the heatmaps.  (The cloud layer
     // still does not use this field - it saturates - see schedule_gis.)
+    // Temperature comes from the NCSS NetCDF service, which serves the current
+    // run; the ASCII aggregation served one two weeks old.  No cache key: a
+    // cached temperature would be exactly the staleness this fixes.  The field
+    // only changes when NCSS publishes a new valid time, every three hours, so
+    // the half-hourly cycle skips the 4 MB body while the applied time stands.
     if (gfs_temp_inflight_ == 0) {
-        FetchRequest request_temp;
-        request_temp.kind = FetchKind::WeatherGfsTemp;
-        request_temp.priority = 86;
-        request_temp.url = gfs_temp_url();
-        request_temp.cache_key = "gfs/temp_0p25.txt";
-        request_temp.max_cache_age = 1800.0;
-        request_temp.max_bytes = 16 * 1024 * 1024;
-        if (net_.enqueue(std::move(request_temp))) {
-            ++gfs_temp_inflight_;
-            diag::event("gfs temp request");
+        const std::string valid_time = ncss_valid_time_iso(platform::wall_seconds());
+        if (!current_temp_applied_time_.empty() && valid_time == current_temp_applied_time_) {
+            diag::event("current temp: valid time unchanged");
+        } else {
+            FetchRequest request_temp;
+            request_temp.kind = FetchKind::CurrentTemp;
+            request_temp.priority = 86;
+            request_temp.url = current_temp_url();
+            request_temp.max_bytes = 8 * 1024 * 1024;
+            if (net_.enqueue(std::move(request_temp))) {
+                ++gfs_temp_inflight_;
+                diag::eventf("gfs temp request %s", current_temp_time_.c_str());
+            }
         }
     }
     if (gfs_pressure_inflight_ != 0) diag::event("gfs pressure request skipped: inflight");
@@ -1279,7 +1489,9 @@ void DataHub::handle_gfs_field(FetchResult &result) {
         request_pressure.priority = 87;
         request_pressure.url = gfs_pressure_url();
         request_pressure.cache_key = "gfs/pressure_0p25.txt";
-        request_pressure.max_cache_age = 1800.0;
+        // A manual refresh must reach the server, not the half-hour-old file.
+        request_pressure.max_cache_age =
+            platform::monotonic_seconds() < weather_force_until_ ? 0.0 : 1800.0;
         request_pressure.max_bytes = 16 * 1024 * 1024;
         if (net_.enqueue(std::move(request_pressure))) {
             ++gfs_pressure_inflight_;
@@ -1392,31 +1604,38 @@ void DataHub::apply_pressure_field(const std::vector<float> &pressure,
     earth.set_global_pressure(hpa, w, h);
 }
 
-void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
+void DataHub::handle_current_temp(FetchResult &result, gfx::EarthRenderer &earth) {
     if (gfs_temp_inflight_ > 0) --gfs_temp_inflight_;
     if (!result.ok) {
-        diag::event("gfs temp fetch failed");
+        // Never fall back to the stale ASCII source silently: the previous
+        // texture stays and the failure is in the trace log.
+        diag::eventf("current temp fetch failed: %s", result.error.c_str());
+        std::fprintf(stderr, "[weather] current temp fetch failed: %s\n", result.error.c_str());
         return;
     }
-    diag::eventf("gfs temp parse begin bytes=%zu", result.body.size());
-    result.body.push_back(0);
-    std::string_view text(reinterpret_cast<const char *>(result.body.data()),
-                          result.body.size() - 1);
+    diag::eventf("current temp parse begin bytes=%zu", result.body.size());
+    CdfHeader header;
     std::vector<float> temp;
+    constexpr int kSourceRows = 721;
+    constexpr int kSourceCols = 1440;
     const bool parsed =
-        parse_opendap_grid(text, "Temperature_height_above_ground", 721, 1440, temp);
+        cdf_parse_header(result.body, header) &&
+        cdf_read_float_field(result.body, header, "Temperature_height_above_ground",
+                             static_cast<size_t>(kSourceRows) * kSourceCols, temp);
     result.body.clear();
     result.body.shrink_to_fit();
     if (!parsed) {
-        diag::event("gfs temp parse failed");
+        diag::eventf("current temp parse failed (not a CDF-1 field, %s)", current_temp_time_.c_str());
         return;
     }
-    diag::event("gfs temp parse done");
+    diag::event("current temp parse done");
     constexpr int w = 1440;
     constexpr int h = 720;
-    diag::ProfileScope convert("gfs_temp_convert");
+    diag::ProfileScope convert("current_temp_convert");
     std::vector<uint8_t> rgba(static_cast<size_t>(w) * h);   // single channel: the texture is R8
     gfs_temperature_values_.assign(static_cast<size_t>(w) * h, 0.0f);
+    float lo = 1.0e9f;
+    float hi = -1.0e9f;
     for (int y = 0; y < h; ++y) {
         const int sy = std::min(720, y * 721 / 720);
         for (int x = 0; x < w; ++x) {
@@ -1425,17 +1644,21 @@ void DataHub::handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth) {
             const int sx = (x + w / 2) % w;
             // Kelvin -> Celsius, stored over -90..60 C: 0.59 C per step, which
             // is finer than the legend can show.
-            const float c = temp[static_cast<size_t>(sy) * 1440 + sx] - 273.15f;
+            const float c = temp[static_cast<size_t>(sy) * kSourceCols + sx] - 273.15f;
             gfs_temperature_values_[static_cast<size_t>(y) * w + x] = c;
+            lo = std::min(lo, c);
+            hi = std::max(hi, c);
             const float v = std::clamp((c + 90.0f) / 150.0f, 0.0f, 1.0f);
             const uint8_t p8 = static_cast<uint8_t>(v * 255.0f + 0.5f);
             rgba[static_cast<size_t>(y) * w + x] = p8;
         }
     }
-    diag::event("gfs temp apply");
+    diag::eventf("current temp applied %s min %.1f max %.1f C", current_temp_time_.c_str(), lo, hi);
+    current_temp_applied_time_ = current_temp_time_;
     earth.set_global_temp(std::move(rgba), w, h);
-    diag::event("gfs temp applied");
-    std::fprintf(stderr, "[weather] GFS temperature texture applied (0.25 deg)\n");
+    diag::event("current temp texture applied");
+    std::fprintf(stderr, "[weather] GFS temperature texture applied from %s (0.25 deg)\n",
+                 current_temp_time_.c_str());
 }
 
 bool DataHub::sample_gfs_temperature(double lat, double lon, float &celsius) const {
@@ -1623,6 +1846,11 @@ void DataHub::finish_grid(double now) {
     status_.weather_updated = now;
     status_.weather_error.clear();
     status_.weather_loading = false;
+    // Whatever this fetch was for, the data has landed: end the manual
+    // refresh window so the cached responses go back to their normal ages and
+    // the Settings row stops claiming to be updating.
+    weather_force_until_ = 0.0;
+    force_started_ = false;
     weather_fetched_at_ = now;
     diag::event("grid cache write begin");
     save_weather_cache();

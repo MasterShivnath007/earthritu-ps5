@@ -1507,7 +1507,7 @@ void App::activate_setting(SettingId id) {
         case SetRefresh:
             hub_.request_weather_now();
             hub_.request_cyclones_now();
-            toast("Refreshing weather and tropical systems");
+            toast("Updating live data…");
             break;
         case SetHelp: modal_ = ModalHelp; break;
         case SetCredits: modal_ = ModalCredits; break;
@@ -1548,7 +1548,14 @@ std::string App::setting_value(SettingId id) const {
             return settings_.quality == 0 ? "Performance" : settings_.quality == 2 ? "Cinematic" : "Balanced";
         case SetFps: return settings_.show_fps ? "Show" : "Hide";
         case SetDataSaver: return settings_.data_saver ? "On" : "Off";
-        case SetRefresh: return "Now";
+        case SetRefresh: {
+            // A forced refresh is a network round trip of a few seconds; say so
+            // in the row instead of leaving a stale "Now" beside a dead click.
+            if (hub_.weather_refreshing()) return "Updating…";
+            const std::string &error = hub_.status().weather_error;
+            if (!error.empty()) return error;
+            return "Now";
+        }
         case SetHelp: return "Controls & data";
         case SetCredits: return "Sources";
         default: return {};

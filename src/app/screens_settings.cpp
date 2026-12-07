@@ -173,6 +173,13 @@ void App::draw_settings_hud() {
             const std::string value = setting_value(static_cast<SettingId>(i));
             const float value_size = 18.0f;
             const std::string shown = ellipsize(ui_.font_ui(), value_size, value, 260);
+            if (i == SetRefresh && hub_.weather_refreshing()) {
+                // A manual refresh takes a few seconds; the row spins so the
+                // press reads as work rather than as a dead control.
+                const float tw = ui_.text_width(ui_.font_ui(), value_size, shown);
+                ui_.spinner(rect.x + rect.w - 82.0f - tw, rect.y + rect.h * 0.5f, 7.0f,
+                            frame_phase_ * 2.6f, kAccent);
+            }
             ui_.text(style(ui_.font_ui(), value_size,
                            active ? with_alpha(kAccent, 1.0f) : kMuted, 2),
                      shown, rect.x + rect.w - 70, rect.y + 14);

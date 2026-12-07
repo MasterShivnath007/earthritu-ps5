@@ -26,9 +26,11 @@ enum class FetchKind : int {
     WeatherGfs = 11,
     WeatherGfsField = 12,
     WeatherGfsCloud = 18,
-    WeatherGfsTemp = 20,
     WeatherGfsPressure = 21,
     VersionCheck = 22,
+    // The 2 m temperature field from the NCSS NetCDF service: the OPeNDAP "Best"
+    // aggregation behind WeatherGfsTemp served a run weeks out of date.
+    CurrentTemp = 24,
     GisCloudIodc = 19,
     GisCloud = 13,
     GisRain = 14,

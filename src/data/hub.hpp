@@ -127,6 +127,9 @@ public:
     void request_point(double lat, double lon, const std::string &name);
     void request_flights(double lat, double lon, bool world);
     void request_weather_now();
+    // True while a manual refresh is in flight: the fetch is loading, or the
+    // bounded force window a Reload opened has not expired yet.
+    bool weather_refreshing() const;
     // Weather is only polled while a layer that needs it is visible: every
     // grid call costs one unit of the free API budget per sampled location.
     void set_weather_wanted(bool wanted) { weather_wanted_ = wanted; }
@@ -183,12 +186,14 @@ private:
     void handle_gfs_das(FetchResult &result);
     void handle_gfs_field(FetchResult &result);
     void handle_gfs_cloud(FetchResult &result, gfx::EarthRenderer &earth);
-    void handle_gfs_temp(FetchResult &result, gfx::EarthRenderer &earth);
+    void handle_current_temp(FetchResult &result, gfx::EarthRenderer &earth);
     void handle_gfs_pressure(FetchResult &result, gfx::EarthRenderer &earth);
     void schedule_gis(double now, bool online);
     std::string gfs_field_url() const;
     std::string gfs_cloud_url() const;
-    std::string gfs_temp_url() const;
+    // Not const: it picks the current 3-hourly valid time and records it for the
+    // handler's log line.
+    std::string current_temp_url();
     std::string gfs_pressure_url() const;
     void start_lattice_fetch(double now);
     void start_met_fallback(double now);
@@ -236,6 +241,9 @@ private:
     int orbit_cache_sat_ = -1;
     double orbit_cache_time_ = 0;
     double weather_next_ = 0;
+    // End of the bounded window a manual refresh opens, on the monotonic clock.
+    double weather_force_until_ = 0;
+    bool force_started_ = false;  // a fetch has already been started by the window
     double pending_lat0_ = -86.25, pending_lon0_ = -176.25, pending_dlat_ = 7.5, pending_dlon_ = 7.5;
     double last_grid_request_ = -1.0e9;
     double point_next_ = 0;
@@ -301,6 +309,8 @@ private:
     double gfs_epoch_ = 0;
     int gfs_index_ = 0;
     int gfs_cloud_index_ = 0;
+    std::string current_temp_time_;  // the NCSS valid time last requested
+    std::string current_temp_applied_time_;  // ... and the last one that landed
     bool satcat_loaded_ = false;
 };
 
