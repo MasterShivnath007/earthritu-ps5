@@ -414,11 +414,16 @@ void App::draw_screensaver() {
         ui_.text(feels, saver_panel_.feels, x0 + 300.0f * sc, y0 + 42.0f * sc);
 
         // Wind: an arrow pointing where the wind is going, the compass letters
-        // for where it comes from, and the speed in the user's unit.
+        // for where it comes from, and the speed in the user's unit. The arrow is
+        // anchored to the measured text width (not a fixed offset) so it clears
+        // any direction/speed/unit combination.
         const float wind_right = card.x + card.w - 30.0f * sc;
         const float wind_y = y0 + 22.0f * sc;
+        const std::string wind_text = saver_panel_.wind_dir + "  " + saver_panel_.wind_speed;
+        const float wind_w = ui_.text_width(ui_.font_semibold(), 18.0f * sc, wind_text);
         const float rad = static_cast<float>(wind_arrow_radians(saver_panel_.wind_from_deg));
-        const float ax = wind_right - 118.0f * sc, ay = wind_y + 14.0f * sc;
+        const float ax = std::max(wind_right - wind_w - 8.0f * sc - 10.0f * sc, card.x + 14.0f * sc);
+        const float ay = wind_y + 2.0f * sc + 9.0f * sc;
         const float dx = std::sin(rad), dy = -std::cos(rad);
         const Color wind_color = with_alpha(kSaverAccent, 0.9f * cur_a);
         ui_.line(ax - dx * 11.0f * sc, ay - dy * 11.0f * sc, ax + dx * 11.0f * sc, ay + dy * 11.0f * sc, 1.8f * sc,
@@ -429,8 +434,7 @@ void App::draw_screensaver() {
                  ay + dy * 4.0f * sc - dx * 6.0f * sc, 1.8f * sc, wind_color);
         TextStyle wind = saver_style(ui_.font_semibold(), 18.0f * sc,
                                      with_alpha(kSaverText, 0.92f * cur_a), 2);
-        ui_.text(wind, saver_panel_.wind_dir + "  " + saver_panel_.wind_speed, wind_right,
-                 wind_y + 2.0f * sc);
+        ui_.text(wind, wind_text, wind_right, wind_y + 2.0f * sc);
         TextStyle wind_caption = saver_style(ui_.font_semibold(), std::max(9.0f, 9.0f * sc),
                                              with_alpha(kSaverDim, 0.8f * cur_a), 2);
         wind_caption.letter_spacing = 1.4f * sc;
