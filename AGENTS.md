@@ -300,6 +300,24 @@ Verde, Czech Republic, Swaziland, Macedonia, eSwatini, Guinea Bissau, The
 Bahamas/Gambia, Congo Kinshasa/Brazzaville. France (FR), Norway (NO) and Taiwan
 (TW) had sentinel/wrong ISO codes and were repaired at the same time.
 
+## Update check (01.200.001)
+
+`DataHub::schedule` enqueues `FetchKind::VersionCheck` for
+`https://api.github.com/repos/MasterShivnath007/nimbus-ps5/releases/latest` once
+at startup and then every 6 hours (priority 5, 256 KiB cap, no cache key).
+`handle_version_check` reads `tag_name`/`html_url` and compares the first
+three-component version in the tag against `kAppVersion`
+(`src/app/app_version.hpp`) — leading zeros and a `v` prefix do not matter, and
+two-component tags, dates and `1.2.3.4` are rejected.  When newer, the app
+toasts `Update available: NN.NNN.NNN` once per session and Credits shows the
+same version plus the releases URL.  Network/JSON failures only reach
+`nimbus-trace.log` ("version check failed/parse failed") and never the UI.
+
+The remote version is formatted in the app's own `NN.NNN.NNN` style in the
+notification, but compared as integers.  Do not show the unpadded "1.0.1".
+Installed 01.200.001: eboot 24,346,144 bytes sha256
+`840c6d6e9ed7cfe9064ac90d2ecb21b2a637c192a37697c0fcfbe5260ce3f3c0`.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
