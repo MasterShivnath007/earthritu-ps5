@@ -253,20 +253,20 @@ int main() {
         std::string out;
         // Equal versions, leading zeros irrelevant.
         CHECK(!version_is_newer("01.200.001", "01.200.001", out));
-        CHECK(out == "1.200.1");
+        CHECK(out == "01.200.001");
         CHECK(!version_is_newer("1.200.1", "01.200.001", out));
         // Older remote.
         CHECK(!version_is_newer("01.200.000", "01.200.001", out));
-        CHECK(out == "1.200.0");
+        CHECK(out == "01.200.000");
         CHECK(!version_is_newer("01.199.999", "01.200.001", out));
         // Newer remote, in each component.
         CHECK(version_is_newer("01.200.002", "01.200.001", out));
         CHECK(version_is_newer("01.201.000", "01.200.001", out));
-        CHECK(out == "1.201.0");
+        CHECK(out == "01.201.000");
         CHECK(version_is_newer("02.000.000", "01.200.001", out));
         // 'v' prefix and a tag wrapped in words.
         CHECK(version_is_newer("v1.2.4", "1.2.3", out));
-        CHECK(out == "1.2.4");
+        CHECK(out == "01.002.004");
         CHECK(version_is_newer("release 1.2.4", "1.2.3", out));
         // Two-component and garbage tags are rejected, not compared as 1.2.0.
         CHECK(!version_is_newer("1.3", "1.2.3", out));

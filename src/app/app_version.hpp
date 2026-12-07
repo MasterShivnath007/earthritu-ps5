@@ -6,6 +6,7 @@
 // ps5/build_ps5.sh are the only other places that carry a version.
 
 #include <array>
+#include <cstdio>
 #include <string>
 #include <string_view>
 
@@ -65,10 +66,13 @@ inline int compare_versions(const std::array<int, 3> &a, const std::array<int, 3
     return 0;
 }
 
-// Plain decimal form of a parsed triple, e.g. "1.200.1".
+// Plain decimal form of a parsed triple in the app's own style, e.g.
+// "01.200.001".  The notification quotes the same shape as the build, not the
+// unpadded "1.200.1" the comparer works in.
 inline std::string version_string(const std::array<int, 3> &parts) {
-    return std::to_string(parts[0]) + "." + std::to_string(parts[1]) + "." +
-           std::to_string(parts[2]);
+    char buffer[48];
+    std::snprintf(buffer, sizeof(buffer), "%02d.%03d.%03d", parts[0], parts[1], parts[2]);
+    return buffer;
 }
 
 // True when `candidate` names a version strictly newer than `reference`.
