@@ -128,8 +128,9 @@ is present.
 
 Tag `v-01.100.010`, branch `backup/01.100.010`, release
 `releases/PPSA99060-01.000.021.zip` (sha256
-`bc0144175dcc549eaf82786de7a12b5bd5fb1993d4c01306d8844bdd4cd1f6e8`). Proof in
-`releases/v-01.100.010-proof/`, details in `RESTORE.md`.
+`23f16b11eb211c48861f6d45983e918bd15cfe34da68bf51556a4aa88c2832ce`). Installed on
+console 2026-12-07 (eboot.bin 24,328,944 bytes sha256 `a6dee214…3967cf`, param
+`01.100.010`). Proof in `releases/v-01.100.010-proof/`, details in `RESTORE.md`.
 
 Rules that must not regress:
 

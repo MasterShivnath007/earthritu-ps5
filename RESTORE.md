@@ -58,8 +58,15 @@ On screen:
 - Desktop binary SHA-256 `b5be3754f159811150b0be4ec74e20bff41577889d01b13e30165c392300d56a`
 - Tests SHA-256 `53c1bca1a3ccc76ee656f29780c214e619885aac22bf347fb53d37c1585203a8`
 - Console release zip `releases/PPSA99060-01.000.021.zip` (58 MB) SHA-256
-  `bc0144175dcc549eaf82786de7a12b5bd5fb1993d4c01306d8844bdd4cd1f6e8`; build version `01.000.021`,
-  contentVersion `01.100.010`.
+  `23f16b11eb211c48861f6d45983e918bd15cfe34da68bf51556a4aa88c2832ce`; build version `01.000.021`,
+  contentVersion `01.100.010`.  The PS5 link is not byte-reproducible (same source rebuilds differ by
+  ~10 KB), so the shipped archive is the one built from the tagged tree in the final run.
+- Installed on console 2026-12-07 10:24 (PKG `PPSA99060`): `eboot.bin` 24,328,944 bytes
+  SHA-256 `a6dee2149923aab5544a576d7ed64b51edfe29291a35077064b6dda4863967cf`
+  (SHA-1 `b2cc5717a0c41574986a3f7dd7324ede647ca452`), `sce_module/libc.prx` unchanged
+  1,335,962 bytes, `sce_sys/param.json` readback `contentVersion 01.100.010`.  ftpsrv converts the
+  SELF to an auth-wrapped ELF on upload, so the installed ELF is larger than the archive's
+  `eboot.bin` (23,794,893 bytes, SHA-256 `bbde16797c371d99867921e0e91f8030556d380535be3b392e89d3b37c7f23cc`).
 - Proof: `releases/v-01.100.010-proof/` (screensaver, dismissal, fresh contours, crash report).
 - Fixed here:
   - 0.25° GFS temperature/pressure/cloud fields were folded into UV space 180° out of phase
