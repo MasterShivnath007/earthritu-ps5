@@ -1506,7 +1506,6 @@ void App::activate_setting(SettingId id) {
             break;
         case SetRefresh:
             hub_.request_weather_now();
-            toast("Refreshing live data…", 3.0);
             hub_.request_cyclones_now();
             toast("Refreshing weather and tropical systems");
             break;

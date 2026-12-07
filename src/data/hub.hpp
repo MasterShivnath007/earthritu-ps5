@@ -87,13 +87,6 @@ struct Cyclone {
     bool nhc = false;
 };
 
-struct CityTemperature {
-    float lat = 0;
-    float lon = 0;
-    float celsius = 0;
-    double updated = 0;
-};
-
 struct DataStatus {
     bool weather_loading = false;
     bool weather_live = false;
@@ -149,14 +142,6 @@ public:
     const std::vector<Satellite> &satellites() const { return satellites_; }
     const std::vector<Cyclone> &cyclones() const { return cyclones_; }
     const DataStatus &status() const { return status_; }
-    // Station-level current temperature for a labelled city, from Open-Meteo
-    // (elevation downscaled).  Falls back to false when the city is not in the
-    // last batch, so the caller can use the model field.
-    bool city_temperature(double lat, double lon, float &celsius) const;
-    // The exact city labels currently on the map, so the batched station
-    // request covers what is actually drawn instead of the hundred largest
-    // cities in view (which misses hill stations like Shimla).
-    void set_city_targets(const std::vector<std::pair<float, float>> &targets);
     const VersionCheck &version_check() const { return version_check_; }
     const Places &places() const { return places_; }
     int pending_requests() const { return net_.pending(); }
@@ -176,6 +161,11 @@ public:
     // lines the shader actually draws (the shader reads the same values through
     // pressure_bicubic).
     const std::vector<float> &gfs_pressure_values() const { return gfs_pressure_values_; }
+    // The same 0.25 degree field the temperature texture is built from, in
+    // Celsius.  City labels and the panel sample this, so the number agrees
+    // with the colour under it instead of a 15 degree grid cell.
+    const std::vector<float> &gfs_temperature_values() const { return gfs_temperature_values_; }
+    bool sample_gfs_temperature(double lat, double lon, float &celsius) const;
     // Last update()'s stage timings, for the stall recorder.
     double last_drain_ms() const { return last_drain_ms_; }
     double last_schedule_ms() const { return last_schedule_ms_; }
@@ -201,7 +191,6 @@ private:
     std::string gfs_temp_url() const;
     std::string gfs_pressure_url() const;
     void start_lattice_fetch(double now);
-    void enqueue_global_fields(double now);
     void start_met_fallback(double now);
     void assemble_met_grid(double now, bool force);
     void apply_lattice(const WeatherLattice &lattice, double now);
@@ -212,7 +201,6 @@ private:
     void handle_flights(FetchResult &result, bool world);
     void handle_cyclones(FetchResult &result);
     void handle_geocode(FetchResult &result);
-    void handle_city_temps(FetchResult &result);
     void handle_version_check(FetchResult &result);
     void schedule(double now, int screen, bool online, gfx::EarthRenderer &earth,
                   const Camera &camera);
@@ -237,12 +225,6 @@ private:
     std::vector<Satellite> satellites_;
     std::vector<Cyclone> cyclones_;
     std::vector<SearchPlace> search_results_;
-    std::vector<CityTemperature> city_temps_;
-    std::vector<std::pair<float, float>> city_query_;
-    std::vector<std::pair<float, float>> city_targets_;
-    double city_targets_changed_ = 0;
-    double city_next_ = 0;
-    int city_inflight_ = 0;
     bool search_loading_ = false;
     std::string search_error_;
     uint64_t search_token_ = 0;
@@ -254,9 +236,6 @@ private:
     int orbit_cache_sat_ = -1;
     double orbit_cache_time_ = 0;
     double weather_next_ = 0;
-    // A manual "reload now" bypasses the freshness checks and the HTTP caches
-    // for a short window instead of waiting for the hourly cycle.
-    double weather_force_until_ = 0;
     double pending_lat0_ = -86.25, pending_lon0_ = -176.25, pending_dlat_ = 7.5, pending_dlon_ = 7.5;
     double last_grid_request_ = -1.0e9;
     double point_next_ = 0;
@@ -301,6 +280,7 @@ private:
     int gfs_temp_inflight_ = 0;
     int gfs_pressure_inflight_ = 0;
     std::vector<float> gfs_pressure_values_;  // 1440x720 hPa values the shader samples
+    std::vector<float> gfs_temperature_values_;  // 1440x720 Celsius, texture-matched
     int gfs_pressure_gen_ = 0;
     // Satellite cloud frames wait their turn: six of them land in one drain and
     // uploading ten megabytes of textures in a single frame is what trapped the
