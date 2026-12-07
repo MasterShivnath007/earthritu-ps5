@@ -338,6 +338,24 @@ The reticle is drawn last in `draw_globe_hud`, after labels and the pressure
 overlay, and calls `ui_.flush()` first so it owns a fresh batch.  A label plate
 used to sit over it; keep the ordering.
 
+## GFS time axis — 3-hourly, not hourly (01.200.003)
+
+The THREDDS `Best` aggregation's `time1` axis is **3-hourly** (`time = 0, 3, 6,
+...` hours since the cycle), and `time2` (cloud) is a mixed 1.5 h / 3 h axis.
+The index must be `round(hours_since_cycle / 3)` for temperature, pressure and
+wind, and about `hours / 2` for clouds — never the raw hour count.  Using the
+raw count served a forecast ~two weeks ahead and made Chandigarh read 9-11 C
+while Open-Meteo read 19-20 C.  `nimbus-trace.log` must show
+`gfs time axis: <h> h since cycle -> index <i> (<h> h forecast)` with the
+forecast hour matching the wall clock.
+
+Verified at 15:00 IST, 7 Dec: Chandigarh 20 C (Open-Meteo 19.2), hourly
+20/19/17/15/14/14, map pills Ludhiana 23, Jalandhar 23, Jammu 20.  Raw GFS is
+still a model field: in hill country it reads warmer than apps that downscale
+to the station elevation (Shimla 15 C here vs 7 C on Open-Meteo), because the
+2 m field is the model cell's surface temperature.  Do not "fix" that by
+changing the time index back.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
