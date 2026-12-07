@@ -6,11 +6,19 @@
 |---------|-----|--------|----------------|-------|
 | v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
 | v1.1 | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
-| v1.2 (current) | `v-01.100.010` | `backup/01.100.010` | `01.100.010` | Crash reporter, saver dismissal, saver isobars, map-matched widget, pressure field orientation + bilinear labels |
+| v1.2 | `v-01.100.010` | `backup/01.100.010` | `01.100.010` | Crash reporter, saver dismissal, saver isobars, map-matched widget, pressure field orientation + bilinear labels |
+| v1.3 (current) | `3cbc9eb` (no tag) | — | `01.100.012` | Refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
 
 ## How to restore
 
-### v1.2 (current)
+### v1.3 (current)
+```bash
+git checkout 3cbc9eb
+bash ps5/fast.sh
+curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
+```
+
+### v1.2
 ```bash
 git checkout v-01.100.010
 # or: git checkout backup/01.100.010
@@ -52,6 +60,34 @@ On screen:
 - `nimbus-trace.log` must show `[pressure] field loaded 1440x720 precision 16` and `labels field: hi_res=1 values=1036800`.
 
 ## Build fingerprints
+
+### v1.3
+- Commit: `3cbc9eb` (no tag/branch yet), build version `01.000.023`, contentVersion `01.100.012`.
+- Installed on console 2026-12-07: `eboot.bin` 24,328,944 bytes SHA-256
+  `749d0abf4475acde4931bf6f9165ef8cf8d225d66d0b4ac70a15ad087f3ccb2c`,
+  `sce_module/libc.prx` unchanged 1,335,962 bytes, `sce_sys/param.json` readback
+  `contentVersion 01.100.012`; `app init begin 01.100.012` present in the installed eboot,
+  `01.100.011` absent.
+- Console session: 144 s+, 0.25° field applied (`labels field: hi_res=1 values=1036800`),
+  RSS flat 2503 MB, no crash; screensaver opened (`saver=1 mode=2`) without a crash.
+- Rules that must not regress:
+  - HTTP bodies are reserved from `sceHttpGetResponseContentLength` when it reports a
+    length under the 12 MB cap (`src/data/net.cpp:189`). The inverted `known == 0` test
+    grew the 11.6 MB GFS body by doubling; its 16/32 MB realloc peaks trapped at
+    `eboot+0x4001a9` (`ud2` in `operator new` after a null malloc).
+  - The cached 0.25° MSLP field is adopted at any age (`src/data/hub.cpp:1766`); a 24 h
+    window blanked the layer for a whole session once the live fetch had failed.
+  - `gfx::SceneGlass` and the saver are not the crash cause (the failing session was
+    `mode=1 saver=0`). Do not "fix" the saver for this.
+  - Host memory stays bounded: `deferred_images_` ≤ 2 (`hub.cpp:766`), tile
+    `upload_queue_` ≤ 64 (`earth.cpp:1569/1599`), `halve_image` releases the full-size
+    frame before copying (`earth.cpp:747`).
+  - `ps5_opengl_heap_size` stays a strong 384 MiB definition (`src/main.cpp:29`); the
+    driver's 128 MiB weak default spilled into the libc heap and the console reported
+    `Internal Memory is running out`.
+  - The 1 GiB process heap stays (`ps5/build_ps5.sh`); raising it alone did not fix the
+    crash (RSS was already flat at 2.25 GB, the failing allocation was a transient spike).
+- Observed RSS baseline on console: ~2.5 GB with the 0.25° field resident, flat.
 
 ### v1.2
 - Commit/tag: `v-01.100.010`, branch `backup/01.100.010`

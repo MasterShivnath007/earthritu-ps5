@@ -203,6 +203,43 @@ normal (bloom/HUD off pay for the blur).
 Restore: `git checkout v-01.100.000 && bash ps5/fast.sh`, then upload
 `sce_sys/param.json`.
 
+## 01.100.012 — refresh memory bound, cached MSLP adoption (2026-12-07)
+
+Commit `3cbc9eb`, build `01.000.023`, contentVersion `01.100.012` (no release tag or
+archive yet; restore by commit). Installed eboot 24,328,944 bytes, sha256
+`749d0abf4475acde4931bf6f9165ef8cf8d225d66d0b4ac70a15ad087f3ccb2c`.
+
+Restore: `git checkout 3cbc9eb && bash ps5/fast.sh`, then upload `sce_sys/param.json`.
+
+Console session on 01.100.012: 144 s+ with the 0.25° field applied
+(`labels field: hi_res=1 values=1036800`), RSS flat at 2503 MB, no crash; screensaver
+opened (`saver=1 mode=2`) without a crash.
+
+Rules that must not regress:
+
+- **Reserve HTTP bodies from `sceHttpGetResponseContentLength`** when it reports a
+  length under the 12 MB cap (`src/data/net.cpp:189`). The old inverted `known == 0`
+  test grew the 11.6 MB GFS body by doubling, and its 16/32 MB realloc peaks were the
+  allocation that trapped at `eboot+0x4001a9` (`ud2` in `operator new` after a null
+  malloc).
+- **Adopt the cached 0.25° MSLP field at any age** (`src/data/hub.cpp:1766`). A 24 h
+  window silently blanked the pressure layer for a whole session once the live fetch
+  had failed; MSLP is synoptic, an old analysis is the right shape, and a blank layer
+  is worse.
+- **Do not blame `gfx::SceneGlass` or the saver.** The failing session was
+  `mode=1 saver=0`; do not "fix" the saver for this.
+- **Keep host memory bounded**: `deferred_images_` ≤ 2 (`hub.cpp:766`), tile
+  `upload_queue_` ≤ 64 (`earth.cpp:1569/1599`), `halve_image` releases the full-size
+  frame before copying (`earth.cpp:747`).
+- **Keep `ps5_opengl_heap_size` defined strongly as 384 MiB** (`src/main.cpp:29`). The
+  driver's 128 MiB weak default spilled allocations into the libc heap, and the console
+  reported `Internal Memory is running out`.
+- **Keep the 1 GiB process heap** (`ps5/build_ps5.sh`). Raising it alone did not fix the
+  crash: RSS was already flat at 2.25 GB and the failing allocation was a transient
+  spike.
+
+Observed real RSS baseline on console: ~2.5 GB with the 0.25° field resident, flat.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
