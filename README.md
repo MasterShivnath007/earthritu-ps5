@@ -2,9 +2,8 @@
 
 **A native PlayStation 5 weather app built on a living Earth.**
 
-EarthRitu renders the planet itself — real satellite imagery, real forecast
-fields, real aircraft and satellites — and lets you read the weather on it
-instead of in a list. Every screen is built for a television and a DualSense:
+EarthRitu renders the planet itself — real satellite imagery and real forecast
+fields — and lets you read the weather on it instead of in a list. Every screen is built for a television and a DualSense:
 one globe, one reticle, and the weather under it.
 
 ![Temperature over New Delhi](docs/screenshots/temperature.png)
@@ -16,18 +15,15 @@ one globe, one reticle, and the weather under it.
   borders, and labels that appear as you zoom: countries and capitals always,
   states, provinces and their capitals below ~5,000 km, cities and rivers
   closer in.
-- **Live weather fields at 0.25°.** Temperature, rainfall, mean sea-level
-  pressure and wind are downloaded from NOAA GFS, converted on the console and
-  drawn as textures on the globe. The temperature and rain layers shade the
-  whole planet; pressure draws isobars with inline labels; wind draws animated
-  streamlines.
+- **Weather over the whole planet.** Temperature and mean sea-level pressure
+  are downloaded from NOAA GFS at 0.25°, rainfall from geostationary satellite
+  fields and the model, wind from the model grid. Fields are converted on the
+  console and drawn on the globe; a legend under each filter carries the scale.
 - **A reticle that reads the map.** Cross flies to the city under the centre
-  reticle and opens its forecast; every labelled city carries its current
-  temperature (or rain rate, pressure, wind speed) in a small pill.
-- **Forecast scrubbing.** Hold L3 and move the right stick to move through the
-  next hours of the model without leaving the globe; release to return to live.
-- **Flights and satellites.** Live ADS-B aircraft with callsigns and routes,
-  and a propagated satellite catalogue with orbit paths.
+  reticle; every labelled city carries its current temperature, or its wind speed when
+  the wind layer is on, in a small pill.
+- **Search and discover.** Triangle opens place search; R3 flies to a surprise
+  destination with its forecast.
 - **Screensaver.** Leave the controller alone and the interface fades into a
   frosted-glass panel: city, local time with sunrise/sunset awareness, an
   animated condition icon, temperature, feels-like, wind, the next six hours
