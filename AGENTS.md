@@ -356,6 +356,34 @@ to the station elevation (Shimla 15 C here vs 7 C on Open-Meteo), because the
 2 m field is the model cell's surface temperature.  Do not "fix" that by
 changing the time index back.
 
+## Station data, labels and manual refresh (01.200.005)
+
+The temperature and wind a user reads must be the station value, not a model
+cell.  `draw_city_labels` publishes the coordinates of every label it actually
+draws (cities, country capitals and state capitals) through
+`DataHub::set_city_targets`; the hub sends one batched Open-Meteo request for
+those coordinates nine seconds after start and every fifteen minutes (110
+coordinates maximum).  `city_temperature()` matches at 0.02 degrees, so
+neighbouring towns cannot answer for each other.  The widget uses the same
+station payload for temperature and wind.  Fallback is the interpolated model
+grid; never blank the value.
+
+Why: the 15 degree model cell put Shimla at 15-16 C when Open-Meteo read 7-8 C,
+and the cell wind at Chandigarh read 9 km/h against 17 km/h measured.  With
+station values: Shimla 8, Chandigarh 18, Delhi 21, panel wind NW 16 km/h.
+
+`request_weather_now` (Settings > Reload weather now) starts the whole chain
+immediately — DAS, one-degree grid, 0.25 degree temperature and pressure — via
+`weather_force_until_` (180 s), bypasses the HTTP caches, works even with no
+weather layer selected, and the two 11 MB fields are enqueued in parallel with
+the grid.  A forced refresh also re-requests the point forecast and the city
+stations, and the settings row toasts "Refreshing live data".
+
+Field audit at 15:00 IST, 7 Dec, Chandigarh: pressure 1011.9 hPa vs Open-Meteo
+1013.1; cloud 40.4 % vs 41 %; precipitation 0.0 vs 0.0; wind is the model field
+on the map (29 km/h) while the panel quotes the station (16 km/h).  Units are
+K -> C, Pa -> hPa and kg/m2/s -> mm/h; the 3 h GFS axis rule above still holds.
+
 ## Other standing preferences
 
 - Free public data only; DualSense-first; no fake or broken visuals.
