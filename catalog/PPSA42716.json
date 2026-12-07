@@ -1,14 +1,14 @@
 {
   "titleid": "PPSA42716",
-  "name": "Nimbus",
+  "name": "EarthRitu",
   "kind": "app",
   "category": "utilities",
   "description": "A live 3D Earth for PS5: real-time weather layers, city-level zoom, flights and satellites, piloted with the DualSense.",
   "license": "GPL-3.0",
   "author": "MasterShivnath007",
   "version": "01.000.001",
-  "source_repo": "https://github.com/MasterShivnath007/nimbus-ps5",
-  "artifact_url": "https://github.com/MasterShivnath007/nimbus-ps5/releases/download/01.000.001/PPSA42716-01.000.001.zip",
+  "source_repo": "https://github.com/MasterShivnath007/earthritu-ps5",
+  "artifact_url": "https://github.com/MasterShivnath007/earthritu-ps5/releases/download/01.000.001/PPSA42716-01.000.001.zip",
   "sha256": "d32879fd86b2d0055bbbef908c404a1bff99b760e134141fd267cae13394c67d",
-  "icon_url": "https://raw.githubusercontent.com/MasterShivnath007/nimbus-ps5/d3590739987eb4bf7806536f6dd50ef775b9e502/sce_sys/icon0.png"
+  "icon_url": "https://raw.githubusercontent.com/MasterShivnath007/earthritu-ps5/d3590739987eb4bf7806536f6dd50ef775b9e502/sce_sys/icon0.png"
 }

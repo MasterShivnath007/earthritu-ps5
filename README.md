@@ -1,201 +1,123 @@
-# Nimbus — Live Earth
+# EarthRitu
 
-A native **PlayStation 5** homebrew app that turns the console into a live
-planet: a GPU-rendered Earth with real-time weather, seamless city-level zoom,
-live aircraft and satellites, and a DualSense-first interface that doubles as a
-screensaver.
+**A native PlayStation 5 weather app built on a living Earth.**
 
-**Title ID:** `PPSA42716` · **Version:** `01.000.000` · **Category:** Utilities  
-**License:** GPL-3.0-or-later · **Developer:** MasterShivnath007
+EarthRitu renders the planet itself — real satellite imagery, real forecast
+fields, real aircraft and satellites — and lets you read the weather on it
+instead of in a list. Every screen is built for a television and a DualSense:
+one globe, one reticle, and the weather under it.
 
-[Download the latest release](https://github.com/MasterShivnath007/nimbus-ps5/releases)
-
-![Nimbus live Earth](docs/screenshots/01-globe.png)
+![Temperature over New Delhi](docs/screenshots/temperature.png)
 
 ## What it does
 
-| | |
-| --- | --- |
-| **Live Earth** | Day/night terminator, city lights, clouds, atmosphere, stars, and a physical Sun/Moon sky computed from UTC. |
-| **Google Earth-style zoom** | Orbit the globe, then dive continuously into streamed satellite or street tiles. |
-| **Weather layers** | Temperature, humidity, pressure (with isobars), animated 10 m wind, and tropical cyclones. |
-| **Flights** | Live ADS-B aircraft around the selected region, with callsigns, altitude, speed, heading and nearest city. |
-| **Satellites** | CelesTrak TLEs propagated with SGP4, country/owner, orbit paths, overhead list and next-pass prediction. |
-| **Home city** | Choose the sky Nimbus opens on; search the full Natural Earth city set with a controller keyboard. |
-| **Screensaver** | After a configurable idle time, the HUD disappears, the Earth drifts, and the weather keeps moving. |
-| **Discover** | 34 cinematic destinations — from the Taj Mahal to the Antarctic Peninsula — one Cross press away. |
+- **A real globe, not a map tile.** The Earth is drawn as a sphere with a
+  cross-faded imagery basemap (Esri satellite or terrain), coastlines, country
+  borders, and labels that appear as you zoom: countries and capitals always,
+  states, provinces and their capitals below ~5,000 km, cities and rivers
+  closer in.
+- **Live weather fields at 0.25°.** Temperature, rainfall, mean sea-level
+  pressure and wind are downloaded from NOAA GFS, converted on the console and
+  drawn as textures on the globe. The temperature and rain layers shade the
+  whole planet; pressure draws isobars with inline labels; wind draws animated
+  streamlines.
+- **A reticle that reads the map.** Cross flies to the city under the centre
+  reticle and opens its forecast; every labelled city carries its current
+  temperature (or rain rate, pressure, wind speed) in a small pill.
+- **Forecast scrubbing.** Hold L3 and move the right stick to move through the
+  next hours of the model without leaving the globe; release to return to live.
+- **Flights and satellites.** Live ADS-B aircraft with callsigns and routes,
+  and a propagated satellite catalogue with orbit paths.
+- **Screensaver.** Leave the controller alone and the interface fades into a
+  frosted-glass panel: city, local time with sunrise/sunset awareness, an
+  animated condition icon, temperature, feels-like, wind, the next six hours
+  and three days. The globe keeps drifting behind it.
+- **Controller-first.** Every action has a button; the Controller map in
+  Settings lists exactly the bindings that exist, with the same drawn keys as
+  the console UI.
+- **Honest data.** Every layer names its source in Credits, and the app tells
+  you when a refresh is running instead of pretending.
 
-![Temperature layer](docs/screenshots/02-temperature.png)
-![Humidity layer](docs/screenshots/10-humidity.png)
-![Pressure and isobars](docs/screenshots/11-pressure.png)
-![New York at street level](docs/screenshots/03-city.png)
+## Filters
 
-## Controls
+The left rail switches the weather filter. Each one is the same globe with a
+different field drawn on it.
 
-| Input | Action |
-| --- | --- |
-| Left stick | Orbit the Earth / move the map |
-| Right stick | Fine orbit; rotate the map heading on the surface |
-| L2 / R2 | Zoom out / in, with light trigger rumble |
-| Cross | Dive to the city under the reticle; choose list items |
-| Circle | Pull back to orbit; close a panel |
-| L1 / R1 | Cycle Earth → Flights → Satellites |
-| D-pad ◂ ▸ | Cycle weather layer (temperature · humidity · pressure · off) |
-| D-pad ▴ ▾ | Cycle map style (satellite · atlas · streets) |
-| Square | Toggle wind streamlines |
-| Triangle | Clean view / hide the HUD |
-| L3 + right stick | Scrub the sky clock; release to return to live time |
-| R3 | Fly to a surprise destination |
-| Touchpad | Return home |
-| Options | Open Settings |
-| Mouse / keyboard | Desktop: drag to orbit, wheel to zoom, click UI, type in location search |
+### Temperature
 
-In Flights: D-pad selects an aircraft, Cross focuses it, Square toggles
-local/world traffic, R1 rescans the visible airspace.  
-In Satellites: D-pad selects, ◂ ▸ filters, Triangle toggles the orbit, Cross
-frames the selected object.  
-In Settings: D-pad navigates, ◂ ▸ adjusts, Cross changes.
+![Temperature filter over New Delhi](docs/screenshots/temperature.png)
 
-![Live airspace](docs/screenshots/04-flights.png)
-![Orbital screen](docs/screenshots/05-satellites.png)
-![The Moon above the Pacific at orbital scale](docs/screenshots/09-celestial.png)
+A 0.25° heatmap from the current GFS run, shaded from deep blue to red, with
+the reading under every city. The temperature layer takes the terrain basemap
+so the field reads against neutral ground.
 
-## Data — free public sources
+### Rain
 
-| Data | Source | License / terms |
-| --- | --- | --- |
-| Temperature, humidity, pressure, wind, point forecasts | [Open-Meteo](https://open-meteo.com/) | CC BY 4.0; free non-commercial API |
-| Base Earth day/night/cloud imagery | [Solar System Scope](https://www.solarsystemscope.com/textures/) | CC BY 4.0, based on NASA data |
-| Sentinel-2 cloudless, terrain and OSM raster | [EOX::Maps](https://maps.eox.at/) | EOX asks for attribution and a link back; data © OpenStreetMap contributors |
-| High-zoom street and aerial tiles | [Esri World Street Map / World Imagery](https://www.arcgis.com/home/item.html?id=3b93337983e9436f8db950e38a8629af) | Esri basemap terms + attribution; confirm terms for your distribution |
-| Live aircraft (local) | [adsb.lol](https://adsb.lol/) | Free community ADS-B API; attribution |
-| World aircraft snapshot | [OpenSky Network](https://opensky-network.org/) | Non-commercial; attribution |
-| Satellite TLEs | [CelesTrak](https://celestrak.org/) | Free GP data; attribution |
-| Cyclones | [NASA EONET](https://eonet.gsfc.nasa.gov/) and [NOAA NHC](https://www.nhc.noaa.gov/) | Public / US Government |
-| Cities, countries, borders | [Natural Earth](https://www.naturalearthdata.com/) | Public domain |
-| Fonts | Manrope, Space Grotesk | SIL OFL 1.1 |
-| Icons | [Lucide](https://lucide.dev/) | ISC |
+![Rain filter over New Delhi](docs/screenshots/rain.png)
 
-Full credits and license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-and in the app's **Settings → Data sources** screen.
+Observed rainfall from geostationary satellite cloud fields and, with the
+rain-source toggle, the model's precipitation rate. The legend is in mm/h, so
+a shower reads the same on the map as in the panel.
 
-The app stores only settings and a tile cache on the console (`/data/nimbus`).
-There is no account, analytics or telemetry. Coordinates leave the console only
-when a forecast, flight scan or tile is requested from the services above.
+### Pressure
 
-## Build — desktop
+![Pressure filter over New Delhi](docs/screenshots/pressure.png)
 
-Requirements: CMake 3.20+, a C++20 compiler, SDL2, OpenGL 3.3, libcurl.
+Mean sea-level pressure with isobars, inline hPa labels that sit on their own
+line, and H/L centres with values. Contour spacing follows the zoom: wider
+from orbit, tighter at city scale.
 
-```bash
-# macOS
-brew install cmake sdl2
-cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build -j8
-./build/nimbus
-```
+### Wind
 
-```bash
-# Ubuntu / Debian
-sudo apt install cmake libsdl2-dev libcurl4-openssl-dev libgl1-mesa-dev
-cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build -j"$(nproc)"
-./build/nimbus
-```
+![Wind filter over New Delhi](docs/screenshots/wind.png)
 
-The first run opens the home-location picker. Assets are committed; the only
-optional step is regenerating them:
+Animated streamlines over the temperature field, with direction and speed
+under each city. Press Square to toggle the streamlines on any filter.
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python tools/fetch_assets.py --force
-```
+## Screensaver
 
-Headless screenshots used in this README:
+![Screensaver widget over India](docs/screenshots/screensaver.png)
 
-```bash
-./build/nimbus --screenshot out.png --width 1920 --height 1080 \
-  --style satellite --lat 40.7 --lon -74 --alt 12000 --layer temp \
-  --utc 2026-11-22T16:00:00 --wait 8
-```
+Press Circle once to hide the interface, twice to enter the screensaver. The
+scene is captured behind a frosted-glass card that carries:
 
-### Tests
+- city, local time, date, and the observation time so stale data is never
+  hidden;
+- an animated day/night condition icon;
+- temperature, condition, feels-like and wind with a direction arrow;
+- the next six hours and the next three days, with precipitation chance;
+- a slow drift to protect the panel from burn-in.
 
-```bash
-cmake --build build --target nimbus_tests -j8
-./build/nimbus_tests
-```
+Any input dismisses it, and the press that dismisses it is swallowed so the
+panel does not immediately return.
 
-## Build — PlayStation 5
+## Data
 
-Nimbus is a **native PS5 title** (`eboot.bin` + `sce_sys/param.json`), not an ELF
-payload. It renders through the OpenGL 4.6 stack from
-[ps5-opengl](https://github.com/blackbearreloaded/ps5-opengl) and is packaged by
-the [ps5-native-app-boilerplate](https://github.com/blackbearreloaded/ps5-native-app-boilerplate).
+| Layer | Source |
+|---|---|
+| Forecast fields (temperature, pressure, wind, rain) | NOAA GFS via UCAR THREDDS |
+| Point forecasts and station temperatures | Open-Meteo |
+| Satellite imagery, terrain, streets | Esri, EOX, © OpenStreetMap contributors |
+| Live aircraft | adsb.lol, OpenSky Network |
+| Orbital elements | CelesTrak |
+| Tropical systems | NASA EONET, NOAA NHC |
+| Cities, borders, rivers | Natural Earth |
 
-See [BUILD-PS5.md](BUILD-PS5.md) and [ps5/build_ps5.sh](ps5/build_ps5.sh).
-The included GitHub Actions workflow builds the title folder on Ubuntu and
-uploads it as a build artifact. The release zip is attached manually so its
-SHA-256 stays stable for the catalog.
+Full attribution and licences are in the app under **Settings → Credits**.
 
-> The PS5 build targets an already-configured homebrew environment. It is not
-> affiliated with, endorsed by, or supported by Sony Interactive Entertainment.
+## Requirements
 
-## Store submission
+A PlayStation 5 running homebrew, and a network connection for live data. The
+app is a native title (`PPSA99060`), not a web wrapper. Settings, the tile
+cache and forecast caches stay on the console; there is no account, no
+analytics and no telemetry.
 
-The catalog record and a step-by-step submission checklist are in
-[SUBMISSION.md](SUBMISSION.md) and [catalog/PPSA42716.json](catalog/PPSA42716.json).
-ProsperoStore accepts only native titles whose artifact is a `.zip` of the title
-folder, published as a GitHub release asset, with a pinned SHA-256 and a 512×512
-icon.
+## Building
 
-## Architecture
+See [BUILD-PS5.md](BUILD-PS5.md) for the toolchain, or download the latest
+release from the releases page.
 
-```
-src/
-  app/            App state machine, screens, camera, settings, astro
-  data/           JSON, HTTP workers, weather, flights, satellites, cyclones
-  gfx/            OpenGL: globe, streamed tiles, sky, font atlas, UI, post
-  platform/       SDL2 desktop + EGL/DualSense PS5
-  ui/             Generated Lucide icon map
-third_party/      stb, SGP4/SDP4 (public domain)
-tools/            asset preparation and icon generation
-ps5/              native title packaging script
-sce_sys/          PS5 title metadata and launcher art
-```
+## Licence
 
-Highlights of the implementation:
-
-- **Streamed single-LOD tile selection** from the actual screen footprint, with
-  Esri detail tiles above zoom 14 and EOX Sentinel-2/OSM below.
-- **Analytic camera raycasts** for tile coverage (no fragile matrix inversion in
-  floating-point depth space).
-- **Real solar and lunar ephemerides**; the terminator, city lights, stars and
-  celestial directions all come from the same UTC clock.
-- **Threaded libcurl / libSceHttp transport** with duplicate suppression,
-  priority scheduling, disk cache and stale-cache fallback.
-- **SGP4/SDP4** propagation and pass prediction running on the console.
-- **Custom font atlas and SDF UI** in a single batched OpenGL pipeline, designed
-  for a television and a controller.
-
-## Known limitations
-
-- City imagery depends on public tile services. EOX and Esri may rate-limit; the
-  app caches aggressively and falls back to cached data.
-- Esri basemap usage is suitable for a free non-commercial community app with
-  attribution; re-check Esri's terms if you redistribute or sell the app.
-- PS5 display mode is 1080p/60 in this release (the renderer supports higher
-  internal resolution through the quality setting). The native title folder
-  builds successfully with the pinned toolchain; it has not yet been launched
-  on retail hardware.
-- Surface views are intentionally north-up; the orbital view carries the sky,
-  stars and celestial bodies.
-- TLE snapshots are refreshed with releases. Live TLE refresh is on the roadmap.
-
-## License
-
-Nimbus' own source is **GPL-3.0-or-later**. Third-party components keep their own
-licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The launcher backgrounds are generated by `tools/make_shell_art.py`; the
-selection audio is GPL-3.0-or-later audio from the native-app boilerplate. The
-Nimbus icon is original.
+GPL-3.0-or-later. EarthRitu is designed, engineered and tested by
+MasterShivnath007.

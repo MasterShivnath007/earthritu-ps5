@@ -1,16 +1,16 @@
-# Submitting Nimbus to ProsperoStore
+# Submitting EarthRitu to ProsperoStore
 
 ProsperoStore lists **native PS5 homebrew titles** whose artifacts are published
 as GitHub release assets. This page is the release and submission checklist for
-Nimbus.
+EarthRitu.
 
 Title ID: **PPSA42716** (checked against the catalog's JSON feed; unused at the
-time of writing). Name: **Nimbus** (no catalog name collision).
+time of writing). Name: **EarthRitu** (no catalog name collision).
 
 ## Status — 2026-11-23
 
-- Repository: <https://github.com/MasterShivnath007/nimbus-ps5>
-- Release: <https://github.com/MasterShivnath007/nimbus-ps5/releases/tag/01.000.000>
+- Repository: <https://github.com/MasterShivnath007/earthritu-ps5>
+- Release: <https://github.com/MasterShivnath007/earthritu-ps5/releases/tag/01.000.000>
 - Artifact SHA-256: `97159d16b6a5e8546b6b1ac0a4f1339002117909c4c3f114fd8d669dd66fb8cc`
 - Catalog record: filled in `catalog/PPSA42716.json`; the PR is **not open yet**.
   It passes the catalog's offline `check` and online `verify PPSA42716` (asset
@@ -23,7 +23,7 @@ time of writing). Name: **Nimbus** (no catalog name collision).
 Create a public GitHub repository from this source tree, for example:
 
 ```bash
-gh repo create MasterShivnath007/nimbus-ps5 --public --source=. --remote=origin --push
+gh repo create MasterShivnath007/earthritu-ps5 --public --source=. --remote=origin --push
 ```
 
 The catalog requires:
@@ -63,7 +63,7 @@ shasum -a 256 out/PPSA42716-01.000.000.zip
 gh release create 01.000.000 \
   out/PPSA42716-01.000.000.zip \
   out/PPSA42716-01.000.000.zip.sha256 \
-  --title "Nimbus 01.000.000" \
+  --title "EarthRitu 01.000.000" \
   --notes "First release. Live Earth, weather layers, flights, satellites."
 ```
 
@@ -92,17 +92,17 @@ release. It contains:
 ```json
 {
   "titleid": "PPSA42716",
-  "name": "Nimbus",
+  "name": "EarthRitu",
   "kind": "app",
   "category": "utilities",
   "description": "A live 3D Earth for PS5: real-time weather layers, city-level zoom, flights and satellites, piloted with the DualSense.",
   "license": "GPL-3.0",
   "author": "MasterShivnath007",
   "version": "01.000.000",
-  "source_repo": "https://github.com/MasterShivnath007/nimbus-ps5",
-  "artifact_url": "https://github.com/MasterShivnath007/nimbus-ps5/releases/download/01.000.000/PPSA42716-01.000.000.zip",
+  "source_repo": "https://github.com/MasterShivnath007/earthritu-ps5",
+  "artifact_url": "https://github.com/MasterShivnath007/earthritu-ps5/releases/download/01.000.000/PPSA42716-01.000.000.zip",
   "sha256": "<64 lowercase hex characters>",
-  "icon_url": "https://raw.githubusercontent.com/MasterShivnath007/nimbus-ps5/01.000.000/sce_sys/icon0.png"
+  "icon_url": "https://raw.githubusercontent.com/MasterShivnath007/earthritu-ps5/01.000.000/sce_sys/icon0.png"
 }
 ```
 
@@ -119,7 +119,7 @@ owns the source repository**. The automated `Validate submission` check verifies
 the digest, release, icon and metadata. A maintainer reviews the following:
 
 - **Publisher** — the repository owner is the submitter.
-- **Provenance** — Nimbus' source is in the repository; the build instructions
+- **Provenance** — EarthRitu' source is in the repository; the build instructions
   are public and pinned to the native-app boilerplate and ps5-opengl release.
 - **Distinct app** — a live Earth with weather, flights, satellites and a
   controller-first screensaver; not a fork or reskin of an existing listing.

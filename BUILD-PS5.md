@@ -1,6 +1,6 @@
-# Building Nimbus for PlayStation 5
+# Building EarthRitu for PlayStation 5
 
-Nimbus is a **native PS5 title**, not an ELF payload. The build produces:
+EarthRitu is a **native PS5 title**, not an ELF payload. The build produces:
 
 ```
 PPSA42716/
@@ -59,7 +59,7 @@ tar -xzf /opt/ps5-opengl/sdk.tar.gz -C /opt/ps5-opengl
 
 The SDK's `sdk/` directory is passed to the build as `PS5_OPENGL_PREFIX`.
 
-## 3. Build Nimbus
+## 3. Build EarthRitu
 
 ```bash
 PS5_NATIVE_APP_TEMPLATE=/opt/ps5-native-app-boilerplate \
@@ -74,7 +74,7 @@ linker layout and runtime shim) unless `PS5_OPENGL_SOURCE` points at a checkout,
 then:
 
 1. copies the tested boilerplate skeleton into `.ps5build/PPSA42716`;
-2. overlays Nimbus' sources, assets and `sce_sys`;
+2. overlays EarthRitu' sources, assets and `sce_sys`;
 3. installs the OpenGL headers, `app_heap.c`, `runtime_shims.c`, linker script
    and symbol map from the tagged ps5-opengl source;
 4. applies the 256 MiB heap, allocator wraps and linker layout used by
@@ -91,7 +91,7 @@ The output is reproducible from the pinned boilerplate commit and SDK release.
 The artifact is a folder zip for **ShadowMountPlus** or a similar native-title
 loader. Unzip it so that `PPSA42716/` sits at the target path (for example
 `/data/homebrew/PPSA42716`), then register/relaunch the title. The console needs
-an already-configured homebrew environment; Nimbus does not provide enablement.
+an already-configured homebrew environment; EarthRitu does not provide enablement.
 
 For a quick loop, the boilerplate's FTP deployment can be used from Linux:
 
