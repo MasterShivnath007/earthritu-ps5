@@ -557,11 +557,12 @@ void App::draw_help_modal() {
     const float h = ui_.virtual_height();
     ui_.rect({0, 0, w, h}, hex(0x020A14, 0.66f));
     ui_.gradient_rect({0, 0, w, h}, hex(0x0A2C4A, 0.16f), hex(0x01050A, 0.50f));
+    const bool credits = modal_ == ModalCredits;
     const float panel_w = std::min(w - 96.0f, 1360.0f);
-    const float panel_h = std::min(h - 96.0f, 820.0f);
+    // The controller map has seven rows per column; the credits list has ten.
+    const float panel_h = std::min(h - 96.0f, credits ? 820.0f : 700.0f);
     const Rect panel((w - panel_w) * 0.5f, (h - panel_h) * 0.5f, panel_w, panel_h);
     ui_.panel(panel, 24, hex(0x071A2E, 0.70f), hex(0x6FD8FF, 0.20f));
-    const bool credits = modal_ == ModalCredits;
 
     ui_.text(style(ui_.font_semibold(), 10.0f, kAccent), credits ? "TRANSPARENCY" : "DUALSENSE",
              panel.x + 42, panel.y + 30);
@@ -581,57 +582,78 @@ void App::draw_help_modal() {
     float y2 = panel.y + 142.0f;
     if (!credits) {
         struct Row { const char *glyph; const char *label; };
-        // Every line here is checked against the input handler in App::update:
-        // stick = orbit/pan, R2/L2 = zoom, Cross = fly to the reticle city,
-        // Circle = hide the interface, Triangle = search, Square = wind,
-        // Left/Right = basemap, L3 + right stick = scrub, R3 = surprise,
-        // Touchpad = home, Options = this panel.
+        // Every line here is checked against the input handlers in
+        // handle_global / handle_globe.  Only real controls belong here: the
+        // data attributions and the screensaver/satellite notes live in
+        // Credits, not in the controller map.
         const Row rows1[] = {
-            {"lstick", "Left stick - orbit and pan the map"},
-            {"r2", "R2 - zoom in"},
-            {"cross", "Cross - fly to the city under the reticle"},
-            {"circle", "Circle - hide or show the interface"},
-            {"l1", "L1 / R1 - Earth, Flights, Satellites"},
-            {"square", "Square - wind streamlines on or off"},
-            {"dpad", "D-pad left / right - cycle the basemap"},
-            {"l3", "L3 + right stick - scrub the forecast"},
-            {"r3", "R3 - surprise destination"},
-            {"options", "Options - open this control room"},
+            {"lstick", "Left stick — pan the globe"},
+            {"rstick", "Right stick — pan (faster)"},
+            {"r2", "R2 — zoom in"},
+            {"l2", "L2 — zoom out"},
+            {"cross", "Cross — fly to the city under the reticle"},
+            {"circle", "Circle — hide the interface; twice for screensaver"},
+            {"square", "Square — wind streamlines on or off"},
         };
         const Row rows2[] = {
-            {"dpad", "D-pad - move focus, or the layer rail"},
-            {"touchpad", "Touchpad - return home"},
-            {"triangle", "Triangle - search for a place"},
-            {"l2", "L2 - zoom out"},
-            {"rstick", "Right stick - pan a zoomed-in view"},
-            {"satellite", "Satellites: L/R filters, Triangle orbits"},
-            {"moon", "Screensaver: leave the controller alone"},
-            {"search", "Location search supports the keyboard"},
-            {"info", "Data: Open-Meteo, EOX, OSM, Celestrak, adsb.lol"},
+            {"dpad", "D-pad up/down — layer rail; left/right — basemap"},
+            {"l1", "L1 / R1 — satellite or model rain (rain layer)"},
+            {"l3", "L3 + right stick — scrub the forecast"},
+            {"r3", "R3 — surprise destination"},
+            {"triangle", "Triangle — search for a place"},
+            {"touchpad", "Touchpad — return home"},
+            {"options", "Options — open Settings"},
         };
         auto draw_key = [&](const char *glyph, float x, float y) {
             const std::string key = glyph;
+            // Every key is centred on the same 44 px slot, so pills, face
+            // buttons and stick clicks all line up down the column.
+            const float slot = 44.0f;
+            const float cx = x + slot * 0.5f;
             if (key == "l3" || key == "r3") {
-                // Stick clicks: a circle, not the wide pill used for face keys.
-                ui_.rounded_rect({x, y, 26.0f, 26.0f}, 13.0f, hex(0xFFFFFF, 0.10f));
+                // Stick clicks: a circle with the label centred inside.
+                ui_.circle(cx, y + 13.0f, 13.0f, hex(0xFFFFFF, 0.10f));
+                ui_.ring(cx, y + 13.0f, 13.0f, 1.0f, hex(0xFFFFFF, 0.22f));
                 ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1),
-                         key == "l3" ? "L3" : "R3", x, y + 4.5f);
+                         key == "l3" ? "L3" : "R3", cx, y + 8.5f);
                 return;
             }
             if (key == "lstick" || key == "rstick") {
-                ui_.circle(x + 16, y + 13, 15, hex(0xFFFFFF, 0.07f));
-                ui_.ring(x + 16, y + 13, 15, 1.0f, hex(0xFFFFFF, 0.18f));
-                ui_.ring(x + 16, y + 13, 6.0f, 1.2f, kAccent);
-                ui_.circle(x + 16, y + 13, 2.0f, kAccent);
+                ui_.circle(cx, y + 13, 15, hex(0xFFFFFF, 0.07f));
+                ui_.ring(cx, y + 13, 15, 1.0f, hex(0xFFFFFF, 0.18f));
+                ui_.ring(cx, y + 13, 6.0f, 1.2f, kAccent);
+                ui_.circle(cx, y + 13, 2.0f, kAccent);
                 return;
             }
             if (key == "plane" || key == "satellite" || key == "moon" || key == "clock" ||
                 key == "search" || key == "info") {
-                ui_.circle(x + 16, y + 13, 15, hex(0xFFFFFF, 0.07f));
-                ui_.ring(x + 16, y + 13, 15, 1.0f, hex(0xFFFFFF, 0.18f));
-                ui_.icon(key.c_str(), x + 16, y + 13, 17, kAccent);
+                ui_.circle(cx, y + 13, 15, hex(0xFFFFFF, 0.07f));
+                ui_.ring(cx, y + 13, 15, 1.0f, hex(0xFFFFFF, 0.18f));
+                ui_.icon(key.c_str(), cx, y + 13, 17, kAccent);
+            } else if (key == "cross" || key == "circle" || key == "square" ||
+                       key == "triangle") {
+                // Face keys keep their drawn glyph, centred on the slot.
+                draw_prompt(cx - 14.0f, y - 1, glyph, "");
             } else {
-                draw_prompt(x, y - 1, glyph, "");
+                // Triggers, D-pad and Options: one pill centred on the slot.
+                const float key_width = key == "touchpad" ? 82.0f : 44.0f;
+                const Rect pill(cx - key_width * 0.5f, y + 0.0f, key_width, 26.0f);
+                ui_.rounded_rect(pill, 13.0f, hex(0xFFFFFF, 0.10f));
+                if (key == "dpad") {
+                    ui_.rounded_rect({cx - 11, y + 8, 22, 10}, 3, hex(0xFFFFFF, 0.30f));
+                    ui_.rounded_rect({cx - 5, y + 2, 10, 22}, 3, hex(0xFFFFFF, 0.30f));
+                    ui_.circle(cx, y + 13, 3.0f, hex(0xFFFFFF, 0.75f));
+                } else if (key == "options") {
+                    for (int i = 0; i < 3; ++i)
+                        ui_.rounded_rect({cx - 11, y + 7 + i * 5.5f, 22, 2.2f}, 1.1f,
+                                         hex(0xEAF4FB, 0.92f));
+                } else {
+                    std::string text = key;
+                    for (auto &c : text)
+                        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                    ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1), text,
+                             cx, y + 8.5f);
+                }
             }
         };
         auto draw_rows = [&](const Row *rows, int count, float x, float &y) {
@@ -642,12 +664,12 @@ void App::draw_help_modal() {
                 y += 48;
             }
         };
-        draw_rows(rows1, 10, col1, y1);
-        draw_rows(rows2, 10, col2, y2);
+        draw_rows(rows1, 7, col1, y1);
+        draw_rows(rows2, 7, col2, y2);
         ui_.rounded_rect({panel.x + 42, panel.y + panel.h - 84, panel_w - 84, 1}, 0.5f,
                          hex(0xFFFFFF, 0.07f));
         ui_.text(style(ui_.font_ui(), 11.0f, hex(0x8FB8CC, 0.8f), 0),
-                 "Tip: click a city label with the mouse. On the surface the right stick rotates the map heading.",
+                 "Tip: click a city label with the mouse. Hold L3 and move the right stick to scrub the forecast.",
                  panel.x + 42, panel.y + panel.h - 64);
     } else {
         const char *lines1[] = {

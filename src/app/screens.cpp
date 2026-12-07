@@ -1764,6 +1764,10 @@ void App::draw_city_labels() {
 
 void App::draw_center_reticle() {
     diag::ProfileScope scope("center_reticle");
+    // Flush first: the reticle owns its own command with the white texture, so
+    // no earlier label/plate batch can leave a bound texture that turns the
+    // SDF quads into an opaque black square (seen intermittently on console).
+    ui_.flush();
     const float cx = ui_.virtual_width() * 0.5f;
     const float cy = ui_.virtual_height() * 0.5f;
     const Color color = camera_.flying ? kWarm : kAccent;
@@ -1841,13 +1845,16 @@ void App::draw_globe_hud() {
     label_rects_.push_back({0, 0, w, 120});
 
     draw_city_labels();
-    draw_center_reticle();
     draw_map_style_pill();
     draw_layer_rail();
     draw_temperature_legend();
     draw_rain_legend();
     draw_pressure_legend();
     draw_pressure_overlay();
+    // The reticle goes last and starts a fresh batch: it must never be covered
+    // by a label plate, and a stale texture binding from the previous batch
+    // (which showed up as a black square behind the ring) cannot reach it.
+    draw_center_reticle();
     draw_scale_bar();
     draw_attribution();
     if (modal_ != ModalNone) return;
@@ -1983,7 +1990,7 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
         key_style.max_width = pill.w;
         std::string text = key;
         for (auto &c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        ui_.text(key_style, text, pill.x, pill.y + 4.5f);
+        ui_.text(key_style, text, pill.x + pill.w * 0.5f, pill.y + 4.5f);
         label_x = x + key_width + 12.0f;
     }
     ui_.text(style(ui_.font_medium(), 13.5f, hex(0xE6F0F7, 0.95f)), label, label_x, y + 2);
