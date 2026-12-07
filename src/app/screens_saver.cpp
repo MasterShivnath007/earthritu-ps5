@@ -11,6 +11,8 @@
 #include <string>
 
 #include "app/app.hpp"
+
+#include "diag/trace.hpp"
 #include "app/timeutil.hpp"
 #include "app/units.hpp"
 #include "data/weather.hpp"
@@ -93,7 +95,10 @@ void App::prefetch_saver_data() {
 }
 
 bool App::map_temperature(double lat, double lon, float &celsius) const {
-    // Same sample the temperature pills and the heatmap's coarse pass read.
+    // A station temperature from the batched Open-Meteo request wins: it is
+    // evaluated at the city's elevation, which is what the number has to match.
+    if (hub_.city_temperature(lat, lon, celsius)) return true;
+    // Otherwise the model field, interpolated.
     const WeatherGrid &grid = hub_.grid();
     if (!grid.valid || !grid.covers(lat, lon)) return false;
     const float value = grid.sample(lat, lon, grid.temperature);
@@ -158,16 +163,12 @@ void App::build_saver_panel(double now) {
     panel.condition = weather_condition(point.weather_code);
     panel.feels = "Feels like " +
                   temperature_string(point.apparent + temp_delta, settings_.celsius);
-    double map_speed = 0.0, map_from = 0.0;
-    if (map_wind(settings_.home_lat, settings_.home_lon, map_speed, map_from)) {
-        panel.wind_dir = compass_point(map_from);
-        panel.wind_speed = wind_string(map_speed, unit);
-        panel.wind_from_deg = map_from;
-    } else {
-        panel.wind_dir = compass_point(point.wind_direction);
-        panel.wind_speed = wind_string(point.wind_speed, unit);
-        panel.wind_from_deg = point.wind_direction;
-    }
+    // Station wind, like the temperature: the model grid at 15 degrees read
+    // 9 km/h where Open-Meteo measured 17 km/h at the same city.  The map
+    // streamlines remain the model field; the panel quotes the station.
+    panel.wind_dir = compass_point(point.wind_direction);
+    panel.wind_speed = wind_string(point.wind_speed, unit);
+    panel.wind_from_deg = point.wind_direction;
 
     // Age from the observation itself: a cache hit can be hours old while the
     // payload only just arrived, and a savers panel must not pretend otherwise.

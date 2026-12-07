@@ -610,12 +610,16 @@ void App::draw_help_modal() {
             // buttons and stick clicks all line up down the column.
             const float slot = 44.0f;
             const float cx = x + slot * 0.5f;
+            const float key_text_h = ui_.text_height(ui_.font_semibold(), 10.5f);
+            auto centered_key_text = [&](const std::string &text) {
+                ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1), text, cx,
+                         y + 13.0f - key_text_h * 0.5f);
+            };
             if (key == "l3" || key == "r3") {
                 // Stick clicks: a circle with the label centred inside.
                 ui_.circle(cx, y + 13.0f, 13.0f, hex(0xFFFFFF, 0.10f));
                 ui_.ring(cx, y + 13.0f, 13.0f, 1.0f, hex(0xFFFFFF, 0.22f));
-                ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1),
-                         key == "l3" ? "L3" : "R3", cx, y + 8.5f);
+                centered_key_text(key == "l3" ? "L3" : "R3");
                 return;
             }
             if (key == "lstick" || key == "rstick") {
@@ -634,16 +638,18 @@ void App::draw_help_modal() {
                        key == "triangle") {
                 // Face keys keep their drawn glyph, centred on the slot.
                 draw_prompt(cx - 14.0f, y - 1, glyph, "");
+            } else if (key == "dpad") {
+                // The D-pad is drawn as the key itself; a pill behind it made a
+                // wide oval that does not match the console's round D-pad.
+                ui_.rounded_rect({cx - 11, y + 8, 22, 10}, 3, hex(0xFFFFFF, 0.30f));
+                ui_.rounded_rect({cx - 5, y + 2, 10, 22}, 3, hex(0xFFFFFF, 0.30f));
+                ui_.circle(cx, y + 13, 3.0f, hex(0xFFFFFF, 0.75f));
             } else {
-                // Triggers, D-pad and Options: one pill centred on the slot.
+                // Triggers, Touchpad and Options: one pill centred on the slot.
                 const float key_width = key == "touchpad" ? 82.0f : 44.0f;
                 const Rect pill(cx - key_width * 0.5f, y + 0.0f, key_width, 26.0f);
                 ui_.rounded_rect(pill, 13.0f, hex(0xFFFFFF, 0.10f));
-                if (key == "dpad") {
-                    ui_.rounded_rect({cx - 11, y + 8, 22, 10}, 3, hex(0xFFFFFF, 0.30f));
-                    ui_.rounded_rect({cx - 5, y + 2, 10, 22}, 3, hex(0xFFFFFF, 0.30f));
-                    ui_.circle(cx, y + 13, 3.0f, hex(0xFFFFFF, 0.75f));
-                } else if (key == "options") {
+                if (key == "options") {
                     for (int i = 0; i < 3; ++i)
                         ui_.rounded_rect({cx - 11, y + 7 + i * 5.5f, 22, 2.2f}, 1.1f,
                                          hex(0xEAF4FB, 0.92f));
@@ -651,8 +657,7 @@ void App::draw_help_modal() {
                     std::string text = key;
                     for (auto &c : text)
                         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-                    ui_.text(style(ui_.font_semibold(), 10.5f, hex(0xEAF4FB, 0.95f), 1), text,
-                             cx, y + 8.5f);
+                    centered_key_text(text);
                 }
             }
         };

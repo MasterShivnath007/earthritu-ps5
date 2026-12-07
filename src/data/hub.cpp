@@ -270,6 +270,10 @@ bool DataHub::init(const std::string &asset_dir, const std::string &data_dir,
         net_.set_pack_root(root + "/tilepack");
     }
     load_satellites(asset_dir);
+    // Let the first frame draw its labels before asking for station
+    // temperatures: the request then carries the towns actually on screen
+    // instead of the population top-100, which misses hill stations.
+    city_next_ = platform::monotonic_seconds() + 8.0;
     grid_.reset();
     return true;
 }
@@ -635,7 +639,15 @@ void DataHub::request_flights(double lat, double lon, bool world) {
 }
 
 void DataHub::request_weather_now() {
+    // Manual refresh: start the whole chain now and bypass the caches for the
+    // next three minutes (bounded so a failure cannot turn it into a hot loop).
     weather_next_ = 0;
+    gfs_next_ = 0;
+    point_next_ = 0;
+    // City targets are empty during the boot-time call; leave the deliberate
+    // eight second wait so the first request carries the drawn labels.
+    if (!city_targets_.empty()) city_next_ = platform::monotonic_seconds();
+    weather_force_until_ = platform::monotonic_seconds() + 180.0;
 }
 
 void DataHub::request_cyclones_now() {
@@ -672,7 +684,7 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         request.priority = 84;
         request.url = std::string(kGfsBase) + ".das";
         request.cache_key = "gfs/das.txt";
-        request.max_cache_age = 3600.0;
+        request.max_cache_age = now < weather_force_until_ ? 0.0 : 3600.0;
         request.max_bytes = 1024 * 1024;
         if (net_.enqueue(std::move(request))) {
             ++gfs_inflight_;
@@ -691,8 +703,9 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         }
     }
 
-    const bool stale = !grid_.valid || now - weather_fetched_at_ > 3600.0;
-    if (weather_wanted_ && weather_inflight_ == 0 && gfs_inflight_ == 0 &&
+    const bool forced = now < weather_force_until_;
+    const bool stale = !grid_.valid || now - weather_fetched_at_ > 3600.0 || forced;
+    if ((weather_wanted_ || forced) && weather_inflight_ == 0 && gfs_inflight_ == 0 &&
         met_inflight_ == 0 && gfs_stage_ == 0 && now >= weather_next_ && stale) {
         // GFS first: one request covers the planet at one degree.  The point
         // based sources are the fallback when the THREDDS host is unreachable
@@ -725,11 +738,56 @@ void DataHub::schedule(double now, int screen, bool online, gfx::EarthRenderer &
         request.url = url;
         request.cache_key = "weather/point_" + std::to_string(static_cast<int>(point_lat_ * 10.0)) +
                             "_" + std::to_string(static_cast<int>(point_lon_ * 10.0)) + ".json";
-        request.max_cache_age = 900.0;
+        request.max_cache_age = platform::monotonic_seconds() < weather_force_until_ ? 0.0 : 900.0;
         request.priority = 90;
         if (net_.enqueue(std::move(request))) {
             ++point_inflight_;
             status_.point_loading = true;
+        }
+    }
+
+    // Station temperatures for the cities on the map.  The model grid is far
+    // too coarse for hill stations (a 15 degree cell put Shimla at 15 C when
+    // the city is 10 C), so the visible labels get one batched Open-Meteo
+    // request, which is evaluated at the station elevation.  One request per
+    // fifteen minutes for at most 80 coordinates.
+    if (city_inflight_ == 0 && now >= city_next_) {
+        city_next_ = now + 900.0;
+        const float half_lat = static_cast<float>(std::max(2.0, camera.height / 90000.0));
+        const float half_lon = half_lat * 1.9f;
+        std::vector<std::pair<float, float>> targets = city_targets_;
+        if (targets.empty()) {
+            const auto cities =
+                places_.label_cities(camera.lat, camera.lon, half_lat, half_lon, 100, 100000);
+            for (const City *city : cities) targets.push_back({city->lat, city->lon});
+        }
+        if (targets.size() > 110) targets.resize(110);
+        if (targets.size() >= 2) {
+            std::string url = "https://api.open-meteo.com/v1/forecast?latitude=";
+            std::string lons = "&longitude=";
+            city_query_.clear();
+            char buf[48];
+            for (size_t i = 0; i < targets.size(); ++i) {
+                if (i) {
+                    url += ",";
+                    lons += ",";
+                }
+                std::snprintf(buf, sizeof(buf), "%.4f", targets[i].first);
+                url += buf;
+                std::snprintf(buf, sizeof(buf), "%.4f", targets[i].second);
+                lons += buf;
+                city_query_.push_back(targets[i]);
+            }
+            url += lons + "&current=temperature_2m&timezone=UTC";
+            FetchRequest request;
+            request.kind = FetchKind::CityTemps;
+            request.priority = 80;
+            request.url = url;
+            request.max_bytes = 1024 * 1024;
+            if (net_.enqueue(std::move(request)))
+                ++city_inflight_;
+            else
+                city_query_.clear();
         }
     }
 
@@ -838,6 +896,9 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
             case FetchKind::VersionCheck:
                 handle_version_check(result);
                 break;
+            case FetchKind::CityTemps:
+                handle_city_temps(result);
+                break;
             case FetchKind::GisCloud:
                 if (gis_inflight_ > 0) --gis_inflight_;
                 if (result.ok && !result.pixels.empty()) {
@@ -945,6 +1006,82 @@ void DataHub::search_places(const std::string &query) {
     std::fprintf(stderr, "[geocode] query=%s queued=%d online=%d\n", q.c_str(),
                  static_cast<int>(queued), static_cast<int>(net_.online()));
     if (!queued) search_loading_ = false;
+}
+
+void DataHub::set_city_targets(const std::vector<std::pair<float, float>> &targets) {
+    if (targets.size() == city_targets_.size()) {
+        bool same = true;
+        for (size_t i = 0; i < targets.size(); ++i) {
+            if (city_targets_[i].first != targets[i].first ||
+                city_targets_[i].second != targets[i].second) {
+                same = false;
+                break;
+            }
+        }
+        if (same) return;
+    }
+    const bool had_targets = !city_targets_.empty();
+    city_targets_ = targets;
+    // Later changes (panning to a new city set) should reach the network
+    // without waiting for the fifteen minute tick, at most every two minutes.
+    // The very first set is the one the initial request already waits for, so
+    // it must not force a second, duplicate request.
+    const double now = platform::monotonic_seconds();
+    if (had_targets && now - city_targets_changed_ > 120.0) {
+        city_targets_changed_ = now;
+        city_next_ = now;
+    }
+}
+
+bool DataHub::city_temperature(double lat, double lon, float &celsius) const {
+    const double now = platform::monotonic_seconds();
+    const CityTemperature *best = nullptr;
+    double best_d = 0.02;   // ~2 km: keep neighbouring towns from winning
+    for (const CityTemperature &city : city_temps_) {
+        if (now - city.updated > 10800.0) continue;
+        const double d =
+            std::max(std::fabs(city.lat - lat), std::fabs(wrap_longitude(city.lon - lon)));
+        if (d < best_d) {
+            best_d = d;
+            best = &city;
+        }
+    }
+    if (!best) return false;
+    celsius = best->celsius;
+    return true;
+}
+
+void DataHub::handle_city_temps(FetchResult &result) {
+    if (city_inflight_ > 0) --city_inflight_;
+    if (!result.ok) return;
+    Json root;
+    std::string error;
+    if (!parse_json(std::string_view(reinterpret_cast<char *>(result.body.data()),
+                                     result.body.size()),
+                    root, error))
+        return;
+    const double now = platform::monotonic_seconds();
+    city_temps_.clear();
+    auto take = [&](const Json &entry, size_t index) {
+        if (index >= city_query_.size()) return;
+        const Json *current = entry.find("current");
+        if (!current) return;
+        const Json *value = current->find("temperature_2m");
+        if (!value || !value->is_number()) return;
+        CityTemperature city;
+        city.lat = city_query_[index].first;
+        city.lon = city_query_[index].second;
+        city.celsius = static_cast<float>(value->as_number());
+        city.updated = now;
+        if (std::isfinite(city.celsius)) city_temps_.push_back(city);
+    };
+    if (root.is_array()) {
+        for (size_t i = 0; i < root.size(); ++i) take(root[i], i);
+    } else {
+        take(root, 0);
+    }
+    diag::eventf("city temps: %zu stations for %zu queries", city_temps_.size(),
+                 city_query_.size());
 }
 
 void DataHub::handle_geocode(FetchResult &result) {
@@ -1187,8 +1324,45 @@ void DataHub::handle_gfs_das(FetchResult &result) {
     } else {
         gfs_cloud_index_ = gfs_index_;
     }
+    // Start the high-resolution temperature and pressure now: they are
+    // independent of the one-degree grid and each is ~11 MB, so serialising
+    // them after the grid made a manual refresh take twice as long.
+    enqueue_global_fields(now);
     gfs_stage_ = 2;
     gfs_next_ = 0.0;  // the field request goes out on the next frame
+}
+
+void DataHub::enqueue_global_fields(double now) {
+    // High-resolution companions, at the model's own 0.25 degrees: 2 m
+    // temperature and mean surface pressure for the heatmaps.  (The cloud layer
+    // still does not use this field - it saturates - see schedule_gis.)
+    if (gfs_temp_inflight_ == 0) {
+        FetchRequest request_temp;
+        request_temp.kind = FetchKind::WeatherGfsTemp;
+        request_temp.priority = 86;
+        request_temp.url = gfs_temp_url();
+        request_temp.cache_key = "gfs/temp_0p25.txt";
+        request_temp.max_cache_age = now < weather_force_until_ ? 0.0 : 1800.0;
+        request_temp.max_bytes = 16 * 1024 * 1024;
+        if (net_.enqueue(std::move(request_temp))) {
+            ++gfs_temp_inflight_;
+            diag::event("gfs temp request");
+        }
+    }
+    if (gfs_pressure_inflight_ != 0) diag::event("gfs pressure request skipped: inflight");
+    if (gfs_pressure_inflight_ == 0) {
+        FetchRequest request_pressure;
+        request_pressure.kind = FetchKind::WeatherGfsPressure;
+        request_pressure.priority = 87;
+        request_pressure.url = gfs_pressure_url();
+        request_pressure.cache_key = "gfs/pressure_0p25.txt";
+        request_pressure.max_cache_age = now < weather_force_until_ ? 0.0 : 1800.0;
+        request_pressure.max_bytes = 16 * 1024 * 1024;
+        if (net_.enqueue(std::move(request_pressure))) {
+            ++gfs_pressure_inflight_;
+            diag::event("gfs pressure request");
+        }
+    }
 }
 
 void DataHub::handle_gfs_field(FetchResult &result) {
@@ -1201,7 +1375,7 @@ void DataHub::handle_gfs_field(FetchResult &result) {
         start_lattice_fetch(now);
         return;
     }
-    std::string text(result.body.begin(), result.body.end());
+    std::string_view text(reinterpret_cast<const char *>(result.body.data()), result.body.size());
     constexpr int rows = 181;
     constexpr int cols = 360;
     std::vector<float> temperature, pressure, precipitation, wind_u, wind_v, cloud;
@@ -1252,40 +1426,9 @@ void DataHub::handle_gfs_field(FetchResult &result) {
             grid_.cloud[row][col] = bilinear(cloud, rows, cols, i0, i1, j0, j1, tx, ty);
         }
     }
-    text.clear();
-    text.shrink_to_fit();
     gfs_stage_ = 0;
     gfs_next_ = now + 900.0;
-    // High-resolution companions, at the model's own 0.25 degrees: 2 m
-    // temperature and mean surface pressure for the heatmaps.  (The cloud layer
-    // still does not use this field - it saturates - see schedule_gis.)
-    if (gfs_temp_inflight_ == 0) {
-        FetchRequest request_temp;
-        request_temp.kind = FetchKind::WeatherGfsTemp;
-        request_temp.priority = 86;
-        request_temp.url = gfs_temp_url();
-        request_temp.cache_key = "gfs/temp_0p25.txt";
-        request_temp.max_cache_age = 1800.0;
-        request_temp.max_bytes = 16 * 1024 * 1024;
-        if (net_.enqueue(std::move(request_temp))) {
-            ++gfs_temp_inflight_;
-            diag::event("gfs temp request");
-        }
-    }
-    if (gfs_pressure_inflight_ != 0) diag::event("gfs pressure request skipped: inflight");
-    if (gfs_pressure_inflight_ == 0) {
-        FetchRequest request_pressure;
-        request_pressure.kind = FetchKind::WeatherGfsPressure;
-        request_pressure.priority = 87;
-        request_pressure.url = gfs_pressure_url();
-        request_pressure.cache_key = "gfs/pressure_0p25.txt";
-        request_pressure.max_cache_age = 1800.0;
-        request_pressure.max_bytes = 16 * 1024 * 1024;
-        if (net_.enqueue(std::move(request_pressure))) {
-            ++gfs_pressure_inflight_;
-            diag::event("gfs pressure request");
-        }
-    }
+    enqueue_global_fields(now);
     finish_grid(now);
     std::fprintf(stderr, "[weather] GFS field applied (t=%d)\n", gfs_index_);
 }

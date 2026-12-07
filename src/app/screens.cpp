@@ -1416,6 +1416,9 @@ void App::draw_city_labels() {
     const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
     const float half_lon = half_lat * 1.9f;
     std::vector<Rect> used;
+    // Coordinates of every place label actually drawn, for the station
+    // temperature request (cities, capitals and state capitals alike).
+    std::vector<std::pair<float, float>> target_coords;
     // When the screensaver is showing labels, reserve the panel + clock/date
     // area so labels never overlap the widget.  The rect is expanded by a
     // margin for a soft visual gap.
@@ -1611,8 +1614,13 @@ void App::draw_city_labels() {
             value = hub_.grid().sample(lat, lon, hub_.grid().pressure);
             if (!std::isfinite(value) || value < 800.0f || value > 1100.0f) return;
         } else {
-            if (!hub_.grid().covers(lat, lon)) return;
-            value = hub_.grid().sample(lat, lon, hub_.grid().temperature);
+            float station = 0.0f;
+            if (hub_.city_temperature(lat, lon, station)) {
+                value = station;
+            } else {
+                if (!hub_.grid().covers(lat, lon)) return;
+                value = hub_.grid().sample(lat, lon, hub_.grid().temperature);
+            }
             if (!std::isfinite(value)) return;
         }
         char buffer[16];
@@ -1690,6 +1698,7 @@ void App::draw_city_labels() {
             const Rect box(sx + 7, sy - 32, width + 18, 28);
             if (!free_space(box)) continue;
             used.push_back(box);
+            target_coords.push_back({capital.lat, capital.lon});
             ui_.rounded_rect(box, 8, paper(0.70f * names_alpha));
             ui_.rect({box.x, box.y + 4, 2.8f, box.h - 8}, hex(0xFFC65C, 0.98f * names_alpha));
             ui_.text(style(ui_.font_bold(), size, ink(0.99f * names_alpha)), capital.name,
@@ -1722,6 +1731,7 @@ void App::draw_city_labels() {
             const Rect box(sx + 6, sy - 29, width + 16, 26);
             if (!free_space(box)) continue;
             used.push_back(box);
+            target_coords.push_back({capital.lat, capital.lon});
             ui_.panel(box, 8, paper(0.55f * names_alpha),
                       hex(0xFFC65C, 0.42f * names_alpha));
             ui_.text(style(ui_.font_bold(), size, ink(0.94f * names_alpha)), capital.name,
@@ -1750,6 +1760,7 @@ void App::draw_city_labels() {
         const Rect box(sx, sy - 30, width + 18, 26);
         if (!free_space(box)) continue;
         used.push_back(box);
+        target_coords.push_back({city->lat, city->lon});
         ui_.circle(sx, sy, 2.6f, with_alpha(kAccent, 0.95f));
         ui_.ring(sx, sy, 5.0f, 1.2f, with_alpha(kAccent, 0.45f));
         ui_.rounded_rect({sx + 4, sy - 30, width + 14, 25}, 8, paper(0.55f));
@@ -1760,6 +1771,7 @@ void App::draw_city_labels() {
     // Everything this pass claimed, published for the isobar labels: a contour
     // value printed under a city plaque is a label nobody can read.
     place_boxes_ = used;
+    hub_.set_city_targets(target_coords);
 }
 
 void App::draw_center_reticle() {
@@ -1990,7 +2002,8 @@ float App::draw_prompt(float x, float y, const char *glyph, const std::string &l
         key_style.max_width = pill.w;
         std::string text = key;
         for (auto &c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        ui_.text(key_style, text, pill.x + pill.w * 0.5f, pill.y + 4.5f);
+        const float key_h = ui_.text_height(ui_.font_semibold(), 10.5f);
+        ui_.text(key_style, text, pill.x + pill.w * 0.5f, pill.y + (pill.h - key_h) * 0.5f);
         label_x = x + key_width + 12.0f;
     }
     ui_.text(style(ui_.font_medium(), 13.5f, hex(0xE6F0F7, 0.95f)), label, label_x, y + 2);
