@@ -20,6 +20,42 @@ std::string lower_ascii(const std::string &text) {
 }
 
 namespace {
+// Extra search terms for countries whose display name changed to the current
+// English form.  Someone who types the old name (Turkey, Ivory Coast, Burma)
+// must still find the place; the label on the globe uses the new spelling.
+const char *country_search_aliases(const std::string &country) {
+    struct Entry {
+        const char *country;
+        const char *aliases;
+    };
+    static const Entry kEntries[] = {
+        {"Türkiye", "turkey"},
+        {"Czechia", "czech republic"},
+        {"Eswatini", "swaziland"},
+        {"North Macedonia", "macedonia"},
+        {"Côte d'Ivoire", "ivory coast"},
+        {"Cabo Verde", "cape verde"},
+        {"Timor-Leste", "east timor"},
+        {"Myanmar (Burma)", "myanmar burma"},
+        {"Democratic Republic of the Congo", "congo kinshasa drc"},
+        {"Republic of the Congo", "congo brazzaville"},
+        {"Netherlands", "holland"},
+        {"United States", "usa u.s. america"},
+        {"United Kingdom", "uk britain england"},
+        {"The Gambia", "gambia"},
+        {"Bahamas", "the bahamas"},
+        {"Micronesia", "federated states of micronesia"},
+        {"Curaçao", "curacao"},
+        {"Åland Islands", "aland"},
+        {"São Tomé and Príncipe", "sao tome and principe"},
+        {"Saint Barthélemy", "st barthelemy"},
+        {"United States Minor Outlying Islands", "us minor outlying islands"},
+        {"U.S. Virgin Islands", "us virgin islands"},
+    };
+    for (const Entry &entry : kEntries)
+        if (country == entry.country) return entry.aliases;
+    return "";
+}
 }  // namespace
 
 bool Places::load(const std::string &asset_dir) {
@@ -201,7 +237,8 @@ std::vector<const City *> Places::search(const std::string &query, int limit) co
     const std::string needle = lower_ascii(query);
     if (needle.size() < 1) return results;
     for (const auto &city : cities_) {
-        const std::string haystack = lower_ascii(city.name + " " + city.country + " " + city.admin);
+        const std::string haystack = lower_ascii(city.name + " " + city.country + " " + city.admin +
+                                                " " + country_search_aliases(city.country));
         if (haystack.find(needle) == std::string::npos) continue;
         results.push_back(&city);
         if (static_cast<int>(results.size()) >= 600) break;

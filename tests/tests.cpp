@@ -1,9 +1,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "app/astro.hpp"
+#include "app/app_version.hpp"
 #include "app/camera.hpp"
 #include "app/screensaver.hpp"
 #include "app/settings.hpp"
@@ -72,6 +75,31 @@ int main() {
     CHECK(places.load("assets") || places.load("../assets"));
     CHECK(places.cities().size() > 6000);
     CHECK(!places.search("New York", 5).empty());
+    {
+        // Country names are the join key between four data files.  Every city,
+        // capital and state capital must reference a country row, otherwise the
+        // label, flag and search metadata silently disappear for that place.
+        std::vector<std::string> names;
+        names.reserve(places.countries().size());
+        for (const nimbus::Country &country : places.countries()) names.push_back(country.name);
+        auto known = [&](const std::string &name) {
+            return std::find(names.begin(), names.end(), name) != names.end();
+        };
+        int missing = 0;
+        for (const nimbus::City &city : places.cities())
+            if (!known(city.country)) ++missing;
+        for (const nimbus::Capital &capital : places.capitals())
+            if (!known(capital.country)) ++missing;
+        for (const nimbus::StateCapital &capital : places.state_capitals())
+            if (!known(capital.country)) ++missing;
+        std::fprintf(stderr, "[places] %d country references unresolved\n", missing);
+        CHECK(missing == 0);
+        // Current display names, with the old ones still searchable.
+        CHECK(!places.search("Türkiye", 5).empty());
+        CHECK(!places.search("Turkey", 5).empty());
+        CHECK(!places.search("Ivory Coast", 5).empty());
+        CHECK(!places.search("Czech Republic", 5).empty());
+    }
 
     const std::string settings_dir = "/tmp/nimbus_tests_settings";
     ::mkdir(settings_dir.c_str(), 0755);
@@ -215,6 +243,46 @@ int main() {
             CHECK(s.consume(none, base + 2.6));
             CHECK(s.consume(none, base + 3.6) == false);
         }
+    }
+
+    // ---- version comparator (GitHub release probe) -----------------------
+    {
+        using nimbus::compare_versions;
+        using nimbus::parse_version_triple;
+        using nimbus::version_is_newer;
+        std::string out;
+        // Equal versions, leading zeros irrelevant.
+        CHECK(!version_is_newer("01.200.001", "01.200.001", out));
+        CHECK(out == "1.200.1");
+        CHECK(!version_is_newer("1.200.1", "01.200.001", out));
+        // Older remote.
+        CHECK(!version_is_newer("01.200.000", "01.200.001", out));
+        CHECK(out == "1.200.0");
+        CHECK(!version_is_newer("01.199.999", "01.200.001", out));
+        // Newer remote, in each component.
+        CHECK(version_is_newer("01.200.002", "01.200.001", out));
+        CHECK(version_is_newer("01.201.000", "01.200.001", out));
+        CHECK(out == "1.201.0");
+        CHECK(version_is_newer("02.000.000", "01.200.001", out));
+        // 'v' prefix and a tag wrapped in words.
+        CHECK(version_is_newer("v1.2.4", "1.2.3", out));
+        CHECK(out == "1.2.4");
+        CHECK(version_is_newer("release 1.2.4", "1.2.3", out));
+        // Two-component and garbage tags are rejected, not compared as 1.2.0.
+        CHECK(!version_is_newer("1.3", "1.2.3", out));
+        CHECK(out.empty());
+        CHECK(!version_is_newer("v01.200", "01.200.001", out));
+        CHECK(!version_is_newer("latest", "1.2.3", out));
+        CHECK(!version_is_newer("", "1.2.3", out));
+        CHECK(!version_is_newer("01..200.1", "1.2.3", out));
+        // A date is not a version, and a fourth component disqualifies the tag.
+        CHECK(!version_is_newer("2026-12-07", "1.2.3", out));
+        CHECK(!version_is_newer("1.2.3.4", "1.2.3", out));
+        // The comparator itself.
+        std::array<int, 3> a{1, 2, 3}, b{1, 2, 4};
+        CHECK(compare_versions(a, b) < 0 && compare_versions(b, a) > 0 &&
+              compare_versions(a, a) == 0);
+        CHECK(parse_version_triple("v01.200.001", a) && a[0] == 1 && a[1] == 200 && a[2] == 1);
     }
 
     std::printf("nimbus tests passed\n");

@@ -1,6 +1,6 @@
 name	country	iso	lat	lon	territory
 Kabul	Afghanistan	AF	34.5186	69.1813	0
-Mariehamn	Aland	AX	60.0970	19.9490	1
+Mariehamn	Åland Islands	AX	60.0970	19.9490	1
 Tirana	Albania	AL	41.3275	19.8189	0
 Algiers	Algeria	DZ	36.7650	3.0486	0
 Pago Pago	American Samoa	AS	-14.2766	-170.7066	1
@@ -35,7 +35,7 @@ Bujumbura	Burundi	BI	-3.3761	29.3600	0
 Phnom Penh	Cambodia	KH	11.5520	104.9147	0
 Yaoundé	Cameroon	CM	3.8686	11.5147	0
 Ottawa	Canada	CA	45.4186	-75.7020	0
-Praia	Cape Verde	CV	14.9167	-23.5167	0
+Praia	Cabo Verde	CV	14.9167	-23.5167	0
 George Town	Cayman Islands	KY	19.2804	-81.3300	1
 Bangui	Central African Republic	CF	4.3666	18.5583	0
 N'Djamena	Chad	TD	12.1150	15.0472	0
@@ -43,19 +43,19 @@ Santiago	Chile	CL	-33.4481	-70.6690	0
 Beijing	China	CN	39.9308	116.3863	0
 Bogota	Colombia	CO	4.5984	-74.0853	0
 Moroni	Comoros	KM	-11.7042	43.2402	0
-Brazzaville	Congo (Brazzaville)	CG	-4.2572	15.2827	0
-Kinshasa	Congo (Kinshasa)	CD	-4.3278	15.3130	0
+Brazzaville	Republic of the Congo	CG	-4.2572	15.2827	0
+Kinshasa	Democratic Republic of the Congo	CD	-4.3278	15.3130	0
 San José	Costa Rica	CR	9.9370	-84.0860	0
 Zagreb	Croatia	HR	45.8000	16.0000	0
 Havana	Cuba	CU	23.1339	-82.3661	0
-Willemstad	Curacao	CW	12.2004	-69.0200	1
+Willemstad	Curaçao	CW	12.2004	-69.0200	1
 Nicosia	Cyprus	CY	35.1667	33.3666	0
 Prague	Czechia	CZ	50.0853	14.4640	0
 København	Denmark	DK	55.6805	12.5615	0
 Djibouti	Djibouti	DJ	11.5950	43.1480	0
 Roseau	Dominica	DM	15.3010	-61.3870	0
 Santo Domingo	Dominican Republic	DO	18.4720	-69.9020	0
-Dili	East Timor	TL	-8.5594	125.5795	0
+Dili	Timor-Leste	TL	-8.5594	125.5795	0
 Quito	Ecuador	EC	-0.2130	-78.5020	0
 Cairo	Egypt	EG	30.0519	31.2480	0
 San Salvador	El Salvador	SV	13.7119	-89.2050	0
@@ -64,7 +64,7 @@ Asmara	Eritrea	ER	15.3333	38.9333	0
 Tallinn	Estonia	EE	59.4339	24.7280	0
 Addis Ababa	Ethiopia	ET	9.0353	38.6981	0
 Stanley	Falkland Islands	FK	-51.7000	-57.8500	1
-Palikir	Federated States of Micronesia	FM	6.9166	158.1500	0
+Palikir	Micronesia	FM	6.9166	158.1500	0
 Suva	Fiji	FJ	-18.1330	178.4417	0
 Helsinki	Finland	FI	60.1775	24.9322	0
 Paris	France	FR	48.8686	2.3314	0
@@ -82,11 +82,11 @@ Saint George's	Grenada	GD	12.0526	-61.7416	0
 Agana	Guam	GU	13.4700	144.7500	1
 Guatemala City	Guatemala	GT	14.6231	-90.5289	0
 Conakry	Guinea	GN	9.5335	-13.6822	0
-Bissau	Guinea Bissau	GW	11.8650	-15.5984	0
+Bissau	Guinea-Bissau	GW	11.8650	-15.5984	0
 Georgetown	Guyana	GY	6.8020	-58.1670	0
 Port-au-Prince	Haiti	HT	18.5430	-72.3380	0
 Tegucigalpa	Honduras	HN	14.1040	-87.2195	0
-Hong Kong	Hong Kong S.A.R.	HK	22.3069	114.1831	1
+Hong Kong	Hong Kong	HK	22.3069	114.1831	1
 Budapest	Hungary	HU	47.5020	19.0814	0
 Reykjavík	Iceland	IS	64.1500	-21.9500	0
 New Delhi	India	IN	28.6000	77.2000	0
@@ -97,8 +97,8 @@ Dublin	Ireland	IE	53.3350	-6.2509	0
 Douglas	Isle of Man	IM	54.1504	-4.4800	1
 Jerusalem	Israel	IL	31.7784	35.2066	0
 Rome	Italy	IT	41.8979	12.4813	0
-Abidjan	Ivory Coast	CI	5.3219	-4.0420	0
-Yamoussoukro	Ivory Coast	CI	6.8184	-5.2755	0
+Abidjan	Côte d'Ivoire	CI	5.3219	-4.0420	0
+Yamoussoukro	Côte d'Ivoire	CI	6.8184	-5.2755	0
 Kingston	Jamaica	JM	17.9771	-76.7674	0
 Tokyo	Japan	JP	35.6870	139.7495	0
 Amman	Jordan	JO	31.9520	35.9314	0
@@ -117,7 +117,7 @@ Tripoli	Libya	LY	32.8925	13.1800	0
 Vaduz	Liechtenstein	LI	47.1337	9.5167	0
 Vilnius	Lithuania	LT	54.6834	25.3166	0
 Luxembourg	Luxembourg	LU	49.6117	6.1300	0
-Macau	Macau S.A.R	MO	22.2030	113.5450	1
+Macau	Macao	MO	22.2030	113.5450	1
 Antananarivo	Madagascar	MG	-18.9147	47.5147	0
 Lilongwe	Malawi	MW	-13.9833	33.7833	0
 Kuala Lumpur	Malaysia	MY	3.1686	101.6980	0
@@ -134,8 +134,8 @@ Ulaanbaatar	Mongolia	MN	47.9186	106.9147	0
 Podgorica	Montenegro	ME	42.4660	19.2663	0
 Rabat	Morocco	MA	34.0253	-6.8364	0
 Maputo	Mozambique	MZ	-25.9533	32.5872	0
-Naypyidaw	Myanmar	MM	19.7685	96.1167	0
-Yangon	Myanmar	MM	16.7853	96.1647	0
+Naypyidaw	Myanmar (Burma)	MM	19.7685	96.1167	0
+Yangon	Myanmar (Burma)	MM	16.7853	96.1647	0
 Windhoek	Namibia	NA	-22.5700	17.0835	0
 Kathmandu	Nepal	NP	27.7186	85.3147	0
 Amsterdam	Netherlands	NL	52.3519	4.9147	0
@@ -170,7 +170,7 @@ Castries	Saint Lucia	LC	14.0020	-61.0000	0
 Kingstown	Saint Vincent and the Grenadines	VC	13.1483	-61.2121	0
 Apia	Samoa	WS	-13.8415	-171.7386	0
 San Marino	San Marino	SM	43.9361	12.4418	0
-São Tomé	Sao Tome and Principe	ST	0.3334	6.7333	0
+São Tomé	São Tomé and Príncipe	ST	0.3334	6.7333	0
 Riyadh	Saudi Arabia	SA	24.6428	46.7708	0
 Dakar	Senegal	SN	14.7178	-17.4751	0
 Belgrade	Serbia	RS	44.8206	20.4660	0
@@ -193,7 +193,7 @@ Madrid	Spain	ES	40.4020	-3.6853	0
 Colombo	Sri Lanka	LK	6.9320	79.8578	0
 Khartoum	Sudan	SD	15.5900	32.5322	0
 Paramaribo	Suriname	SR	5.8350	-55.1670	0
-Longyearbyen	Svalbard and Jan Mayen Islands	SJ	78.2167	15.5500	1
+Longyearbyen	Norway	SJ	78.2167	15.5500	1
 Stockholm	Sweden	SE	59.3527	18.0954	0
 Bern	Switzerland	CH	46.9167	7.4670	0
 Damascus	Syria	SY	33.5020	36.2981	0
@@ -201,13 +201,13 @@ Taipei	Taiwan	TW	25.0358	121.5683	0
 Dushanbe	Tajikistan	TJ	38.5600	68.7739	0
 Dar es Salaam	Tanzania	TZ	-6.7981	39.2664	0
 Bangkok	Thailand	TH	13.7519	100.5147	0
-Nassau	The Bahamas	BS	25.0834	-77.3500	0
+Nassau	Bahamas	BS	25.0834	-77.3500	0
 Banjul	The Gambia	GM	13.4539	-16.5917	0
 Lomé	Togo	TG	6.1339	1.2208	0
 Nuku'alofa	Tonga	TO	-21.1385	-175.2206	0
 Port-of-Spain	Trinidad and Tobago	TT	10.6520	-61.5170	0
 Tunis	Tunisia	TN	36.8028	10.1797	0
-Ankara	Turkey	TR	39.9292	32.8624	0
+Ankara	Türkiye	TR	39.9292	32.8624	0
 Ashgabat	Turkmenistan	TM	37.9500	58.3833	0
 Grand Turk	Turks and Caicos Islands	TC	21.4664	-71.1360	1
 Funafuti	Tuvalu	TV	-8.5167	179.2166	0
@@ -218,14 +218,14 @@ London	United Kingdom	GB	51.5019	-0.1187	0
 Belfast	United Kingdom	GB	54.6000	-5.9600	1
 Cardiff	United Kingdom	GB	51.5000	-3.2250	1
 Edinburgh	United Kingdom	GB	55.9483	-3.2191	1
-Washington, D.C.	United States of America	US	38.9015	-77.0114	0
+Washington, D.C.	United States	US	38.9015	-77.0114	0
 Montevideo	Uruguay	UY	-34.8561	-56.1730	0
 Tashkent	Uzbekistan	UZ	41.3136	69.2930	0
 Port Vila	Vanuatu	VU	-17.7334	168.3166	0
-Vatican City	Vatican	VA	41.9033	12.4534	0
+Vatican City	Vatican City	VA	41.9033	12.4534	0
 Caracas	Venezuela	VE	10.5029	-66.9190	0
 Hanoi	Vietnam	VN	21.0353	105.8481	0
 Sanaa	Yemen	YE	15.3567	44.2046	0
 Lusaka	Zambia	ZM	-15.4147	28.2814	0
 Harare	Zimbabwe	ZW	-17.8158	31.0428	0
-Mbabane	eSwatini	SZ	-26.3167	31.1333	0
+Mbabane	Eswatini	SZ	-26.3167	31.1333	0
