@@ -7,13 +7,13 @@
 | v1 (baseline) | `screensaver-v1-final` | `backup/screensaver-v1-final` | `01.100.009` | Original screensaver build |
 | v1.1 | `screensaver-v1.1-final` | `backup/screensaver-v1.1-final` | `01.100.009` | Crash fix (pre-created surfaces) + smooth scrim + widget size + labels option |
 | v1.2 | `v-01.100.010` | `backup/01.100.010` | `01.100.010` | Crash reporter, saver dismissal, saver isobars, map-matched widget, pressure field orientation + bilinear labels |
-| v1.3 (current) | `3cbc9eb` (no tag) | — | `01.100.012` | Refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
+| v1.3 (current) | `f4ad0fd` (no tag) | — | `01.100.013` | Credits beating heart (heart-curve fan + lub-dub pulse) + refresh memory bound (HTTP reserve, deferred images, tile queue, halve_image, 384 MiB GL heap) + cached MSLP adopted at any age |
 
 ## How to restore
 
 ### v1.3 (current)
 ```bash
-git checkout 3cbc9eb
+git checkout f4ad0fd
 bash ps5/fast.sh
 curl -T sce_sys/param.json "ftp://192.168.29.175:2121/data/homebrew/PPSA99060/sce_sys/param.json" --user anonymous:codex
 ```
@@ -62,14 +62,17 @@ On screen:
 ## Build fingerprints
 
 ### v1.3
-- Commit: `3cbc9eb` (no tag/branch yet), build version `01.000.023`, contentVersion `01.100.012`.
+- Commit: `f4ad0fd` (no tag/branch yet), build version `01.000.024`, contentVersion `01.100.013`.
 - Installed on console 2026-12-07: `eboot.bin` 24,328,944 bytes SHA-256
-  `749d0abf4475acde4931bf6f9165ef8cf8d225d66d0b4ac70a15ad087f3ccb2c`,
+  `4e46797970c31bbfbd9cc25d62541c44079b5c4a18c0b1484001f2beaefd6fa0`,
   `sce_module/libc.prx` unchanged 1,335,962 bytes, `sce_sys/param.json` readback
-  `contentVersion 01.100.012`; `app init begin 01.100.012` present in the installed eboot,
-  `01.100.011` absent.
-- Console session: 144 s+, 0.25° field applied (`labels field: hi_res=1 values=1036800`),
-  RSS flat 2503 MB, no crash; screensaver opened (`saver=1 mode=2`) without a crash.
+  `contentVersion 01.100.013`; `app init begin 01.100.013` present in the installed eboot.
+- Credits heart: the classic heart curve filled as a 64-segment triangle fan with a radial
+  glow, pulsed by a two-thump lub-dub envelope on `wall_time_` (period 1.15 s, up to 1.18x
+  at peak).  Do not go back to the old lobe-and-stroke construction.
+- Console session on 01.100.012 (same base): 144 s+, 0.25° field applied
+  (`labels field: hi_res=1 values=1036800`), RSS flat 2503 MB, no crash; screensaver
+  opened (`saver=1 mode=2`) without a crash.
 - Rules that must not regress:
   - HTTP bodies are reserved from `sceHttpGetResponseContentLength` when it reports a
     length under the 12 MB cap (`src/data/net.cpp:189`). The inverted `known == 0` test
