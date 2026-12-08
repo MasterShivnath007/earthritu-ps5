@@ -115,6 +115,20 @@ from the standard app log.
 See [BUILD-PS5.md](BUILD-PS5.md) for the toolchain, or download the latest
 release from the releases page.
 
+## Does it run on your console?
+
+EarthRitu is built and tested on PS5 system software 8.20. If you run it on
+another firmware, please tell us what happened — it takes a minute and it is
+the only way the app gets verified across versions.
+
+[Open a console report](https://github.com/MasterShivnath007/earthritu-ps5/issues/new?template=console-report.yml)
+— it asks for your firmware version, how you installed it, and whether it
+launched. Include the last lines of `nimbus-trace.log` from the app folder if
+it did not start.
+
+Use Issues for bug reports; do not put personal information (account names,
+IP addresses, serial numbers) in a report.
+
 ## Licence
 
 GPL-3.0-or-later. EarthRitu is designed, engineered and tested by

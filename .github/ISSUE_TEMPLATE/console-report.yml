@@ -1,0 +1,53 @@
+name: Console report
+description: Tell us whether EarthRitu runs on your PS5, and on which system software version.
+title: "[Console] <firmware version> — <works / fails>"
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for reporting whether EarthRitu launches and behaves on
+        your console. One report per console and firmware version, please.
+  - type: input
+    id: firmware
+    attributes:
+      label: PS5 system software version
+      description: Which exact system software version is installed? Find it under Settings > System > System Information.
+      placeholder: "8.20"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - ProsperoStore
+        - GitHub release zip, manual copy
+        - Other / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened?
+      options:
+        - Launches and works
+        - Launches but has problems
+        - Crashes or closes
+        - "Won't launch at all"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong / what you saw
+      description: Only needed if it did not work.
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: For example, the loader used, region, TV/HDMI setup, and whether weather data loaded.
+    validations:
+      required: false
