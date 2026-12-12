@@ -831,9 +831,17 @@ void App::update_pressure_labels(float ui_scale, float render_scale, int scene_w
     const bool moved = cached_lat < 1e8 &&
                        (std::fabs(camera_.lat - cached_lat) > half_v * 0.12 ||
                         std::fabs(wrap_longitude(camera_.lon - cached_lon)) > half_h * 0.12);
-    if (std::fabs(interval - cached_interval) > 0.01f || stamp != cached_stamp ||
-        band != cached_band || sector != cached_sector || generation != cached_generation ||
-        height_key != cached_height || moved || zoomed) {
+    // While the view is moving, keep the anchors where they are: a rebuild
+    // re-marches the field and snaps every label, and its rebuild frame is a
+    // hitch in exactly the motion this is meant to smooth.  The cached_*
+    // values are left stale, so the moment the view settles moved/zoomed fires
+    // and the labels land back on their contours.  A first build always runs,
+    // even if the app opens mid-motion, or the layer would come up bare.
+    const bool motion_hold = earth_.view_moving() && !label_pts.empty();
+    if (!motion_hold &&
+        (std::fabs(interval - cached_interval) > 0.01f || stamp != cached_stamp ||
+         band != cached_band || sector != cached_sector || generation != cached_generation ||
+         height_key != cached_height || moved || zoomed)) {
         cached_lat = camera_.lat;
         cached_lon = camera_.lon;
         cached_height_m = camera_.height;
@@ -1664,12 +1672,30 @@ void App::draw_city_labels() {
         }
     };
 
+    // A capital outside this padded box cannot land inside the frame, so it is
+    // skipped before the two trig calls in latlon_to_unit and the projection.
+    // Both terms are widened (x1.3, +2 degrees) so the test is a strict
+    // superset of the old "project and reject off-screen" filter: the settled
+    // pixels are identical.  Near the poles the longitude term is dropped,
+    // because meridians converge and a large lon difference is a short hop.
+    const float cap_lat_allow = half_lat * 1.3f + 2.0f;
+    const float cap_lon_allow = half_lon * 1.3f + 2.0f;
+    auto capital_offscreen = [&](float la, float lo) {
+        if (std::fabs(la - static_cast<float>(camera_.lat)) > cap_lat_allow) return true;
+        const float polar =
+            std::max(std::fabs(la), static_cast<float>(std::fabs(camera_.lat)));
+        const float lon_cos = static_cast<float>(std::cos(polar * kDeg));
+        if (lon_cos < 0.2f) return false;
+        return std::fabs(wrap_longitude(lo - camera_.lon)) * lon_cos > cap_lon_allow;
+    };
+
     // Capitals: every one gets its dot, whether or not there is room for the
     // name, so no country is ever without its capital on the map.
     const float capital_dots = static_cast<float>(smoothstep(1.2e7, 9.0e6, camera_.height));
     if (capital_dots > 0.02f) {
         const float names_alpha = static_cast<float>(smoothstep(9.5e6, 5.5e6, camera_.height));
         for (const Capital &capital : hub_.places().capitals()) {
+            if (capital_offscreen(capital.lat, capital.lon)) continue;
             const Vec3 point = latlon_to_unit(capital.lat, capital.lon) *
                                static_cast<float>(kEarthRadius);
             float sx = 0, sy = 0;
@@ -1709,6 +1735,7 @@ void App::draw_city_labels() {
     if (state_cap_dots > 0.02f) {
         const float names_alpha = static_cast<float>(smoothstep(3.2e6, 2.0e6, camera_.height));
         for (const StateCapital &capital : hub_.places().state_capitals()) {
+            if (capital_offscreen(capital.lat, capital.lon)) continue;
             const Vec3 point = latlon_to_unit(capital.lat, capital.lon) *
                                static_cast<float>(kEarthRadius);
             float sx = 0, sy = 0;

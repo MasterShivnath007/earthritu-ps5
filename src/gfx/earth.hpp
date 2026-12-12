@@ -55,6 +55,9 @@ public:
     // pause completely: one upload can cost 80-90 ms, and the previous level,
     // ancestors and whole-earth globe stay on screen instead.
     void set_view_moving(bool moving) { view_moving_ = moving; }
+    // True while the view is in motion.  The isobar label pass uses it to hold
+    // its anchors instead of rebuilding them on a frame that is already moving.
+    bool view_moving() const { return view_moving_; }
     float isobar_step() const { return isobar_step_; }
     // The grid the weather texture was built from.  The UI labels must use
     // this copy, not the hub's partially updated grid, or they drift off the
@@ -136,6 +139,10 @@ private:
         int x = 0;
         int y = 0;
         float priority = 0;
+        // Distance from the camera to the tile centre, stamped once when the
+        // node is built.  The request order is sorted on it; computing the
+        // great-circle twice per comparison was the expensive part of a pan.
+        float cam_dist = 0;
     };
     struct Pending {
         double started = 0;

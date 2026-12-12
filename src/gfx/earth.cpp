@@ -1383,6 +1383,15 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             node.y = y;
             node.key = tile_key(base, z, wrapped, y);
             node.priority = z * 1000.0f;
+            // Same distance the comparator used to compute per comparison, in
+            // the same units and with the same arguments, but once per node.
+            {
+                const double c_lat = camera.lat;
+                const double c_lon = camera.lon;
+                const double nlon = (static_cast<double>(wrapped) + 0.5) / n * 360.0 - 180.0;
+                const double nlat = inverse_mercator(kPi * (1.0 - 2.0 * (y + 0.5) / n));
+                node.cam_dist = static_cast<float>(great_circle_degrees(c_lat, c_lon, nlat, nlon));
+            }
             visible_nodes_.push_back(node);
             visible_set_.insert(node.key);
             ++stats_.visible;
@@ -1390,14 +1399,7 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         }
     }
     std::sort(visible_nodes_.begin(), visible_nodes_.end(),
-              [&](const TileNode &a, const TileNode &b) {
-                  const double ax = (static_cast<double>(a.x) + 0.5) / (1 << a.z) * 360.0 - 180.0;
-                  const double ay = inverse_mercator(kPi * (1.0 - 2.0 * (a.y + 0.5) / (1 << a.z)));
-                  const double bx = (static_cast<double>(b.x) + 0.5) / (1 << b.z) * 360.0 - 180.0;
-                  const double by = inverse_mercator(kPi * (1.0 - 2.0 * (b.y + 0.5) / (1 << b.z)));
-                  return great_circle_degrees(camera.lat, camera.lon, ay, ax) <
-                         great_circle_degrees(camera.lat, camera.lon, by, bx);
-              });
+              [](const TileNode &a, const TileNode &b) { return a.cam_dist < b.cam_dist; });
     int budget = max_new;
     static int dbg = 0;
     for (const TileNode &node : visible_nodes_) {
