@@ -1297,7 +1297,9 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // floor.  Keep the pack as the instant cover (missing tiles draw their
         // ancestor, which is a z8 pack tile) and let the network supply the
         // sharper levels above it.
-        const int extra = online ? 3 : 0;
+        // z12 is only usable on satellite imagery below 75 km; elsewhere keep
+        // the old z11 ceiling so 100 km behaviour is unchanged.
+        const int extra = !online ? 0 : (camera.height < 75000.0 ? 4 : 3);
         z = std::min(z, cap + extra);
     }
     const double now_seconds = platform::monotonic_seconds();
