@@ -328,12 +328,17 @@ void Ui::add_quad_rotated(float cx, float cy, float w, float h, float angle, Col
     rot(hw, -hh, x1, y1);
     rot(hw, hh, x2, y2);
     rot(-hw, hh, x3, y3);
-    add_vertex(x0, y0, u0, v1, c0, 0, 0, 0, 0, 0, mode, texture);
-    add_vertex(x1, y1, u1, v1, c0, 0, 0, 0, 0, 0, mode, texture);
-    add_vertex(x2, y2, u1, v0, c1, 0, 0, 0, 0, 0, mode, texture);
-    add_vertex(x0, y0, u0, v1, c0, 0, 0, 0, 0, 0, mode, texture);
-    add_vertex(x2, y2, u1, v0, c1, 0, 0, 0, 0, 0, mode, texture);
-    add_vertex(x3, y3, u0, v0, c1, 0, 0, 0, 0, 0, mode, texture);
+    // vLocal/vShape must describe the shape in the quad's own (unrotated)
+    // frame in physical pixels, or the mode>=2 SDF branches round/expand the
+    // wrong area.  The current callers are mode 0 (solid) and mode 1 (glyphs),
+    // which ignore these, so this changes no existing output; any SDF caller
+    // now gets a correct (sharp-cornered, radius 0) rectangle.
+    add_vertex(x0, y0, u0, v1, c0, -hw, -hh, hw, hh, 0, mode, texture);
+    add_vertex(x1, y1, u1, v1, c0, hw, -hh, hw, hh, 0, mode, texture);
+    add_vertex(x2, y2, u1, v0, c1, hw, hh, hw, hh, 0, mode, texture);
+    add_vertex(x0, y0, u0, v1, c0, -hw, -hh, hw, hh, 0, mode, texture);
+    add_vertex(x2, y2, u1, v0, c1, hw, hh, hw, hh, 0, mode, texture);
+    add_vertex(x3, y3, u0, v0, c1, -hw, hh, hw, hh, 0, mode, texture);
 }
 
 void Ui::quad_rotated(float cx, float cy, float w, float h, float angle, Color color) {

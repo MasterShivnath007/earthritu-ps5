@@ -1778,7 +1778,18 @@ void App::draw_center_reticle() {
     const Color color = camera_.flying ? kWarm : kAccent;
     const float pulse = 1.0f + std::sin(frame_phase_ * 2.4f) * 0.15f;
     ui_.ring(cx, cy, 8.5f * pulse, 1.1f, with_alpha(color, 0.55f));
-    ui_.circle(cx, cy, 2.0f, color);
+    // Centre dot as a mode-0 triangle fan, not ui_.circle(): a circle is a
+    // rounded-rect SDF quad (mode 2), and on the console driver one of those
+    // could resolve to an opaque black square during motion.  A mode-0 fan
+    // reads no texture and no SDF varyings, so it cannot become a black box.
+    constexpr int kDotSegments = 16;
+    constexpr float kDotRadius = 2.0f;
+    for (int i = 0; i < kDotSegments; ++i) {
+        const float a0 = static_cast<float>(i) / kDotSegments * 6.2831853f;
+        const float a1 = static_cast<float>(i + 1) / kDotSegments * 6.2831853f;
+        ui_.triangle(cx, cy, cx + std::cos(a0) * kDotRadius, cy + std::sin(a0) * kDotRadius,
+                     cx + std::cos(a1) * kDotRadius, cy + std::sin(a1) * kDotRadius, color);
+    }
     ui_.line(cx - 18, cy, cx - 9, cy, 1.2f, with_alpha(color, 0.8f));
     ui_.line(cx + 9, cy, cx + 18, cy, 1.2f, with_alpha(color, 0.8f));
     ui_.line(cx, cy - 18, cx, cy - 9, 1.2f, with_alpha(color, 0.8f));
@@ -1788,6 +1799,11 @@ void App::draw_center_reticle() {
         const float progress = static_cast<float>(clamp(camera_.fly_t, 0.0, 1.0));
         ui_.rounded_rect({cx - 60, cy + 34, 120 * progress, 2}, 1, with_alpha(color, 0.8f));
     }
+    // Flush the reticle's own batch here, while the white texture is freshly
+    // bound, instead of letting the scale bar and attributions join the same
+    // command.  Flush-first alone was not enough: the drawing half of the fix
+    // is that the reticle is now all mode-0 geometry.
+    ui_.flush();
 }
 
 void App::draw_cyclones() {
