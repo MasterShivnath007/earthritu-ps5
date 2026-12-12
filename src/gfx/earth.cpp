@@ -176,9 +176,13 @@ GroundBox screen_ground_box(const Camera &camera) {
     if (!any) return box;
     // A wide margin is cheap on a local pack and means the tiles for the next
     // few screens are already decoded before they are needed, so panning does
-    // not reveal squares filling in.
-    const double pad_lat = std::max(0.02, (max_lat - min_lat) * 0.42);
-    const double pad_lon = std::max(0.02, (max_lon - min_lon) * 0.42);
+    // not reveal squares filling in.  At altitude the margin is what costs the
+    // levels: a 42% pad pushed the z6 grid past the 200-tile bound at 2000 km
+    // and the camera fell to z5 (z4 at 2300 km).  Above 300 km a small pad
+    // keeps the level the zoom asks for; the 100 km path keeps 0.42 unchanged.
+    const double pad_frac = camera.height > 300000.0 ? 0.05 : 0.42;
+    const double pad_lat = std::max(0.02, (max_lat - min_lat) * pad_frac);
+    const double pad_lon = std::max(0.02, (max_lon - min_lon) * pad_frac);
     box.lat_n = std::min(85.0, max_lat + pad_lat);
     box.lat_s = std::max(-85.0, min_lat - pad_lat);
     box.lon_w = camera.lon + min_lon - pad_lon;
