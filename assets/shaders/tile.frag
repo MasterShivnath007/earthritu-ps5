@@ -71,7 +71,9 @@ void main() {
             // as the water brightens.  Coastal sediment, shelves and reefs are
             // brighter and keep their own pixels.
             float depth = smoothstep(0.42, 0.26, sampled.r);
-            sampled = mix(sampled, uDeepColor, depth * 0.92);
+            // Only a faint tint: the satellite pixels keep their own water
+            // colour and variation instead of being replaced by a flat tone.
+            sampled = mix(sampled, uDeepColor, depth * 0.22);
         }
     }
     vec3 tex = srgb_to_linear(sampled);
