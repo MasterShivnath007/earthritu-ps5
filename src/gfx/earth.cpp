@@ -1138,6 +1138,7 @@ void EarthRenderer::set_global_temp(std::vector<uint8_t> pixels, int width, int 
     dst.update_r8_image(width, height, pixels.data());
     dst.set_filter(true, false);
     if (dst.id != 0) temp_tex_cur_ = back;
+    temp_hi_valid_ = dst.id != 0;
     const GLenum err = glGetError();
     diag::eventf("temp tex id=%u %dx%d err=%u", dst.id, width, height, err);
     std::fprintf(stderr, "[temp] field loaded %dx%d\n", width, height);
@@ -2390,7 +2391,7 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
         glBindTexture(GL_TEXTURE_2D, pressure_tex.id);
         sphere_.draw();
         weather_shader_.set_float("uPressureLayer", 0.0f);
-    } else if (layer == 0 && temp_tex.id != 0) {
+    } else if (layer == 0 && temp_tex.id != 0 && temp_hi_valid_) {
         weather_shader_.set_int("uTempTex", 11);
         weather_shader_.set_vec2("uTempSize", static_cast<float>(temp_tex.width),
                                  static_cast<float>(temp_tex.height));

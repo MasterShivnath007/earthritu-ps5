@@ -183,6 +183,11 @@ private:
     Texture2D global_pressure_tex_[2];
     int weather_tex_cur_ = 0;
     int temp_tex_cur_ = 0;
+    // Set by the first successful upload of the 0.25 degree temperature field.
+    // The two temp textures are created zeroed at init (the R8 value 0 decodes
+    // to -90 C), so "id != 0" says nothing about the data being there; the
+    // shader's fine path is gated on this flag instead.
+    bool temp_hi_valid_ = false;
     int pressure_tex_cur_ = 0;
     Texture2D weather_cloud_tex_;
     Texture2D pressure_lut_tex_;

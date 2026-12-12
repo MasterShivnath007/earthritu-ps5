@@ -350,6 +350,16 @@ void main() {
         // zoom that draws a staircase, not a contour.
         raw = clamp(pressure_bicubic(vUV, uPressureSize), 0.0, 1.0);
     }
+    // Temperature at the model's own 0.25 degrees.  The fine frame is a single
+    // R8 channel of (C + 90) / 150; decoding it here rather than below keeps
+    // the discard guard honest, because that guard tests the coarse channel,
+    // which is zero of 255 in exactly the state where only the fine field
+    // exists.  uTempLayer is set by earth.cpp only once a fine frame has been
+    // uploaded, so a zeroed texture can never be sampled as -90 C.
+    float temp_hi = 0.0;
+    if (uLayer == 0 && uTempLayer > 0.5) {
+        temp_hi = mix(-90.0, 60.0, clamp(temp_hi_bicubic(vUV, uTempSize), 0.0, 1.0));
+    }
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.
     // A calm wind cell is a real zero, not missing data: keep it opaque.
@@ -409,7 +419,7 @@ void main() {
     // The pressure layer paints every pixel of the sphere: a missing sample must
     // read as the neutral pressure, not as a hole.
     if (uLayer == 2) raw = max(raw, 0.001);
-    if (raw <= 0.001 && uLayer != 3) discard;
+    if (raw <= 0.001 && uLayer != 3 && !(uLayer == 0 && uTempLayer > 0.5)) discard;
     // Decode the stored normalised channel back to real units, then map it
     // across the current field's range.  The legend and the colours therefore
     // describe the same values, and pressure contours can use true hPa.
@@ -426,6 +436,9 @@ void main() {
         // space, where the same numbers read much lighter.
         color = pow(wind_color(data.a), vec3(2.2));
     } else if (uLayer == 0) {
+        // With a fine frame bound the temperature comes from it outright; the
+        // coarse 1 degree decode above is only the fallback.
+        if (uTempLayer > 0.5) value = temp_hi;
         // The same terrain downscaling the fine path uses, applied here as well:
         // the coarse 1 degree field draws whenever the 0.25 degree frame has not
         // arrived, and without this the map went smooth again in exactly that
