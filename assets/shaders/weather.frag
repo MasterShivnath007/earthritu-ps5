@@ -6,6 +6,7 @@ in vec2 vUV;
 uniform sampler2D uData;
 uniform sampler2D uOceanMask;
 uniform int uLayer;             // 0 temperature, 1 rain, 2 pressure, 3 wind speed
+uniform float uMoving;          // 1 while the camera is moving: cheap taps only
 uniform float uTempMin;
 uniform float uTempMax;
 uniform float uHumidityMin;
@@ -358,7 +359,13 @@ void main() {
     // uploaded, so a zeroed texture can never be sampled as -90 C.
     float temp_hi = 0.0;
     if (uLayer == 0 && uTempLayer > 0.5) {
-        temp_hi = mix(-90.0, 60.0, clamp(temp_hi_bicubic(vUV, uTempSize), 0.0, 1.0));
+        // While the camera moves the 16-tap Catmull-Rom is not worth its cost:
+        // one LINEAR tap of the same R8 field decodes to the same temperature
+        // and the pattern is sliding under the camera anyway.  Settled, the
+        // bicubic stands.
+        float hi = uMoving > 0.5 ? texture(uTempTex, vUV).r
+                                 : temp_hi_bicubic(vUV, uTempSize);
+        temp_hi = mix(-90.0, 60.0, clamp(hi, 0.0, 1.0));
     }
     // Cells the model did not fill stay transparent instead of painting a
     // black hole in the field.

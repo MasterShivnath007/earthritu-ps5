@@ -103,7 +103,8 @@ public:
     void deliver_tile(uint64_t token, const uint8_t *rgba, int width, int height);
     void deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, int width, int height);
     void fail_tile(uint64_t token);
-    // A request the network refused: forget it so the next frame asks again.
+    // A request the network refused: park it for two seconds so it cannot be
+    // re-asked on the next frame, then let the existing sweeps release it.
     void abandon_tile(uint64_t token);
     TileStats tile_stats() const { return stats_; }
     // Last frame's tile work, for the stall recorder.
@@ -165,6 +166,9 @@ private:
     static uint64_t tile_key(int layer, int z, int x, int y);
     bool tile_loaded(uint64_t key) const;
     bool key_useful(uint64_t key) const;
+    // Queue-full flood control: evict the oldest queued tile that neither this
+    // frame nor the held level needs, so the newest arrival still gets in.
+    bool evict_stale_queued(double now);
 
     Shader earth_shader_;
     Shader tile_shader_;
@@ -362,6 +366,9 @@ private:
     double last_tile_switch_ = -100.0;
     bool view_moving_ = false;
     double last_motion_ = 0.0;
+    // z12 needs satellite imagery below 75 km; the band is widened to 85 km so
+    // a slow zoom parked at the boundary cannot flip the level every frame.
+    bool cap_tier12_ = false;
     int current_base_layer_ = -1;
     // Uploads pause briefly when a texture layout turns slow, so the driver's
     // one-time slow phase cannot hold the frame rate down.

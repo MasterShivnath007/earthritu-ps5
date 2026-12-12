@@ -532,6 +532,7 @@ bool EarthRenderer::init(const std::string &asset_dir, const std::string &data_d
             weather_shader_.set_int("uData", 0);
     weather_shader_.set_int("uOceanMask", 1);
             weather_shader_.set_int("uLayer", 0);
+            weather_shader_.set_float("uMoving", 0.0f);
             weather_shader_.set_float("uTempMin", 0.0f);
             weather_shader_.set_float("uTempMax", 1.0f);
             weather_shader_.set_float("uHumidityMin", 0.0f);
@@ -1299,8 +1300,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // ancestor, which is a z8 pack tile) and let the network supply the
         // sharper levels above it.
         // z12 is only usable on satellite imagery below 75 km; elsewhere keep
-        // the old z11 ceiling so 100 km behaviour is unchanged.
-        const int extra = !online ? 0 : (camera.height < 75000.0 ? 4 : 3);
+        // the old z11 ceiling so 100 km behaviour is unchanged.  The boundary is
+        // 65 km coming down and 85 km going up: one threshold made a camera
+        // parked near 75 km drop a level, lose the fine tiles and re-ask for
+        // them on alternate frames, which is the 50 km pan flicker.
+        if (camera.height < 65000.0) cap_tier12_ = true;
+        else if (camera.height > 85000.0) cap_tier12_ = false;
+        const int extra = !online ? 0 : (cap_tier12_ ? 4 : 3);
         z = std::min(z, cap + extra);
     }
     const double now_seconds = platform::monotonic_seconds();
@@ -1576,11 +1582,17 @@ void EarthRenderer::deliver_tile(uint64_t token, std::vector<uint8_t> &&rgba, in
     if (tiles_.find(token) != tiles_.end()) return;
     if (!queued_set_.insert(token).second) return;
     if (upload_queue_.size() >= 64) {
-        // Keep the work already queued and retry this tile shortly.  Dropping
-        // the oldest instead starved the front of the queue and churned.
-        queued_set_.erase(token);
-        failed_[token] = platform::monotonic_seconds() + 1.5;
-        return;
+        // Full queue: make room by evicting the oldest tile that neither this
+        // frame nor the held level needs.  The old code kept the queue and
+        // dropped this arrival, which under a pan meant the visible tiles were
+        // the ones refused while stale ones sat in front of them.  If nothing is
+        // evictable the arrival is still dropped and retried shortly.
+        const double drop_now = platform::monotonic_seconds();
+        if (!evict_stale_queued(drop_now)) {
+            queued_set_.erase(token);
+            failed_[token] = drop_now + 1.5;
+            return;
+        }
     }
     QueuedTile queued;
     queued.token = token;
@@ -1606,9 +1618,12 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
     if (tiles_.find(token) != tiles_.end()) return;
     if (!queued_set_.insert(token).second) return;
     if (upload_queue_.size() >= 64) {
-        queued_set_.erase(token);
-        failed_[token] = platform::monotonic_seconds() + 1.5;
-        return;
+        const double drop_now = platform::monotonic_seconds();
+        if (!evict_stale_queued(drop_now)) {
+            queued_set_.erase(token);
+            failed_[token] = drop_now + 1.5;
+            return;
+        }
     }
     // Queue it: the texture is created on a later frame, inside a small time
     // budget, so a burst of decoded tiles can never stall a zoom.
@@ -1622,9 +1637,40 @@ void EarthRenderer::deliver_tile(uint64_t token, const uint8_t *rgba, int width,
                      width, height, upload_queue_.size());
 }
 
+bool EarthRenderer::evict_stale_queued(double now) {
+    // Drop the oldest tile nothing on screen needs: front-to-back, so the tiles
+    // the previous frames queued for a view that has already been left go first.
+    // visible_set_ covers this frame's nodes and the held level (prev_nodes_ is
+    // inserted into it while the hold is active), so membership is one lookup.
+    for (auto it = upload_queue_.begin(); it != upload_queue_.end(); ++it) {
+        if (visible_set_.find(it->token) != visible_set_.end()) continue;
+        bool held = false;
+        for (const TileNode &n : prev_nodes_) {
+            if (n.key == it->token) {
+                held = true;
+                break;
+            }
+        }
+        if (held) continue;
+        queued_set_.erase(it->token);
+        failed_[it->token] = now + 2.0;
+        upload_queue_.erase(it);
+        return true;
+    }
+    return false;
+}
+
 void EarthRenderer::abandon_tile(uint64_t token) {
-    pending_.erase(token);
-    failed_.erase(token);
+    // The network refused the request (its own queue full, or it is closing).
+    // Forgetting the token entirely made it re-askable on the very next frame,
+    // so a full net queue was hammered with the same 32 tokens at 60 Hz and
+    // every refusal was paid for again by prepare_tiles.  Park it on both
+    // books for two seconds instead: failed_ is the backstop the ask loop tests
+    // first, and pending_ carries the same horizon by back-dating the start
+    // time, so it expires through the existing 8 s stale-request path.
+    const double now = platform::monotonic_seconds();
+    failed_[token] = now + 2.0;
+    pending_[token] = Pending{now - 6.0, false};
 }
 
 void EarthRenderer::fail_tile(uint64_t token) {
@@ -2081,6 +2127,10 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     weather_shader_.set_int("uData", 0);
     weather_shader_.set_int("uOceanMask", 1);
     weather_shader_.set_int("uLayer", layer);
+    // Cost switch, not a look: while the camera moves the fine temperature
+    // field is sampled with one tap instead of the 16-tap bicubic.  Explicitly
+    // cleared every frame so a settled view is byte-identical to before.
+    weather_shader_.set_float("uMoving", view_moving_ ? 1.0f : 0.0f);
     // Absolute scale, not the field's own min/max: the colours then mean the
     // same thing everywhere and always match the legend.
     weather_shader_.set_float("uTempMin", TemperatureScale::kLow);

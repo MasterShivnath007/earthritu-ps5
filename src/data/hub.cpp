@@ -2544,7 +2544,14 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
     std::vector<gfx::TileRequest> tile_requests;
     {
         diag::ProfileScope scope("prepare_tiles");
-        tile_requests = earth.prepare_tiles(camera, true, 32, now);
+        // Matched to the drain rate.  Moving, the uploader spends at most one
+        // texture per frame (and pauses after a slow layout), so asking for 32
+        // only built pending entries, URL strings and decode work whose tiles
+        // could not be uploaded before the camera left them - and every ask
+        // that the network refused was retried on the very next frame.  Settled
+        // the old budget stands: the queue drains in slices and a cold view
+        // fills as before.
+        tile_requests = earth.prepare_tiles(camera, true, earth.view_moving() ? 8 : 32, now);
         scope.set_detail("reqs=%zu", tile_requests.size());
     }
     // Numbers to the recorder instead of a line per slow frame.  prepare_tiles

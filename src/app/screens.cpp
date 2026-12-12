@@ -1606,6 +1606,11 @@ void App::draw_city_labels() {
         const bool pressure_mode = false;   // pressure labels live on the isobars
         if (!wind_mode && settings_.weather_layer != 0) return;
         if (!hub_.grid().valid) return;
+        // The pill samples the 0.25 degree field per place, and there is one per
+        // label; while the camera is moving that sampling is pure frame cost -
+        // the values are about to be rebuilt for a different set of places
+        // anyway.  The plate and the dot are drawn by the label code and stay.
+        if (earth_.view_moving()) return;
         const bool is_wind = wind_mode;
         float value = 0;
         float angle = 0;  // direction the wind blows towards, 0 = north
