@@ -302,6 +302,36 @@ void App::apply_settings() {
     earth_.set_wind_visible(settings_.wind_layer);
     earth_.set_borders_visible(settings_.borders);
     earth_.set_clouds_visible(settings_.clouds);
+    update_zoom_floor(-1.0);
+}
+
+bool App::allow_deep_zoom() const {
+    // Satellite imagery with nothing drawn over it is the only view where the
+    // tiles are still sharp at 100 km; every overlay would need a finer field.
+    return online_ && settings_.basemap == 0 && settings_.weather_layer < 0 &&
+           !settings_.wind_layer;
+}
+
+void App::update_zoom_floor(double dt) {
+    if (allow_deep_zoom()) {
+        camera_.set_min_height(1.0e5);
+        deep_zoom_ = true;
+        return;
+    }
+    if (deep_zoom_ && camera_.height < 1.0e6) {
+        // Leaving the deep view: ease back out while the floor is still low, so
+        // the camera never snaps a whole kilometre in one frame.
+        camera_.set_min_height(1.0e5);
+        if (dt > 0.0) camera_.height += (1.0e6 - camera_.height) * std::min(1.0, dt * 8.0);
+        if (camera_.height >= 1.0e6 - 1.0) {
+            camera_.height = 1.0e6;
+            camera_.set_min_height(1.0e6);
+            deep_zoom_ = false;
+        }
+        return;
+    }
+    camera_.set_min_height(1.0e6);
+    deep_zoom_ = false;
 }
 
 void App::update(const platform::Input &raw_input, double dt) {
@@ -373,6 +403,7 @@ void App::update(const platform::Input &raw_input, double dt) {
         camera_.height = options_.test_zoom_from +
                          (options_.test_zoom_to - options_.test_zoom_from) * t;
     }
+    update_zoom_floor(dt);
     camera_.update(virtual_w, 1080);
 
     // One highlight for the settings list, gliding between rows and panels

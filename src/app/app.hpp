@@ -151,6 +151,12 @@ private:
     void cycle_setting(SettingId id, int direction);
     void activate_setting(SettingId id);
     void apply_settings();
+    // True when the satellite basemap is showing nothing on top of it: the only
+    // combination where the camera may dive to 100 km.
+    bool allow_deep_zoom() const;
+    // Applies the camera floor for the current settings; `dt` < 0 means "no
+    // easing" (used from apply_settings, which has no frame clock).
+    void update_zoom_floor(double dt);
     void request_current_location_weather();
 
     void draw_top_bar();
@@ -237,6 +243,7 @@ private:
     float settings_focus_rect_[4] = {0, 0, 0, 0};
     bool settings_focus_ready_ = false;
     float settings_flash_ = 0.0f;
+    bool deep_zoom_ = false;  // camera floor was 100 km on the previous frame
     bool hints_open_ = false;
     bool bloom_on_ = false;
     double hints_until_ = 0.0;

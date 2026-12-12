@@ -10,6 +10,7 @@ struct Camera {
     double lat = 19.076;
     double lon = 72.8777;
     double height = 14500000.0;  // metres above mean surface
+    double min_height = 1.0e6;   // lowest altitude update() will allow
     double tilt = 0.0;           // radians from nadir, surface mode only
     double heading = 0.0;        // radians, clockwise from north
     double fov = 38.0 * kDeg;
@@ -41,6 +42,7 @@ struct Camera {
     double fly_peak = 0;
     double fly_heading0 = 0, fly_heading1 = 0;
 
+    void set_min_height(double h) { min_height = h; }
     void update(int width, int height);
     void pan_pixels(float dx, float dy);
     void zoom_by(double factor);

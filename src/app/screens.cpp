@@ -487,9 +487,9 @@ void App::draw_scale_bar() {
     const float x0 = x1 - px;
     const float y = h - 86.0f;
     char zoom[64];
-    const bool max_zoom = camera_.height <= 1.02e6;
+    const bool max_zoom = camera_.height <= camera_.min_height * 1.02;
     if (max_zoom)
-        std::snprintf(zoom, sizeof(zoom), "MAX ZOOM · 1000 KM");
+        std::snprintf(zoom, sizeof(zoom), "MAX ZOOM · %.0f KM", camera_.min_height / 1000.0);
     else
         std::snprintf(zoom, sizeof(zoom), "ZOOM %.0f KM", camera_.height / 1000.0);
     char label[32];
