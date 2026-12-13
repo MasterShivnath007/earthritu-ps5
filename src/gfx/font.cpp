@@ -102,10 +102,11 @@ const Glyph &FontAtlas::bake(int font_index, int pixel_size, char32_t codepoint)
     if (found != glyphs_.end()) return found->second;
     if (font_index < 0 || font_index >= static_cast<int>(fonts_.size())) return missing;
 
-    // One new glyph is an stbtt rasterise plus an atlas dirty-rectangle flush,
-    // and atlus flushes are what make a screen of unseen text cost tens of ms
-    // in one frame (a city list, a search result page, a unit switch).  Outside
-    // a prebake at most kMaxNewGlyphsPerWindow new glyphs land per 16 ms window
+    // One new glyph is an stbtt rasterise into the CPU mirror plus one dirty
+    // rectangle in the deferred atlas upload.  Those uploads are what make a
+    // screen of unseen text cost tens of ms in one frame (a city list, a
+    // search result page, a unit switch).  Outside a prebake at most
+    // kMaxNewGlyphsPerWindow new glyphs land per 16 ms window
     // (prebake passes batch_ and is not throttled; space is exempt so the
     // fallback below cannot recurse).  Over the budget the glyph draws as the
     // space this frame and the next window bakes the real one, so the text
@@ -184,7 +185,10 @@ const Glyph &FontAtlas::bake(int font_index, int pixel_size, char32_t codepoint)
         if (atlas_x + width > dirty_x1_) dirty_x1_ = atlas_x + width;
         if (atlas_y + height > dirty_y1_) dirty_y1_ = atlas_y + height;
         dirty_ = true;
-        if (!batch_) flush();
+        // No upload here.  A new glyph only marks the dirty rectangle; the
+        // rectangle goes to the GPU once, at flush time, which happens before
+        // the Ui batch that draws these glyphs.  A screen of unseen text used
+        // to cost one glTexSubImage2D per glyph (up to 24 in a window).
         glyph.u0 = static_cast<float>(atlas_x) / atlas_size_;
         glyph.u1 = static_cast<float>(atlas_x + width) / atlas_size_;
         // The bitmap's first row is uploaded at atlas_y, which is the bottom

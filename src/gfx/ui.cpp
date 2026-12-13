@@ -252,6 +252,10 @@ void Ui::apply_clip() {
 
 void Ui::flush_cmd() {
     if (vertices_.empty()) return;
+    // Deferred glyph bake: every glyph this batch draws has been rasterised
+    // into the CPU mirror, and this is the one upload for all of them.  It has
+    // to happen before the draws below, and before the atlas is bound.
+    atlas_.flush();
     mesh_.upload(vertices_.data(), vertices_.size() * sizeof(Vertex),
                  static_cast<int>(vertices_.size()), GL_TRIANGLES,
                  {2, 2, 4, 2, 3, 1});

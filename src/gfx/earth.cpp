@@ -2082,7 +2082,10 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     auto ancestor_uv = [&](uint64_t key, const TileNode &node, float &u0, float &v0,
                            float &du) -> uint64_t {
         const int layer = static_cast<int>((key >> 60) & 0xF);
-        for (int k = 1; k <= 6 && node.z - k >= 3; ++k) {
+        // Two levels is the reach of the held level during a dolly; walking to
+        // six meant up to six hash lookups per missing tile per frame, and the
+        // deep ones only ever found a blurry patch far below the transition.
+        for (int k = 1; k <= 2 && node.z - k >= 3; ++k) {
             const int az = node.z - k;
             const int ax = node.x >> k;
             const int ay = node.y >> k;
@@ -2151,10 +2154,13 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     // only updated once the camera stopped.  Now every frame draws the held
     // level first and then the current nodes, each missing tile filling from
     // its nearest loaded ancestor and sharpening in place as its own lands.
+    prev_drawn_keys_.clear();
     for (const TileNode &node : prev_nodes_) {
-        if (tiles_.find(node.key) != tiles_.end())
+        if (tiles_.find(node.key) != tiles_.end()) {
+            prev_drawn_keys_.insert(node.key);
             draw_one(node.key, node.z, tile_bounds(node.z, node.x, node.y), false, 0.0f, 0.0f,
                      1.0f, -2.0);
+        }
     }
     for (const TileNode &node : visible_nodes_) {
         const TileBounds nb = tile_bounds(node.z, node.x, node.y);
@@ -2163,7 +2169,14 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         } else {
             float u0 = 0.0f, v0 = 0.0f, du = 1.0f;
             const uint64_t ancestor = ancestor_uv(node.key, node, u0, v0, du);
-            if (ancestor) draw_one(ancestor, node.z, nb, false, u0, v0, du, 0.0);
+            // The held level was drawn a moment ago, underneath this quad: if
+            // that pass already painted this tile's parent, fill from it is a
+            // second full draw of the same four corners for no pixel.
+            const int layer = static_cast<int>((node.key >> 60) & 0xF);
+            const bool covered =
+                node.z > 3 && prev_drawn_keys_.count(tile_key(layer, node.z - 1, node.x >> 1,
+                                                              node.y >> 1)) != 0;
+            if (ancestor && !covered) draw_one(ancestor, node.z, nb, false, u0, v0, du, 0.0);
         }
         // Polar caps: Mercator stops at 85.05 degrees, so the top and bottom
         // rows are stretched over the last few degrees.
@@ -2638,7 +2651,11 @@ void EarthRenderer::draw_lines(const Camera &camera, double now) {
     if (!camera.orbit_mode) {
         line_alpha = smoothstep(22000.0, 350000.0, camera.height);
     }
-    if (line_alpha <= 0.01) return;
+    // Below this the whole set (11 passes of every coast and border in the
+    // world) is drawn at 2-4 % alpha: invisible on the panel, 3.7 ms a frame.
+    // 0.05 is reached at ~67 km, so the lines still fade in exactly as before
+    // above it and simply stop existing under it.
+    if (line_alpha < 0.05) return;
     // The border sits a few kilometres above the ground, and a depth test over
     // an orbital distance cannot resolve that: the lines lost the test and the
     // map looked borderless.  The vertex shader discards the far hemisphere

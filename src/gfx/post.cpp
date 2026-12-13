@@ -55,20 +55,22 @@ void PostProcessor::begin(int viewport_width, int viewport_height, float render_
 }
 
 void PostProcessor::end(bool bloom, float exposure, float bloom_strength) {
-    bloom_a_.bind();
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_BLEND);
-    bright_.use();
-    bright_.set_int("uScene", 0);
-    bright_.set_vec2("uTexel", 1.0f / scene_w_, 1.0f / scene_h_);
-    bright_.set_float("uThreshold", bloom ? 0.9f : 100.0f);
-    bright_.set_float("uSoftKnee", 0.55f);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, scene_.color.id);
-    quad_.draw();
-
+    // With bloom off the composite reads black_ (strength is forced to 0), so
+    // the half-res bright pass wrote a target nobody samples: a full-screen
+    // draw plus a half-res resolve every frame of every dolly.  Skipping it
+    // leaves the settled bloom-on path byte-identical.
     if (bloom) {
+        bloom_a_.bind();
         glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
+        bright_.use();
+        bright_.set_int("uScene", 0);
+        bright_.set_vec2("uTexel", 1.0f / scene_w_, 1.0f / scene_h_);
+        bright_.set_float("uThreshold", 0.9f);
+        bright_.set_float("uSoftKnee", 0.55f);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, scene_.color.id);
+        quad_.draw();
         blur_.use();
         blur_.set_int("uImage", 0);
         blur_.set_vec2("uTexel", 1.0f / bloom_a_.width, 1.0f / bloom_a_.height);

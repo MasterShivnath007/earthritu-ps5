@@ -359,6 +359,10 @@ private:
     // The previous level's tiles stay on screen until the new level has
     // enough imagery to replace them, so a level change never flashes.
     std::vector<TileNode> prev_nodes_;
+    // Keys of prev_nodes_ that are actually resident, rebuilt at the top of
+    // draw_tiles: a missing visible tile whose parent is already drawn by the
+    // held level must not draw that parent again.
+    std::unordered_set<uint64_t> prev_drawn_keys_;
     double prev_until_ = 0.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
