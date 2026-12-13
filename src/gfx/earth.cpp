@@ -1294,17 +1294,25 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     last_height_ = camera.height;
     upload_camera_height_ = camera.height;
     if (height_delta > 0.0006) last_motion_ = now;
-    // While moving, allow at most ONE texture per frame so the map keeps
-    // sharpening under the zoom instead of freezing at the previous level.
-    // The queue is drained whether or not it is long: with the old >8 gate a
-    // short queue (the common case while panning) was never pumped at all, so
-    // the tiles on screen stayed on their ancestor until the camera stopped.
-    // pump_uploads pauses itself briefly after a slow layout, which is what
-    // keeps this from turning into a continuous stutter.
-    if (view_moving_ || now - last_motion_ <= 0.18) {
-        if (!upload_queue_.empty()) pump_uploads(0.0015);
-    } else {
-        pump_uploads(0.008);
+    // Upload dispatch.  Texture creation is the expensive part of a refresh
+    // (80 ms a tile while the driver is in its slow layout phase), so the work
+    // is placed where it cannot be seen:
+    //   * an active zoom uploads nothing at all.  The held level draws through
+    //     the dolly (draw_tiles) and the queue drains the moment it stops;
+    //   * panning keeps one texture per frame so the map still sharpens under
+    //     the move instead of freezing on its ancestor;
+    //   * a settled view drains a slice sized from the last upload: four times
+    //     its cost, so the frame after a cheap upload clears four tiles and a
+    //     slow driver backs off to one.  Clamped to 8-50 ms of frame time.
+    const bool zooming = std::fabs(height_delta) > 0.002;
+    if (!(view_moving_ && zooming)) {
+        if (view_moving_ || now - last_motion_ <= 0.18) {
+            if (!upload_queue_.empty()) pump_uploads(0.0015);
+        } else {
+            const double settle_budget =
+                std::clamp(4.0 * last_upload_max_ms_ / 1000.0, 0.008, 0.05);
+            pump_uploads(settle_budget);
+        }
     }
     const int previous_z = last_tile_z_;
     std::vector<TileNode> previous_nodes = std::move(visible_nodes_);
@@ -1380,13 +1388,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     // Hysteresis: stay on the current level while the camera is still inside
     // its band and its tile count is affordable.  This is the fix for the
     // level flapping between sharp and blurred tiles.  Below 300 km the band
-    // is wider (1.05 levels) and the hold budget larger (260 tiles): at
+    // is wider (1.05 levels) and the hold budget larger (300 tiles): at
     // 50-100 km a z11/z12 pair sat either side of the 0.62 edge and the level
     // alternated every few frames while panning, re-asking for a level it had
     // just thrown away.  Above 300 km nothing changes.
     const bool low_altitude_hold = camera.height < 300000.0;
     const double hysteresis_band = low_altitude_hold ? 1.05 : 0.62;
-    const int hold_budget = low_altitude_hold ? 260 : 240;
+    const int hold_budget = low_altitude_hold ? 300 : 240;
     if (last_tile_z_ >= 0 && std::fabs(ideal - last_tile_z_) <= hysteresis_band) {
         grid_for(last_tile_z_);
         if (grid_w * grid_h <= hold_budget) z = last_tile_z_;
@@ -1448,7 +1456,12 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     }
     std::sort(visible_nodes_.begin(), visible_nodes_.end(),
               [](const TileNode &a, const TileNode &b) { return a.cam_dist < b.cam_dist; });
-    int budget = max_new;
+    // A fast zoom (a 1.5 %+ height change in one frame) is coalesced: the
+    // level it would ask for now is not the level it will draw in 200 ms, and
+    // every such request is a decode plus a texture create paid mid-dolly.  A
+    // zero budget leaves only the coarse ancestor pass below, so a cold view
+    // still gets something to draw while the level settles.
+    int budget = std::fabs(height_delta) > 0.015 ? 0 : max_new;
     static int dbg = 0;
     for (const TileNode &node : visible_nodes_) {
         if (budget <= 0 || !online) break;
@@ -1907,7 +1920,8 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             }
         }
         const double upload_ms = (platform::monotonic_seconds() - t_upload) * 1000.0;
-    diag::upload(upload_ms, upload_queue_.size());
+        diag::upload(upload_ms, upload_queue_.size());
+        if (upload_ms > last_upload_max_ms_) last_upload_max_ms_ = upload_ms;
         if (slot.tex_id == 0) {
             // A failed create used to enter tiles_ with id 0, and the tile
             // shader sampled the default texture: an opaque black square.
@@ -1915,12 +1929,13 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             continue;
         }
         if (upload_ms > 30.0) {
-            // A slow layout near the surface is usually one bad tile and the
-            // queue still has the tiles that are on screen; 150 ms is enough
-            // to let the driver's layout phase pass without leaving the frame
-            // on its ancestor.  Above 200 km keep the longer pause.
-            upload_pause_until_ = platform::monotonic_seconds() +
-                                  (upload_camera_height_ < 200000.0 ? 0.15 : 0.75);
+            // A slow layout is the driver rewriting a surface, not one bad
+            // tile, and it lasts a few frames wherever the camera is.  The
+            // pause is a flat 150 ms: the old height branch kept a 750 ms
+            // pause above 200 km, which parked the queue for half a second
+            // after a single slow upload and read as the map freezing on its
+            // ancestor mid-pan.
+            upload_pause_until_ = platform::monotonic_seconds() + 0.15;
             diag::pause();
         }
         slot.last_used = platform::monotonic_seconds();
@@ -2125,20 +2140,21 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     };
 
     // Levels change in one step, never tile by tile: while the new level is
-    // still loading, the level we were already looking at stays on screen.
-    // That is what makes a zoom read as a smooth optical zoom instead of a
-    // patchwork of squares appearing at different times.
-    const bool ready = stats_.visible == 0 ||
-                       stats_.loaded >= static_cast<int>(stats_.visible * 0.8);
+    // still loading, the level we were already looking at stays on screen
+    // underneath it.  That is what makes a zoom read as a smooth optical zoom
+    // instead of a patchwork of squares appearing at different times.
+    //
+    // The held level is only a base layer, never a replacement.  The old gate
+    // returned here until 80 % of the new level had loaded, so a zoom-out that
+    // held the previous level drew that level and nothing else: the finer
+    // tiles already on the GPU were hidden for the whole dolly and the map
+    // only updated once the camera stopped.  Now every frame draws the held
+    // level first and then the current nodes, each missing tile filling from
+    // its nearest loaded ancestor and sharpening in place as its own lands.
     for (const TileNode &node : prev_nodes_) {
         if (tiles_.find(node.key) != tiles_.end())
             draw_one(node.key, node.z, tile_bounds(node.z, node.x, node.y), false, 0.0f, 0.0f,
                      1.0f, -2.0);
-    }
-    if (!ready && !prev_nodes_.empty()) {
-        glDepthMask(GL_TRUE);
-        glEnable(GL_DEPTH_TEST);
-        return;
     }
     for (const TileNode &node : visible_nodes_) {
         const TileBounds nb = tile_bounds(node.z, node.x, node.y);

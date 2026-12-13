@@ -5,6 +5,8 @@
 #include <cstring>
 #include <memory>
 
+#include "platform/platform.hpp"
+
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 
@@ -12,6 +14,9 @@ namespace nimbus::gfx {
 
 namespace {
 constexpr int kPadding = 2;
+// See the budget gate in bake(): new glyphs per 16 ms window outside a batch.
+constexpr int kMaxNewGlyphsPerWindow = 24;
+constexpr double kGlyphWindowSeconds = 0.016;
 
 uint64_t glyph_key(int font, int px, char32_t cp) {
     return (static_cast<uint64_t>(font) << 48) | (static_cast<uint64_t>(px) << 32) |
@@ -96,6 +101,25 @@ const Glyph &FontAtlas::bake(int font_index, int pixel_size, char32_t codepoint)
     const auto found = glyphs_.find(key);
     if (found != glyphs_.end()) return found->second;
     if (font_index < 0 || font_index >= static_cast<int>(fonts_.size())) return missing;
+
+    // One new glyph is an stbtt rasterise plus an atlas dirty-rectangle flush,
+    // and atlus flushes are what make a screen of unseen text cost tens of ms
+    // in one frame (a city list, a search result page, a unit switch).  Outside
+    // a prebake at most kMaxNewGlyphsPerWindow new glyphs land per 16 ms window
+    // (prebake passes batch_ and is not throttled; space is exempt so the
+    // fallback below cannot recurse).  Over the budget the glyph draws as the
+    // space this frame and the next window bakes the real one, so the text
+    // fills in over a few frames instead of stalling on one.
+    if (!batch_ && codepoint != static_cast<char32_t>(' ')) {
+        const double now_seconds = platform::monotonic_seconds();
+        if (now_seconds - bake_window_start_ >= kGlyphWindowSeconds) {
+            bake_window_start_ = now_seconds;
+            bakes_in_window_ = 0;
+        }
+        if (bakes_in_window_ >= kMaxNewGlyphsPerWindow)
+            return bake(font_index, pixel_size, static_cast<char32_t>(' '));
+        ++bakes_in_window_;
+    }
 
     auto *info = static_cast<stbtt_fontinfo *>(fonts_[font_index].info);
     float scale = stbtt_ScaleForPixelHeight(info, static_cast<float>(pixel_size));

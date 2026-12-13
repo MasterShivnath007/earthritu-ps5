@@ -68,6 +68,11 @@ private:
     int shelf_x_ = 1;
     int shelf_y_ = 1;
     int shelf_height_ = 0;
+    // New-glyph budget outside a prebake: at most kMaxNewGlyphsPerWindow per
+    // 16 ms window, so a screen of fresh text cannot flush the atlas once per
+    // glyph in a single frame.
+    int bakes_in_window_ = 0;
+    double bake_window_start_ = 0.0;
 };
 
 void decode_utf8(std::string_view text, std::vector<char32_t> &out);
