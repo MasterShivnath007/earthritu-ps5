@@ -819,6 +819,17 @@ void EarthRenderer::refresh_global_rain(double now) {
     if (stat(path.c_str(), &st) != 0) return;
     const double stamp = static_cast<double>(st.st_mtime);
     if (stamp == rain_file_stamp_ && global_rain_tex_.id != 0) return;
+    // Never pay a 32 MB texture upload on a frame the camera is moving under:
+    // re-check in 2 s and load on the first settled check.  The 60 s stamp
+    // check itself stays, so the frame is picked up the moment it changes.
+    if (view_moving_) {
+        if (!rain_reload_pending_) {
+            rain_reload_pending_ = true;
+            diag::event("rain reload deferred: view moving");
+        }
+        rain_next_check_ = now + 2.0;
+        return;
+    }
     diag::event("rain reload begin");
     Texture2D texture = load_r8(path);
     if (texture.id == 0) return;
@@ -827,6 +838,7 @@ void EarthRenderer::refresh_global_rain(double now) {
     // pipeline drain.  A glFinish here froze the app for ~0.5 s every hour.
     global_rain_tex_ = std::move(texture);
     rain_file_stamp_ = stamp;
+    rain_reload_pending_ = false;
     diag::eventf("rain reload done %dx%d", global_rain_tex_.width, global_rain_tex_.height);
     std::fprintf(stderr, "[rain] frame loaded %dx%d\n", global_rain_tex_.width,
                  global_rain_tex_.height);
@@ -840,6 +852,14 @@ void EarthRenderer::refresh_global_cloud(double now) {
     if (stat(path.c_str(), &st) != 0) return;
     const double stamp = static_cast<double>(st.st_mtime);
     if (stamp == cloud_file_stamp_ && global_cloud_tex_.id != 0) return;
+    if (view_moving_) {
+        if (!cloud_reload_pending_) {
+            cloud_reload_pending_ = true;
+            diag::event("cloud reload deferred: view moving");
+        }
+        cloud_next_check_ = now + 2.0;
+        return;
+    }
     diag::event("cloud reload begin");
     Texture2D texture = load_r8(path);
     if (texture.id == 0) return;
@@ -849,6 +869,7 @@ void EarthRenderer::refresh_global_cloud(double now) {
     // Same as the rain frame: the old texture is freed by the deferred list.
     global_cloud_tex_ = std::move(texture);
     cloud_file_stamp_ = stamp;
+    cloud_reload_pending_ = false;
     diag::eventf("cloud reload done %dx%d", global_cloud_tex_.width, global_cloud_tex_.height);
     std::fprintf(stderr, "[cloud] frame loaded %dx%d\n", global_cloud_tex_.width,
                  global_cloud_tex_.height);
@@ -1215,8 +1236,15 @@ void EarthRenderer::draw_base(const Camera &camera, const SkyState &sky, double 
     earth_shader_.set_vec3("uSunDir", sky.sun_ecef.x, sky.sun_ecef.y, sky.sun_ecef.z);
     earth_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     earth_shader_.set_float("uTime", static_cast<float>(std::fmod(now, 100000.0)));
-    earth_shader_.set_float("uClouds",
-                           clouds_visible_ ? (weather_layer_ >= 0 ? 0.30f : 0.72f) : 0.0f);
+    // Globe clouds are a photographic layer for the orbital view.  At city and
+    // regional zoom their texels are tens of km wide and the shader's UV drift
+    // reads as clouds crawling across the frame edge, so they fade out below
+    // 8000 km and are gone by 4000 km.  Above the band the value is unchanged.
+    const double globe_cloud_gate = smoothstep(4.0e6, 8.0e6, camera.height);
+    earth_shader_.set_float(
+        "uClouds", clouds_visible_ ? static_cast<float>((weather_layer_ >= 0 ? 0.30 : 0.72) *
+                                                       globe_cloud_gate)
+                                  : 0.0f);
     earth_shader_.set_float("uNightBoost", 1.3f);
     earth_shader_.set_float("uOceanGloss", 0.48f);
     earth_shader_.set_float("uCityGlow", 1.0f);
@@ -1893,6 +1921,22 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
 
 void EarthRenderer::trim_cache(double now) {
     diag::tiles(tiles_.size(), 0, last_tile_z_);
+    // Ancestors are drawn in place of a tile that has not arrived yet
+    // (ancestor_uv in draw_tiles), so evicting one leaves a hole until the child
+    // lands.  Never drop an ancestor of this frame's nodes or of the held level,
+    // however stale its last_used reads.
+    std::unordered_set<uint64_t> ancestor_keys;
+    const auto add_ancestors = [&](int layer, int z, int x, int y) {
+        for (int k = 1; k <= 3 && z - k >= 3; ++k) {
+            ancestor_keys.insert(tile_key(layer, z - k, x >> k, y >> k));
+        }
+    };
+    for (const uint64_t key : visible_set_) {
+        add_ancestors(static_cast<int>((key >> 60) & 0xF), static_cast<int>((key >> 54) & 0x3F),
+                      static_cast<int>((key >> 27) & 0x3FFFFFF), static_cast<int>(key & 0x3FFFFFF));
+    }
+    for (const TileNode &node : prev_nodes_) add_ancestors(node.layer, node.z, node.x, node.y);
+
     // Hard ceiling first, least-recently-used and never the ones on screen.
     // The old rule only evicted tiles older than 60 s, so panning faster than
     // that grew the cache without bound - one texture per tile - until the
@@ -1902,6 +1946,7 @@ void EarthRenderer::trim_cache(double now) {
         candidates.reserve(tiles_.size());
         for (const auto &entry : tiles_) {
             if (visible_set_.find(entry.first) != visible_set_.end()) continue;
+            if (ancestor_keys.find(entry.first) != ancestor_keys.end()) continue;
             candidates.emplace_back(entry.second.last_used, entry.first);
         }
         std::sort(candidates.begin(), candidates.end());
@@ -1913,6 +1958,7 @@ void EarthRenderer::trim_cache(double now) {
     if (tiles_.size() < 260) return;
     for (auto it = tiles_.begin(); it != tiles_.end();) {
         if (visible_set_.find(it->first) == visible_set_.end() &&
+            ancestor_keys.find(it->first) == ancestor_keys.end() &&
             now - it->second.last_used > 60.0) {
             release_tile_texture(it->second);
             it = tiles_.erase(it);
@@ -2345,15 +2391,21 @@ void EarthRenderer::draw_weather(const Camera &camera, const SkyState &sky) {
     // them.  Each is turned into cloud opacity only where it has data, and
     // they are averaged by how much of this point each spacecraft can see, so
     // the field is continuous: no switch, no boundary, no missing region.
-    if (layer == 1 && kCloudsOnRainScreen && global_cloud_tex_.id != 0) {
+    // Same gate as the globe: a 4096x2048 cloud sphere at 50 km draws texels
+    // metres wide.  Fade 600->400 km and skip the draw entirely below 400 km.
+    const float rain_cloud_gate = static_cast<float>(smoothstep(4.0e5, 6.0e5, camera.height));
+    if (layer == 1 && kCloudsOnRainScreen && global_cloud_tex_.id != 0 &&
+        rain_cloud_gate > 0.001f) {
         weather_shader_.set_int("uCloudTex", 2);
         weather_shader_.set_vec2("uCloudSize", static_cast<float>(global_cloud_tex_.width),
                                  static_cast<float>(global_cloud_tex_.height));
+        weather_shader_.set_float("uCloudMaxAlpha", kCloudMaxAlpha * rain_cloud_gate);
         weather_shader_.set_float("uCloudLayer", 1.0f);
         glActiveTexture(GL_TEXTURE0 + 2);
         glBindTexture(GL_TEXTURE_2D, global_cloud_tex_.id);
         sphere_.draw();
         weather_shader_.set_float("uCloudLayer", 0.0f);
+        weather_shader_.set_float("uCloudMaxAlpha", kCloudMaxAlpha);
     } else if (layer == 1 && kCloudFallbackOnRainScreen && gis_cloud_tex_.id != 0) {
         weather_shader_.set_int("uGisCloudTex", 2);
         weather_shader_.set_int("uGisCloudTex2", 4);

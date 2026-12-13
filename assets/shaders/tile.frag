@@ -93,27 +93,33 @@ void main() {
     // borders land.  The mask is the same ocean map the globe uses, sampled a
     // couple of texels out in six directions so the edge is soft, not a line.
     if (uLandShadow > 0.5) {
+        // The mask texel is tens of km on the ground, so the same offsets that
+        // read as a soft shore from orbit paint a 62 % dark band over the real
+        // beach and shelf at 50 km.  Halve the ring and scale the strength with
+        // camera height: ~0.1 below 50 km, full above 1000 km.
+        float cam_h = length(uCamPos) - 6371000.0;
+        float shore_scale = mix(0.10, 1.0, smoothstep(50000.0, 1000000.0, cam_h));
         vec2 texel = vec2(1.0 / 2048.0, 1.0 / 1024.0);
         float land_here = 1.0 - texture(uOceanMask, vGlobalUV).r;
         float near_land = 0.0;
-        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(2.4, 0.0) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(2.4, 0.0) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.0, 2.4) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.0, 2.4) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(1.3, 1.3) * texel).r;
-        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(1.3, 1.3) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(1.2, 0.0) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(1.2, 0.0) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.0, 1.2) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.0, 1.2) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.65, 0.65) * texel).r;
+        near_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.65, 0.65) * texel).r;
         near_land /= 6.0;
         // A second, wider ring gives the falloff a soft tail instead of a band.
         float far_land = 0.0;
-        far_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(4.8, 0.0) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(4.8, 0.0) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.0, 4.8) * texel).r;
-        far_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.0, 4.8) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(2.4, 0.0) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(2.4, 0.0) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV + vec2(0.0, 2.4) * texel).r;
+        far_land += 1.0 - texture(uOceanMask, vGlobalUV - vec2(0.0, 2.4) * texel).r;
         far_land /= 4.0;
         float sea = 1.0 - land_here;
         float shore = sea * (0.55 * smoothstep(0.06, 0.55, near_land) +
                              0.22 * smoothstep(0.06, 0.55, far_land));
-        color *= 1.0 - 0.62 * shore;
+        color *= 1.0 - 0.62 * shore * shore_scale;
     }
 
     fragColor = vec4(color, uAlpha);

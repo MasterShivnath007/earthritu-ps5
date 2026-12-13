@@ -223,10 +223,14 @@ private:
     Texture2D dem_coarse_tex_; // 0.6 degree model-scale mean, sqrt-encoded R8
     double rain_file_stamp_ = 0;
     double rain_next_check_ = 0;
+    // A changed asset waits for a settled frame: the 4096x2048 upload is tens
+    // of MB on the render thread and was the visible hitch every 60 s.
+    bool rain_reload_pending_ = false;
     Texture2D rain_lut_tex_;
     Texture2D snow_lut_tex_;
     double cloud_file_stamp_ = 0;
     double cloud_next_check_ = 0;
+    bool cloud_reload_pending_ = false;
     Texture2D empty_overlay_;
 
     std::unordered_map<uint64_t, TileSlot> tiles_;
