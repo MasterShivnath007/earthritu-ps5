@@ -377,6 +377,9 @@ private:
     // Uploads pause briefly when a texture layout turns slow, so the driver's
     // one-time slow phase cannot hold the frame rate down.
     double upload_pause_until_ = 0.0;
+    // Camera height for the frame the uploader is running in; the pause length
+    // depends on it (a slow tile at 50 km is not a driver-wide slow phase).
+    double upload_camera_height_ = 0.0;
     int last_probe_z_ = -1;
     bool ready_ = false;
 };

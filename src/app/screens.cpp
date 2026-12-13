@@ -1421,7 +1421,7 @@ void App::draw_city_labels() {
     // is unchanged and already prepared.
     if (label_fade_ < 0.01f) return;
     const float height = static_cast<float>(camera_.height);
-    const float half_lat = static_cast<float>(std::max(2.0, camera_.height / 90000.0));
+    const float half_lat = static_cast<float>(std::max(0.35, camera_.height / 90000.0));
     const float half_lon = half_lat * 1.9f;
     std::vector<Rect> used;
     // When the screensaver is showing labels, reserve the panel + clock/date

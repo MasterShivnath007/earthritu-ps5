@@ -107,6 +107,7 @@ void PostProcessor::end(bool bloom, float exposure, float bloom_strength) {
     composite_.set_vec2("uResolution", static_cast<float>(screen_w_),
                         static_cast<float>(screen_h_));
     composite_.set_float("uVignette", 0.0f);
+    composite_.set_float("uGrade", grade_);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, scene_.color.id);
     glActiveTexture(GL_TEXTURE0 + 1);

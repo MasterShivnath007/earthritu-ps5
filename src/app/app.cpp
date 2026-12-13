@@ -1711,6 +1711,9 @@ void App::render() {
     {
         diag::ProfileScope scope("post_end");
         scope.set_detail("bloom=%d", bloom ? 1 : 0);
+        // The filmic grade is a look for the orbital map; at city zoom it tints
+        // the imagery, so it fades out between 300 km and 150 km.
+        post_.set_grade(static_cast<float>(smoothstep(150000.0, 300000.0, camera_.height)));
         post_.end(bloom, 1.18f * saver_dim, 0.55f);
     }
     // Lens flare: only when the sun is actually in front of the camera and

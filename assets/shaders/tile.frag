@@ -36,6 +36,14 @@ void main() {
         return;
     }
 
+    // Height bands for the corrections below.  uClose is 1 at and below 120 km
+    // and 0 above 300 km: at 50 km a tile is a few km of ground, so a global
+    // deep-water reference and a coastline shadow drawn from a 30 km mask no
+    // longer describe the scene - they repainted the real shelf, sediment and
+    // beach in a flat tone.  Close zoom shows the original pixels.
+    float cam_h = length(uCamPos) - 6371000.0;
+    float uClose = 1.0 - smoothstep(120000.0, 300000.0, cam_h);
+
     vec3 sampled;
     if (uPoleMode != 0.0) {
         // The cap has no imagery of its own: average a small band of the top
@@ -73,7 +81,8 @@ void main() {
             float depth = smoothstep(0.42, 0.26, sampled.r);
             // Only a faint tint: the satellite pixels keep their own water
             // colour and variation instead of being replaced by a flat tone.
-            sampled = mix(sampled, uDeepColor, depth * 0.22);
+            // Gone below 120 km (uClose): the shelf there is the subject.
+            sampled = mix(sampled, uDeepColor, depth * 0.22 * (1.0 - uClose));
         }
     }
     vec3 tex = srgb_to_linear(sampled);
@@ -96,8 +105,7 @@ void main() {
         // The mask texel is tens of km on the ground, so the same offsets that
         // read as a soft shore from orbit paint a 62 % dark band over the real
         // beach and shelf at 50 km.  Halve the ring and scale the strength with
-        // camera height: ~0.1 below 50 km, full above 1000 km.
-        float cam_h = length(uCamPos) - 6371000.0;
+        // camera height: ~0.1 below 50 km, full above 1000 km.  cam_h above.
         float shore_scale = mix(0.10, 1.0, smoothstep(50000.0, 1000000.0, cam_h));
         vec2 texel = vec2(1.0 / 2048.0, 1.0 / 1024.0);
         float land_here = 1.0 - texture(uOceanMask, vGlobalUV).r;
@@ -119,7 +127,7 @@ void main() {
         float sea = 1.0 - land_here;
         float shore = sea * (0.55 * smoothstep(0.06, 0.55, near_land) +
                              0.22 * smoothstep(0.06, 0.55, far_land));
-        color *= 1.0 - 0.62 * shore * shore_scale;
+        color *= 1.0 - 0.62 * shore * shore_scale * (1.0 - uClose);
     }
 
     fragColor = vec4(color, uAlpha);

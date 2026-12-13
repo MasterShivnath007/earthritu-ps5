@@ -179,8 +179,11 @@ GroundBox screen_ground_box(const Camera &camera) {
     // not reveal squares filling in.  At altitude the margin is what costs the
     // levels: a 42% pad pushed the z6 grid past the 200-tile bound at 2000 km
     // and the camera fell to z5 (z4 at 2300 km).  Above 300 km a small pad
-    // keeps the level the zoom asks for; the 100 km path keeps 0.42 unchanged.
-    const double pad_frac = camera.height > 300000.0 ? 0.05 : 0.42;
+    // keeps the level the zoom asks for.  Below 300 km the pad was 42%, which
+    // at 50 km asked for ~2.6x the tiles that fit; the ask was then cut and
+    // re-cut every frame, so a pan at z12 kept restarting its downloads.
+    const bool low_altitude = camera.height < 300000.0;
+    const double pad_frac = low_altitude ? 0.18 : 0.05;
     const double pad_lat = std::max(0.02, (max_lat - min_lat) * pad_frac);
     const double pad_lon = std::max(0.02, (max_lon - min_lon) * pad_frac);
     box.lat_n = std::min(85.0, max_lat + pad_lat);
@@ -1289,13 +1292,17 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
                                     ? std::fabs(camera.height - last_height_) / last_height_
                                     : 0.0;
     last_height_ = camera.height;
+    upload_camera_height_ = camera.height;
     if (height_delta > 0.0006) last_motion_ = now;
     // While moving, allow at most ONE texture per frame so the map keeps
     // sharpening under the zoom instead of freezing at the previous level.
-    // pump_uploads pauses itself for 750 ms after any upload over 30 ms, so the
-    // driver's slow layout phase cannot turn this into a continuous stutter.
+    // The queue is drained whether or not it is long: with the old >8 gate a
+    // short queue (the common case while panning) was never pumped at all, so
+    // the tiles on screen stayed on their ancestor until the camera stopped.
+    // pump_uploads pauses itself briefly after a slow layout, which is what
+    // keeps this from turning into a continuous stutter.
     if (view_moving_ || now - last_motion_ <= 0.18) {
-        if (upload_queue_.size() > 8) pump_uploads(0.0015);
+        if (!upload_queue_.empty()) pump_uploads(0.0015);
     } else {
         pump_uploads(0.008);
     }
@@ -1372,10 +1379,17 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     }
     // Hysteresis: stay on the current level while the camera is still inside
     // its band and its tile count is affordable.  This is the fix for the
-    // level flapping between sharp and blurred tiles.
-    if (last_tile_z_ >= 0 && std::fabs(ideal - last_tile_z_) <= 0.62) {
+    // level flapping between sharp and blurred tiles.  Below 300 km the band
+    // is wider (1.05 levels) and the hold budget larger (260 tiles): at
+    // 50-100 km a z11/z12 pair sat either side of the 0.62 edge and the level
+    // alternated every few frames while panning, re-asking for a level it had
+    // just thrown away.  Above 300 km nothing changes.
+    const bool low_altitude_hold = camera.height < 300000.0;
+    const double hysteresis_band = low_altitude_hold ? 1.05 : 0.62;
+    const int hold_budget = low_altitude_hold ? 260 : 240;
+    if (last_tile_z_ >= 0 && std::fabs(ideal - last_tile_z_) <= hysteresis_band) {
         grid_for(last_tile_z_);
-        if (grid_w * grid_h <= 240) z = last_tile_z_;
+        if (grid_w * grid_h <= hold_budget) z = last_tile_z_;
         else grid_for(z);
     }
     if (z != last_tile_z_) {
@@ -1901,7 +1915,12 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             continue;
         }
         if (upload_ms > 30.0) {
-            upload_pause_until_ = platform::monotonic_seconds() + 0.75;
+            // A slow layout near the surface is usually one bad tile and the
+            // queue still has the tiles that are on screen; 150 ms is enough
+            // to let the driver's layout phase pass without leaving the frame
+            // on its ancestor.  Above 200 km keep the longer pause.
+            upload_pause_until_ = platform::monotonic_seconds() +
+                                  (upload_camera_height_ < 200000.0 ? 0.15 : 0.75);
             diag::pause();
         }
         slot.last_used = platform::monotonic_seconds();
@@ -1952,6 +1971,12 @@ void EarthRenderer::trim_cache(double now) {
         std::sort(candidates.begin(), candidates.end());
         for (const auto &c : candidates) {
             if (tiles_.size() <= 260) break;
+            // Release the texture before dropping the slot: this loop used to
+            // erase the map entry only, so every evicted tile left its GL
+            // texture behind and the pool dried up (pool_starved_ climbing,
+            // tiles stuck on their ancestor) after a few minutes of panning.
+            const auto victim = tiles_.find(c.second);
+            if (victim != tiles_.end()) release_tile_texture(victim->second);
             tiles_.erase(c.second);
         }
     }
@@ -1968,7 +1993,11 @@ void EarthRenderer::trim_cache(double now) {
         if (tiles_.size() < 200) break;
     }
     for (auto it = failed_.begin(); it != failed_.end();) {
-        if (it->second < now - 30.0) it = failed_.erase(it);
+        // failed_ holds an absolute retry deadline (now + 2 s) for tiles whose
+        // texture could not be created, so the prune compares against now, not
+        // now - 30: the old test kept dead tokens for 28 s and every one of
+        // them suppressed a fresh request for that tile.
+        if (it->second < now) it = failed_.erase(it);
         else ++it;
     }
 }
@@ -2004,12 +2033,21 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     tile_shader_.set_vec3("uCamPos", camera.eye.x, camera.eye.y, camera.eye.z);
     tile_shader_.set_float("uOverlayMix", 0.92f);
     tile_shader_.set_float("uOverlayMode", 0.0f);
-    tile_shader_.set_float("uSaturation", style_ == MapStyle::Satellite ? 1.08f
-                                            : style_ == MapStyle::Globe     ? 0.90f
-                                                                            : 1.0f);
-    tile_shader_.set_float("uBrightness", style_ == MapStyle::Satellite ? 1.08f
-                                            : style_ == MapStyle::Globe     ? 0.96f
-                                                                            : 1.0f);
+    // Below 300 km the imagery is shown as the source renders it: the global
+    // grade (saturation and brightness) is a look for the orbital map, and at
+    // city zoom it turned the pack's JPEG tiles yellow against the network's
+    // fresh ones, so the same field flipped colour as tiles swapped.
+    const bool close_zoom = camera.height < 300000.0;
+    tile_shader_.set_float("uSaturation",
+                           close_zoom ? 1.0f
+                                      : (style_ == MapStyle::Satellite ? 1.08f
+                                         : style_ == MapStyle::Globe   ? 0.90f
+                                                                       : 1.0f));
+    tile_shader_.set_float("uBrightness",
+                           close_zoom ? 1.0f
+                                      : (style_ == MapStyle::Satellite ? 1.08f
+                                         : style_ == MapStyle::Globe   ? 0.96f
+                                                                       : 1.0f));
     tile_shader_.set_float("uNightStrength",
                            style_ == MapStyle::Globe ? 0.62f
                            : style_ == MapStyle::Satellite ? 0.36f
