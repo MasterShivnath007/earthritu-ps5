@@ -391,6 +391,9 @@ private:
     // held level must not draw that parent again.
     std::unordered_set<uint64_t> prev_drawn_keys_;
     double prev_until_ = 0.0;
+    // When the held level is protecting the pool but the new level has nothing
+    // resident, the hold only starves the arrivals.  -1 = not in that state.
+    double prev_empty_since_ = -1.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
     uint32_t level_epoch_ = 1;

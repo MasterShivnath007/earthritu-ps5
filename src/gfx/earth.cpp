@@ -1433,11 +1433,33 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         else grid_for(z);
     }
     if (z != last_tile_z_) {
-        diag::level_change(last_tile_z_ >= 0);
-        last_tile_z_ = z;
-        last_tile_switch_ = now_seconds;
-        ++level_epoch_;
-        if (level_epoch_ == 0) level_epoch_ = 1;
+        // Rate limit.  A dolly crosses several levels in a second, and each one
+        // it commits spends the pool on a level the camera has already left
+        // (and starts a fresh epoch that cancels the requests in flight).  While
+        // the camera is still moving, keep the level that is on screen: its
+        // ancestors overzoom for a moment, which is cheap and invisible, and the
+        // switch happens the moment the zoom settles.  The first level is always
+        // taken, and a level that no longer fits the count guard is committed
+        // regardless so the frame cannot draw an unbounded grid.
+        const bool first_level = last_tile_z_ < 0;
+        bool commit = first_level || (now_seconds - last_tile_switch_ > 0.12 &&
+                                      std::fabs(height_delta) < 0.004);
+        if (!commit) {
+            grid_for(last_tile_z_);
+            if (grid_w * grid_h > hold_budget) {
+                grid_for(z);
+                commit = true;
+            } else {
+                z = last_tile_z_;
+            }
+        }
+        if (commit) {
+            diag::level_change(last_tile_z_ >= 0);
+            last_tile_z_ = z;
+            last_tile_switch_ = now_seconds;
+            ++level_epoch_;
+            if (level_epoch_ == 0) level_epoch_ = 1;
+        }
     }
     // Zooming out onto a coarser level: the finer level that is on screen can
     // be held underneath until the new one has arrived.
@@ -1578,33 +1600,51 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         const double coverage = stats_.visible > 0
                                     ? static_cast<double>(stats_.loaded) / stats_.visible
                                     : 1.0;
-        if (previous_ok && coverage < 0.8) {
+        // The held level is drawn *and* must never lose its surface, so the hold
+        // may only use what the pool can spare on top of the 48 surfaces a trim
+        // leaves free for arrivals.  With up to 200 new-level keys on screen plus
+        // the held ones, the pool ran out and acquire_tile_texture had to steal a
+        // surface that was sampled this very frame - a driver sync inside the
+        // frame.  Cap the hold from the pool's own headroom (nearest first), and
+        // when there is no headroom at all do not arm the hold this frame: the
+        // new level draws its ancestors instead, which is a brief slate rather
+        // than a freeze.
+        const int hold_cap =
+            std::max(0, std::min(32, static_cast<int>(tile_pool_free_.size()) - 48));
+        if (previous_ok && coverage < 0.8 && hold_cap > 0) {
             diag::level_change(true);
             prev_nodes_ = std::move(previous_nodes);
-            // The held level is drawn *and* must never lose its surface.  With
-            // up to 200 new-level keys on screen plus the held ones, the pool
-            // ran out and acquire_tile_texture had to steal a surface that was
-            // sampled this very frame - a driver sync inside the frame.  Cap
-            // the hold at what the pool can actually spare (nearest first) so
-            // the two sets always fit.
-            const size_t headroom = tile_pool_free_.size();
-            const size_t hold_cap = std::min<size_t>(64, headroom);
-            if (prev_nodes_.size() > hold_cap) prev_nodes_.resize(hold_cap);
+            if (prev_nodes_.size() > static_cast<size_t>(hold_cap))
+                prev_nodes_.resize(static_cast<size_t>(hold_cap));
             prev_until_ = now_seconds + 10.0;
+            prev_empty_since_ = -1.0;
         }
         // If that level has nothing to show, keep the hold that is already on
         // screen: a second zoom-out step must not uncover the base.
     } else if (z != previous_z) {
         prev_nodes_.clear();
+        prev_empty_since_ = -1.0;
     }
     if (!prev_nodes_.empty()) {
         // Uploads drain at roughly one tile per frame on this driver, so a
         // hundred-tile level takes several seconds: keep the hold long enough
         // for that, release it the moment the new level is 80% there, and let
         // it expire absolutely if that never happens.
-        if (now_seconds > prev_until_ ||
+        // A hold with nothing resident underneath it is all cost: it protects
+        // that many surfaces while the new level has not landed a single tile,
+        // so the queue starves and the screen sits on the ancestors.  Once that
+        // has been true for 1.5 s, drop the hold and let the new level acquire.
+        if (stats_.loaded == 0) {
+            if (prev_empty_since_ < 0.0) prev_empty_since_ = now_seconds;
+        } else {
+            prev_empty_since_ = -1.0;
+        }
+        const bool hold_starving =
+            prev_empty_since_ >= 0.0 && now_seconds - prev_empty_since_ > 1.5;
+        if (now_seconds > prev_until_ || hold_starving ||
             (stats_.visible > 0 && stats_.loaded * 5 >= stats_.visible * 4)) {
             prev_nodes_.clear();
+            prev_empty_since_ = -1.0;
         } else {
             for (const TileNode &node : prev_nodes_) visible_set_.insert(node.key);
         }
@@ -1937,9 +1977,17 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
     // tested *before* the next item, so a single 60 ms layout cannot put two
     // more on the same frame after it.
     const int max_items = view_moving_ ? 1 : 2;
-    while (!upload_queue_.empty()) {
+    // One starved item must not hold the whole queue behind it: a tile that
+    // cannot get a surface is rotated to the back and the next one is tried.
+    // Bounded by the queue length at entry (every iteration removes exactly one
+    // element from the front), so a fully saturated pool cannot spin here.
+    const size_t attempt_cap = upload_queue_.size();
+    size_t attempts = 0;
+    bool starved = false;
+    while (!upload_queue_.empty() && attempts < attempt_cap) {
         if (uploaded >= max_items) break;
         if (uploaded > 0 && platform::monotonic_seconds() - start >= budget_seconds) break;
+        ++attempts;
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
         queued_set_.erase(item.token);
@@ -1971,12 +2019,18 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
                 slot.tex_id = texture.id;
                 texture.id = 0;   // ownership moves to the slot
             } else {
-                // Pool dry: put the tile back and try next frame.  Creating a
-                // texture here is exactly the churn that killed the driver.
-                upload_queue_.push_front(std::move(item));
-                queued_set_.insert(upload_queue_.front().token);
+                // Pool dry: rotate this tile to the back and try the next one
+                // instead of stopping the frame.  Head-of-queue blocking left a
+                // single unacquirable tile in front of a level that was ready to
+                // upload, and every frame looked identical while it stayed there.
+                // Creating a texture here is exactly the churn the pool exists to
+                // prevent, so this item just waits its turn.
+                upload_queue_.push_back(std::move(item));
+                queued_set_.insert(upload_queue_.back().token);
                 ++pool_starved_;
-                break;
+                starved = true;
+                if (uploaded > 0) break;   // one success per frame once saturated
+                continue;
             }
         }
         const double upload_ms = (platform::monotonic_seconds() - t_upload) * 1000.0;
@@ -2007,6 +2061,9 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             tiles_.emplace(item.token, slot);
         }
         ++uploaded;
+        // Once a starve is seen the pool is saturated: let this one upload land
+        // and leave the rest for the next frame instead of hunting for a second.
+        if (starved) break;
     }
     scope.set_detail("uploaded=%d queue=%zu budget=%.4f", uploaded, upload_queue_.size(),
                      budget_seconds);
