@@ -314,14 +314,14 @@ bool App::allow_deep_zoom() const {
 
 void App::update_zoom_floor(double dt) {
     if (allow_deep_zoom()) {
-        camera_.set_min_height(2.0e4);
+        camera_.set_min_height(5.0e3);
         deep_zoom_ = true;
         return;
     }
     if (deep_zoom_ && camera_.height < 1.0e6) {
         // Leaving the deep view: ease back out while the floor is still low, so
         // the camera never snaps a whole kilometre in one frame.
-        camera_.set_min_height(2.0e4);
+        camera_.set_min_height(5.0e3);
         if (dt > 0.0) camera_.height += (1.0e6 - camera_.height) * std::min(1.0, dt * 8.0);
         if (camera_.height >= 1.0e6 - 1.0) {
             camera_.height = 1.0e6;

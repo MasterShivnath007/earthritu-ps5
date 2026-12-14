@@ -1342,34 +1342,44 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // floor.  Keep the pack as the instant cover (missing tiles draw their
         // ancestor, which is a z8 pack tile) and let the network supply the
         // sharper levels above it.
-        // z12 is only usable on satellite imagery below 75 km, z13 below 60 km
-        // and z14 below 30 km; elsewhere keep the old z11 ceiling so higher
-        // altitudes are unchanged.  Each boundary carries 3 km of hysteresis: a
-        // single threshold made a camera parked on it drop a level, lose the fine
-        // tiles and re-ask for them on alternate frames, which is the 50 km pan
-        // flicker.  A tier only changes once the camera is clear of the boundary
-        // it is crossing.
+        // z12 is only usable on satellite imagery below 75 km, z13 below 60 km,
+        // z14 below 30 km, z15 below 12 km and z16 below 8 km; elsewhere keep
+        // the old z11 ceiling so higher altitudes are unchanged.  The three
+        // coarse boundaries carry 3 km of hysteresis; the two fine ones carry
+        // 8 % of their altitude (640 m / 960 m), which is the same relative
+        // guard against a single threshold dropping a level, losing the fine
+        // tiles and re-asking for them on alternate frames.  A tier only
+        // changes once the camera is clear of the boundary it is crossing.
         auto tier_for = [](double h) {
+            if (h < 8000.0) return 8;
+            if (h < 12000.0) return 7;
             if (h < 30000.0) return 6;
             if (h < 60000.0) return 5;
             if (h < 75000.0) return 4;
             return 3;
         };
         auto tier_ceiling = [](int extra) {
+            if (extra == 8) return 8000.0;
+            if (extra == 7) return 12000.0;
             if (extra == 6) return 30000.0;
             if (extra == 5) return 60000.0;
             if (extra == 4) return 75000.0;
             return 1.0e30;
         };
+        auto tier_margin = [](int extra) {
+            if (extra == 8) return 640.0;   // 8 % of 8 km
+            if (extra == 7) return 960.0;   // 8 % of 12 km
+            return 3000.0;
+        };
         const int target_tier = tier_for(camera.height);
         if (target_tier > cap_extra_tier_) {
-            // Going finer: only once the camera is 3 km inside the new band.
-            if (camera.height < tier_ceiling(target_tier) - 3000.0) {
+            // Going finer: only once the camera is inside the new band's margin.
+            if (camera.height < tier_ceiling(target_tier) - tier_margin(target_tier)) {
                 cap_extra_tier_ = target_tier;
             }
         } else if (target_tier < cap_extra_tier_) {
-            // Going coarser: only once it is 3 km above the ceiling it leaves.
-            if (camera.height > tier_ceiling(cap_extra_tier_) + 3000.0) {
+            // Going coarser: only once it is clear above the ceiling it leaves.
+            if (camera.height > tier_ceiling(cap_extra_tier_) + tier_margin(cap_extra_tier_)) {
                 cap_extra_tier_ = target_tier;
             }
         }
