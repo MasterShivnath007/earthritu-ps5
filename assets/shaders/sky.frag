@@ -14,6 +14,10 @@ uniform vec3 uSunEcef;
 uniform float uGmst;
 uniform float uSurface;      // 0 = space, 1 = standing on the ground
 uniform float uStarAlpha;
+// Motion dimming: the sun disc and its halo are the brightest thing on screen,
+// so they are turned down while the camera moves and restored when it settles.
+uniform float uSunGain;       // scales the disc core only, 1.0 = untouched
+uniform float uHaloGain;      // scales the halo, glow and sky scatter, 1.0 = untouched
 uniform float uTime;
 uniform sampler2D uMoonTex;
 uniform sampler2D uMilkyWay;
@@ -97,7 +101,7 @@ vec3 sun_disc(vec3 ray_eci, vec3 sun_eci) {
     float halo = exp(-ang * 30.0) * 0.55 + exp(-ang * 7.0) * 0.075;
     vec3 core = vec3(1.0, 0.94, 0.80) * 18.0;
     vec3 glow = vec3(1.0, 0.63, 0.31) * halo * 1.8;
-    return core * disc + glow;
+    return core * (disc * uSunGain) + glow * uHaloGain;
 }
 
 vec3 moon_disc(vec3 ray_eci, vec3 moon_eci, vec3 sun_eci) {
@@ -156,8 +160,8 @@ void main() {
               dusk * (1.0 - smoothstep(0.0, 0.55, up_component)) * 0.62);
 
     float sun_angle = acos(clamp(dot(ray_ecef, uSunEcef), -1.0, 1.0));
-    sky += vec3(1.0, 0.72, 0.38) * exp(-sun_angle * 8.0) * (0.18 + 0.55 * day);
-    sky += vec3(1.0, 0.88, 0.68) * exp(-sun_angle * 38.0) * 0.35 * day;
+    sky += vec3(1.0, 0.72, 0.38) * exp(-sun_angle * 8.0) * (0.18 + 0.55 * day) * uHaloGain;
+    sky += vec3(1.0, 0.88, 0.68) * exp(-sun_angle * 38.0) * 0.35 * day * uHaloGain;
 
     // Stars and the Milky Way fade out under a bright sky.
     float star_visibility = uStarAlpha * (1.0 - smoothstep(0.02, 0.55, day));

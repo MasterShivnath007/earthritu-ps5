@@ -142,6 +142,10 @@ void SkyRenderer::render(const Camera &camera, const SkyState &sky, float star_a
     sky_shader_.set_float("uGmst", static_cast<float>(sky.gmst));
     sky_shader_.set_float("uSurface", surface_mix);
     sky_shader_.set_float("uStarAlpha", star_alpha);
+    // Set every frame: an unset sampler-style uniform would read back as 0 and
+    // black out the sun.
+    sky_shader_.set_float("uSunGain", sun_gain_);
+    sky_shader_.set_float("uHaloGain", halo_gain_);
     sky_shader_.set_float("uTime", static_cast<float>(wall_time));
     sky_shader_.set_int("uMoonTex", 1);
     glActiveTexture(GL_TEXTURE0 + 1);

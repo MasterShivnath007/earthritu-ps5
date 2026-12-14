@@ -366,6 +366,15 @@ void App::update(const platform::Input &raw_input, double dt) {
         // P1 map loading pauses while the user is moving; the renderer keeps
         // the previous level, ancestors and globe up instead of uploading.
         earth_.set_view_moving(interacting);
+        // Same signal, smoothed: the disc goes in a fraction of a second and
+        // the halo is all but gone in motion, so a pan does not drag a bright
+        // smear across the frame.  At rest both gains are exactly 1.0.
+        const float step = static_cast<float>(std::min(0.1, std::max(0.0, dt))) * 6.0f;
+        const float target = interacting ? 1.0f : 0.0f;
+        sun_calm_ = std::clamp(sun_calm_ + (target - sun_calm_) * std::min(1.0f, step), 0.0f,
+                               1.0f);
+        sky_.set_sun_gain(1.0f - 0.45f * sun_calm_);
+        sky_.set_halo_gain(1.0f - 0.90f * sun_calm_);
     }
     // The worker publishes a new cloud frame every hour; pick it up when it
     // changes without touching anything else.
@@ -1755,7 +1764,11 @@ void App::render() {
             // at it, nothing to stall on while you navigate.
             if (label_fade_ > 0.6f && !saver_.visible()) {
                 diag::ProfileScope scope("flare_render");
-                flare_.render(window_w, window_h, sun_x, sun_y, flare);
+                // The flare is many times brighter than the disc it belongs to,
+                // so it follows the camera in motion as well: down to 15 % at
+                // full motion, back to full at rest.
+                flare_.render(window_w, window_h, sun_x, sun_y,
+                             flare * (1.0f - 0.85f * sun_calm_));
             }
         }
     }
