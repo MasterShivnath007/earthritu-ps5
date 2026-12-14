@@ -1404,6 +1404,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         diag::level_change(last_tile_z_ >= 0);
         last_tile_z_ = z;
         last_tile_switch_ = now_seconds;
+        ++level_epoch_;
+        if (level_epoch_ == 0) level_epoch_ = 1;
     }
     // Zooming out onto a coarser level: the finer level that is on screen can
     // be held underneath until the new one has arrived.
@@ -1459,9 +1461,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
     // A fast zoom (a 1.5 %+ height change in one frame) is coalesced: the
     // level it would ask for now is not the level it will draw in 200 ms, and
     // every such request is a decode plus a texture create paid mid-dolly.  A
-    // zero budget leaves only the coarse ancestor pass below, so a cold view
-    // still gets something to draw while the level settles.
-    int budget = std::fabs(height_delta) > 0.015 ? 0 : max_new;
+    // budget of one keeps the dolly nearly free while still letting the level
+    // the camera is heading for start immediately - the nearest node (the list
+    // is sorted by camera distance) is asked for on every fast-zoom frame, so
+    // the coarse level is already decoding when the dolly stops.  Without it a
+    // 50 km zoom-out landed on an empty level and waited a full chain of
+    // ancestors before the first tile arrived.
+    int budget = std::fabs(height_delta) > 0.015 ? 1 : max_new;
     static int dbg = 0;
     for (const TileNode &node : visible_nodes_) {
         if (budget <= 0 || !online) break;
@@ -1539,6 +1545,15 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         if (previous_ok && coverage < 0.8) {
             diag::level_change(true);
             prev_nodes_ = std::move(previous_nodes);
+            // The held level is drawn *and* must never lose its surface.  With
+            // up to 200 new-level keys on screen plus the held ones, the pool
+            // ran out and acquire_tile_texture had to steal a surface that was
+            // sampled this very frame - a driver sync inside the frame.  Cap
+            // the hold at what the pool can actually spare (nearest first) so
+            // the two sets always fit.
+            const size_t headroom = tile_pool_free_.size();
+            const size_t hold_cap = std::min<size_t>(64, headroom);
+            if (prev_nodes_.size() > hold_cap) prev_nodes_.resize(hold_cap);
             prev_until_ = now_seconds + 10.0;
         }
         // If that level has nothing to show, keep the hold that is already on
@@ -1799,18 +1814,20 @@ GLuint EarthRenderer::acquire_tile_texture(uint64_t token, int w, int h, int &po
             }
         }
         if (victim == 0) {
-            // Everything is on screen this frame.  Rather than starve (the trace
-            // showed 659 starved uploads in one session, which is exactly the
-            // map that never sharpens), take the least recently used tile even
-            // if it is visible: one frame of one tile dropping to its ancestor
-            // is better than the whole level never arriving.
-            for (const auto &entry : tiles_) {
-                if (entry.second.pool_index < 0) continue;
-                if (entry.second.last_used < oldest) {
-                    oldest = entry.second.last_used;
-                    victim = entry.first;
-                }
+            // Every resident surface is on screen or held this frame.  Taking
+            // one was the freeze: the driver had to stall until the frame that
+            // was sampling it finished, on the render thread, mid-frame.  Starve
+            // the arrival instead - pump_uploads puts it back at the head of the
+            // queue and stops for the frame, so the tile lands the moment a
+            // surface frees.  (pump_uploads counts the starve.)
+            static double last_starve_log = -1e18;
+            const double now = platform::monotonic_seconds();
+            if (now - last_starve_log > 1.0) {
+                last_starve_log = now;
+                diag::eventf("tile pool: all %zu surfaces in use, upload deferred",
+                             tile_pool_.size());
             }
+            return 0;
         }
         if (victim != 0) {
             const int idx = tiles_[victim].pool_index;
@@ -1834,7 +1851,7 @@ GLuint EarthRenderer::acquire_tile_texture(uint64_t token, int w, int h, int &po
 void EarthRenderer::release_tile_texture(TileSlot &slot) {
     if (slot.pool_index >= 0) {
         // Not immediately: a frame already queued may still be sampling it.
-        tile_pool_pending_.emplace_back(slot.pool_index, tile_frame_ + 3);
+        tile_pool_pending_.emplace_back(slot.pool_index, tile_frame_ + 1);
         slot.pool_index = -1;
     } else if (slot.tex_id != 0) {
         gfx::defer_delete(slot.tex_id);   // one-off texture from an odd size
@@ -1879,7 +1896,14 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
         return;
     }
     int uploaded = 0;
+    // Per-frame cap, not just a time budget.  While the camera is moving the
+    // frame belongs to the camera: one upload, two when settled.  The budget is
+    // tested *before* the next item, so a single 60 ms layout cannot put two
+    // more on the same frame after it.
+    const int max_items = view_moving_ ? 1 : 2;
     while (!upload_queue_.empty()) {
+        if (uploaded >= max_items) break;
+        if (uploaded > 0 && platform::monotonic_seconds() - start >= budget_seconds) break;
         QueuedTile item = std::move(upload_queue_.front());
         upload_queue_.pop_front();
         queued_set_.erase(item.token);
@@ -1947,7 +1971,6 @@ void EarthRenderer::pump_uploads(double budget_seconds) {
             tiles_.emplace(item.token, slot);
         }
         ++uploaded;
-        if (platform::monotonic_seconds() - start >= budget_seconds) break;
     }
     scope.set_detail("uploaded=%d queue=%zu budget=%.4f", uploaded, upload_queue_.size(),
                      budget_seconds);
@@ -1975,7 +1998,13 @@ void EarthRenderer::trim_cache(double now) {
     // The old rule only evicted tiles older than 60 s, so panning faster than
     // that grew the cache without bound - one texture per tile - until the
     // driver ran out and the app died a few minutes in.
-    if (tiles_.size() > 320) {
+    // The ceiling is derived from the pool, not a constant: it must always
+    // leave 64 surfaces free so an arrival never has to steal one that this
+    // frame is sampling (that steal was a driver sync inside the frame), and
+    // the low water sits 60 below it so a trim does not thrash.
+    const int low_water = std::max(120, std::min(320, static_cast<int>(tile_pool_.size()) - 64) - 60);
+    const int ceiling = low_water + 60;
+    if (static_cast<int>(tiles_.size()) > ceiling) {
         std::vector<std::pair<double, uint64_t>> candidates;
         candidates.reserve(tiles_.size());
         for (const auto &entry : tiles_) {
@@ -1985,7 +2014,7 @@ void EarthRenderer::trim_cache(double now) {
         }
         std::sort(candidates.begin(), candidates.end());
         for (const auto &c : candidates) {
-            if (tiles_.size() <= 260) break;
+            if (static_cast<int>(tiles_.size()) <= low_water) break;
             // Release the texture before dropping the slot: this loop used to
             // erase the map entry only, so every evicted tile left its GL
             // texture behind and the pool dried up (pool_starved_ climbing,
@@ -1995,7 +2024,7 @@ void EarthRenderer::trim_cache(double now) {
             tiles_.erase(c.second);
         }
     }
-    if (tiles_.size() < 260) return;
+    if (static_cast<int>(tiles_.size()) < low_water) return;
     for (auto it = tiles_.begin(); it != tiles_.end();) {
         if (visible_set_.find(it->first) == visible_set_.end() &&
             ancestor_keys.find(it->first) == ancestor_keys.end() &&

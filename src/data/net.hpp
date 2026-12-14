@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -48,6 +49,10 @@ struct FetchRequest {
     int priority = 10;
     size_t max_bytes = 8 * 1024 * 1024;
     double max_cache_age = -1.0;  // seconds; <0 = cache never expires
+    // Tiles only: the tile level generation this request belongs to.  The
+    // worker drops a tile job whose epoch is behind the latest one before it
+    // spends a read_file / decode on imagery the camera has already left.
+    uint32_t epoch = 0;
 };
 
 struct FetchResult {
@@ -74,7 +79,12 @@ public:
     bool init(std::string data_dir, std::string ca_path, int workers = 3);
     void shutdown();
     bool enqueue(FetchRequest request);
-    bool poll(FetchResult &result);
+    // allow_tile=false leaves tile results in the queue and serves the next
+    // non-tile one, so a burst of decoded tiles cannot all land in one frame.
+    bool poll(FetchResult &result, bool allow_tile = true);
+    // Bumped by the tile owner whenever the level changes; tile jobs carrying
+    // an older epoch are discarded by the worker before any decode work.
+    void set_tile_epoch(uint32_t epoch) { tile_epoch_.store(epoch); }
     void set_online(bool online) { online_ = online; }
     // Root of the shipped tile pack (/app0/tilepack on the console).
     void set_pack_root(std::string root) { pack_root_ = std::move(root); }
@@ -107,6 +117,8 @@ private:
     std::condition_variable done_;
     std::priority_queue<Job, std::vector<Job>, Compare> queue_;
     std::vector<FetchResult> results_;
+    std::atomic<uint32_t> tile_epoch_{0};
+    int stale_tile_jobs_ = 0;   // tile jobs dropped at pop, for the trace
     std::vector<pthread_t> workers_;
     std::unordered_set<std::string> active_urls_;
     bool stopping_ = false;

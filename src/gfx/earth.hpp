@@ -107,6 +107,10 @@ public:
     // re-asked on the next frame, then let the existing sweeps release it.
     void abandon_tile(uint64_t token);
     TileStats tile_stats() const { return stats_; }
+    // Generation of the tile level.  Bumped on every level change; tile
+    // requests carry it so the worker can drop imagery for a level the camera
+    // has already left before it reads or decodes it.
+    uint32_t level_epoch() const { return level_epoch_; }
     // Last frame's tile work, for the stall recorder.
     double last_prepare_ms() const { return last_prepare_ms_; }
     double last_upload_ms() const { return last_upload_ms_; }
@@ -366,6 +370,7 @@ private:
     double prev_until_ = 0.0;
     // Hysteresis so a slow zoom does not flip the tile level back and forth.
     int last_tile_z_ = -1;
+    uint32_t level_epoch_ = 1;
     static constexpr int kMaxIsobarGaps = 48;
     float isobar_gap_rect_[kMaxIsobarGaps * 4] = {};
     float isobar_gap_rot_[kMaxIsobarGaps * 2] = {};

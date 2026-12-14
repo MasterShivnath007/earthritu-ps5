@@ -505,6 +505,16 @@ void NetClient::worker_main() {
             job = queue_.top();
             queue_.pop();
         }
+        // A tile job from a level the camera has already left costs a cache
+        // read and a full image decode for imagery that can never be drawn.
+        // Drop it here, before any of that work, and let the owner re-ask at
+        // the current level if it still wants the tile.
+        if (job.request.kind == FetchKind::Tile && job.request.epoch != tile_epoch_.load()) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            active_urls_.erase(job.request.url);
+            ++stale_tile_jobs_;
+            continue;
+        }
         // Large GFS text fetches are the only background work at the 15-minute
         // refresh; log their worker-side start/finish so a crash before the
         // main-thread parse still says which fetch was in flight.
@@ -525,9 +535,20 @@ void NetClient::worker_main() {
     }
 }
 
-bool NetClient::poll(FetchResult &result) {
+bool NetClient::poll(FetchResult &result, bool allow_tile) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (results_.empty()) return false;
+    if (!allow_tile && results_.front().kind == FetchKind::Tile) {
+        // Leave the tile in the queue and serve the next non-tile result;
+        // the tick that finds room picks the tile up on a later frame.
+        for (size_t i = 0; i < results_.size(); ++i) {
+            if (results_[i].kind == FetchKind::Tile) continue;
+            result = std::move(results_[i]);
+            results_.erase(results_.begin() + static_cast<std::ptrdiff_t>(i));
+            return true;
+        }
+        return false;
+    }
     result = std::move(results_.front());
     results_.erase(results_.begin());
     return true;

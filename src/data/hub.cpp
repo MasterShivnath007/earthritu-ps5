@@ -1004,9 +1004,16 @@ void DataHub::drain_network(double now, gfx::EarthRenderer &earth) {
         deferred_images_.push_back({kind, std::move(pixels), width, height});
     };
     FetchResult result;
-    while (net_.poll(result)) {
+    // Bounded delivery: eight decoded tiles is already 8 MB of pixels to hand
+    // to the uploader (which itself takes at most two per frame).  A burst of
+    // arrivals used to land in one frame and charge that frame the whole
+    // deliver_tile cost.  Non-tile results are unaffected and still drain
+    // completely; the remaining tiles stay in the queue for the next frame.
+    int tile_deliveries = 0;
+    while (net_.poll(result, tile_deliveries < 8)) {
         switch (result.kind) {
             case FetchKind::Tile:
+                ++tile_deliveries;
                 if (result.ok && !result.pixels.empty())
                     earth.deliver_tile(result.token, std::move(result.pixels), result.width, result.height);
                 else
@@ -2561,6 +2568,10 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
               (platform::monotonic_seconds() - t_tiles0) * 1000.0);
     {
         diag::ProfileScope scope("enqueue_tiles");
+        // Publish the tile generation before the jobs go out so a job enqueued
+        // this frame is never judged stale by the worker.
+        net_.set_tile_epoch(earth.level_epoch());
+        const uint32_t tile_epoch = earth.level_epoch();
         for (const auto &tile : tile_requests) {
             FetchRequest request;
             request.token = tile.token;
@@ -2571,6 +2582,9 @@ void DataHub::update(double now, const Camera &camera, int screen, bool online,
             request.priority = 40;
             request.max_bytes = 2 * 1024 * 1024;
             request.max_cache_age = -1.0;
+            // The level generation this tile was asked for: the worker drops
+            // jobs whose epoch is stale before it reads or decodes them.
+            request.epoch = tile_epoch;
             if (!net_.enqueue(std::move(request))) earth.abandon_tile(tile.token);
         }
         scope.set_detail("reqs=%zu", tile_requests.size());
