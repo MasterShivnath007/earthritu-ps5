@@ -314,14 +314,14 @@ bool App::allow_deep_zoom() const {
 
 void App::update_zoom_floor(double dt) {
     if (allow_deep_zoom()) {
-        camera_.set_min_height(5.0e3);
+        camera_.set_min_height(1.0e3);
         deep_zoom_ = true;
         return;
     }
     if (deep_zoom_ && camera_.height < 1.0e6) {
         // Leaving the deep view: ease back out while the floor is still low, so
         // the camera never snaps a whole kilometre in one frame.
-        camera_.set_min_height(5.0e3);
+        camera_.set_min_height(1.0e3);
         if (dt > 0.0) camera_.height += (1.0e6 - camera_.height) * std::min(1.0, dt * 8.0);
         if (camera_.height >= 1.0e6 - 1.0) {
             camera_.height = 1.0e6;
@@ -366,15 +366,8 @@ void App::update(const platform::Input &raw_input, double dt) {
         // P1 map loading pauses while the user is moving; the renderer keeps
         // the previous level, ancestors and globe up instead of uploading.
         earth_.set_view_moving(interacting);
-        // Same signal, smoothed: the disc goes in a fraction of a second and
-        // the halo is all but gone in motion, so a pan does not drag a bright
-        // smear across the frame.  At rest both gains are exactly 1.0.
-        const float step = static_cast<float>(std::min(0.1, std::max(0.0, dt))) * 6.0f;
-        const float target = interacting ? 1.0f : 0.0f;
-        sun_calm_ = std::clamp(sun_calm_ + (target - sun_calm_) * std::min(1.0f, step), 0.0f,
-                               1.0f);
-        sky_.set_sun_gain(1.0f - 0.45f * sun_calm_);
-        sky_.set_halo_gain(1.0f - 0.90f * sun_calm_);
+        // The sun disc and its halo are held at full strength: a moving camera
+        // dimmed them, which read as the sun being switched off while you pan.
     }
     // The worker publishes a new cloud frame every hour; pick it up when it
     // changes without touching anything else.
@@ -1713,7 +1706,7 @@ void App::render() {
     // look, and panning/zooming keeps its frames.
     // Bloom is off while the screensaver owns the frame: the panel is the
     // subject and four full-screen passes are not worth it behind glass.
-    const bool bloom = settings_.bloom && bloom_on_ && label_fade_ > 0.6f && !saver_.visible();
+    const bool bloom = settings_.bloom && bloom_on_ && !saver_.visible();
     const float saver_dim =
         1.0f - kSaverVignette.exposure_dip * std::clamp(saver_.progress(), 0.0f, 1.0f);
     diag::mark("post.end");
@@ -1757,18 +1750,13 @@ void App::render() {
             }
         }
         {
-            // The flare pass costs nothing in the still image and has two
-            // full-screen passes of its own.  The stall log put a 4,950 ms
-            // frame inside this stage while the camera was moving, so it now
-            // draws only when the view has settled - same picture when you look
-            // at it, nothing to stall on while you navigate.
-            if (label_fade_ > 0.6f && !saver_.visible()) {
+            // The flare pass has two full-screen passes of its own.  It used to
+            // be gated on the label fade (a stall-log fix), which made the sun
+            // glare blink out whenever the camera moved; the glare and the disc
+            // are constant now and only the screensaver keeps the pass off.
+            if (!saver_.visible()) {
                 diag::ProfileScope scope("flare_render");
-                // The flare is many times brighter than the disc it belongs to,
-                // so it follows the camera in motion as well: down to 15 % at
-                // full motion, back to full at rest.
-                flare_.render(window_w, window_h, sun_x, sun_y,
-                             flare * (1.0f - 0.85f * sun_calm_));
+                flare_.render(window_w, window_h, sun_x, sun_y, flare);
             }
         }
     }

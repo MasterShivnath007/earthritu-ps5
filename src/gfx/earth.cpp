@@ -166,10 +166,17 @@ GroundBox screen_ground_box(const Camera &camera) {
     // keeps the level the zoom asks for.  Below 300 km the pad was 42%, which
     // at 50 km asked for ~2.6x the tiles that fit; the ask was then cut and
     // re-cut every frame, so a pan at z12 kept restarting its downloads.
-    const bool low_altitude = camera.height < 300000.0;
-    const double pad_frac = low_altitude ? 0.18 : 0.05;
-    const double pad_lat = std::max(0.02, (max_lat - min_lat) * pad_frac);
-    const double pad_lon = std::max(0.02, (max_lon - min_lon) * pad_frac);
+    // Deep zoom adds two bands under 10 km: at 1-3 km the pad was a fixed
+    // 0.02 degrees per side, ~2.2 km, which inflated the box about five times
+    // over the screen and pulled the level down with it.  The floor is
+    // numerical (1e-6) so the pad is purely the fraction of the view.
+    const double h = camera.height;
+    const double pad_frac = h < 3000.0 ? 0.05
+                            : h < 10000.0 ? 0.10
+                            : h < 300000.0 ? 0.18
+                                           : 0.05;
+    const double pad_lat = std::max(1e-6, (max_lat - min_lat) * pad_frac);
+    const double pad_lon = std::max(1e-6, (max_lon - min_lon) * pad_frac);
     box.lat_n = std::min(85.0, max_lat + pad_lat);
     box.lat_s = std::max(-85.0, min_lat - pad_lat);
     box.lon_w = camera.lon + min_lon - pad_lon;
@@ -1341,14 +1348,16 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // ancestor, which is a z8 pack tile) and let the network supply the
         // sharper levels above it.
         // z12 is only usable on satellite imagery below 75 km, z13 below 60 km,
-        // z14 below 30 km, z15 below 12 km and z16 below 8 km; elsewhere keep
-        // the old z11 ceiling so higher altitudes are unchanged.  The three
-        // coarse boundaries carry 3 km of hysteresis; the two fine ones carry
-        // 8 % of their altitude (640 m / 960 m), which is the same relative
-        // guard against a single threshold dropping a level, losing the fine
-        // tiles and re-asking for them on alternate frames.  A tier only
-        // changes once the camera is clear of the boundary it is crossing.
+        // z14 below 30 km, z15 below 12 km, z16 below 8 km and z17-z18 (the
+        // 1 km floor) below 4 km / 2.5 km; elsewhere keep the old z11 ceiling
+        // so higher altitudes are unchanged.  Every boundary carries an 8 %
+        // band (4 % either side), which is the guard against a single threshold
+        // dropping a level, losing the fine tiles and re-asking for them on
+        // alternate frames.  A tier only changes once the camera is clear of
+        // the boundary it is crossing.
         auto tier_for = [](double h) {
+            if (h < 2500.0) return 10;
+            if (h < 4000.0) return 9;
             if (h < 8000.0) return 8;
             if (h < 12000.0) return 7;
             if (h < 30000.0) return 6;
@@ -1357,6 +1366,8 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             return 3;
         };
         auto tier_ceiling = [](int extra) {
+            if (extra == 10) return 2500.0;
+            if (extra == 9) return 4000.0;
             if (extra == 8) return 8000.0;
             if (extra == 7) return 12000.0;
             if (extra == 6) return 30000.0;
@@ -1365,8 +1376,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             return 1.0e30;
         };
         auto tier_margin = [](int extra) {
-            if (extra == 8) return 640.0;   // 8 % of 8 km
-            if (extra == 7) return 960.0;   // 8 % of 12 km
+            if (extra == 10) return 200.0;   // 8 % of 2.5 km
+            if (extra == 9) return 320.0;    // 8 % of 4 km
+            if (extra == 8) return 640.0;    // 8 % of 8 km
+            if (extra == 7) return 960.0;    // 8 % of 12 km
+            if (extra == 6) return 2400.0;   // 8 % of 30 km
+            if (extra == 5) return 4800.0;   // 8 % of 60 km
+            if (extra == 4) return 6000.0;   // 8 % of 75 km
             return 3000.0;
         };
         const int target_tier = tier_for(camera.height);
@@ -1608,9 +1624,13 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // frame.  Cap the hold from the pool's own headroom (nearest first), and
         // when there is no headroom at all do not arm the hold this frame: the
         // new level draws its ancestors instead, which is a brief slate rather
-        // than a freeze.
+        // than a freeze.  Below 3 km the pool is the scarce thing, not the
+        // level: a held grid plus a fresh z17 grid do not fit, and the hold only
+        // starves the new level, so it is never armed there.
         const int hold_cap =
-            std::max(0, std::min(32, static_cast<int>(tile_pool_free_.size()) - 48));
+            camera.height < 3000.0
+                ? 0
+                : std::max(0, std::min(32, static_cast<int>(tile_pool_free_.size()) - 48));
         if (previous_ok && coverage < 0.8 && hold_cap > 0) {
             diag::level_change(true);
             prev_nodes_ = std::move(previous_nodes);

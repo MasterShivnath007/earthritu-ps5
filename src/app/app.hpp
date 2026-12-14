@@ -310,10 +310,6 @@ private:
     float screen_fade_ = 1.0f;
     double camera_still_since_ = 0.0;
     float label_fade_ = 1.0f;
-    // 0 when the camera is still, 1 while it is being driven.  The sun and its
-    // halo dim by this so the brightest thing on screen does not smear across a
-    // moving frame, then come back as the picture settles.
-    float sun_calm_ = 0.0f;
     // Pressure screen: label anchors are cached in geographic space; only the
     // projection and the gap rects are recomputed per frame.
     struct PressureLabelScreen {
