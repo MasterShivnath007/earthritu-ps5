@@ -379,9 +379,11 @@ private:
     double last_tile_switch_ = -100.0;
     bool view_moving_ = false;
     double last_motion_ = 0.0;
-    // z12 needs satellite imagery below 75 km; the band is widened to 85 km so
-    // a slow zoom parked at the boundary cannot flip the level every frame.
-    bool cap_tier12_ = false;
+    // z12/z13/z14 need satellite imagery on a narrow strip of altitude.  This
+    // holds the number of online levels above the pack ceiling; each boundary is
+    // crossed with 3 km of hysteresis so a slow zoom parked on one cannot flip
+    // the level every frame.
+    int cap_extra_tier_ = 3;
     int current_base_layer_ = -1;
     // Uploads pause briefly when a texture layout turns slow, so the driver's
     // one-time slow phase cannot hold the frame rate down.

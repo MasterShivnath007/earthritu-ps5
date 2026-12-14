@@ -1342,14 +1342,38 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
         // floor.  Keep the pack as the instant cover (missing tiles draw their
         // ancestor, which is a z8 pack tile) and let the network supply the
         // sharper levels above it.
-        // z12 is only usable on satellite imagery below 75 km; elsewhere keep
-        // the old z11 ceiling so 100 km behaviour is unchanged.  The boundary is
-        // 65 km coming down and 85 km going up: one threshold made a camera
-        // parked near 75 km drop a level, lose the fine tiles and re-ask for
-        // them on alternate frames, which is the 50 km pan flicker.
-        if (camera.height < 65000.0) cap_tier12_ = true;
-        else if (camera.height > 85000.0) cap_tier12_ = false;
-        const int extra = !online ? 0 : (cap_tier12_ ? 4 : 3);
+        // z12 is only usable on satellite imagery below 75 km, z13 below 60 km
+        // and z14 below 30 km; elsewhere keep the old z11 ceiling so higher
+        // altitudes are unchanged.  Each boundary carries 3 km of hysteresis: a
+        // single threshold made a camera parked on it drop a level, lose the fine
+        // tiles and re-ask for them on alternate frames, which is the 50 km pan
+        // flicker.  A tier only changes once the camera is clear of the boundary
+        // it is crossing.
+        auto tier_for = [](double h) {
+            if (h < 30000.0) return 6;
+            if (h < 60000.0) return 5;
+            if (h < 75000.0) return 4;
+            return 3;
+        };
+        auto tier_ceiling = [](int extra) {
+            if (extra == 6) return 30000.0;
+            if (extra == 5) return 60000.0;
+            if (extra == 4) return 75000.0;
+            return 1.0e30;
+        };
+        const int target_tier = tier_for(camera.height);
+        if (target_tier > cap_extra_tier_) {
+            // Going finer: only once the camera is 3 km inside the new band.
+            if (camera.height < tier_ceiling(target_tier) - 3000.0) {
+                cap_extra_tier_ = target_tier;
+            }
+        } else if (target_tier < cap_extra_tier_) {
+            // Going coarser: only once it is 3 km above the ceiling it leaves.
+            if (camera.height > tier_ceiling(cap_extra_tier_) + 3000.0) {
+                cap_extra_tier_ = target_tier;
+            }
+        }
+        const int extra = !online ? 0 : cap_extra_tier_;
         z = std::min(z, cap + extra);
     }
     const double now_seconds = platform::monotonic_seconds();
