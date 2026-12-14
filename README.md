@@ -15,6 +15,8 @@ one globe, one reticle, and the weather under it.
   borders, and labels that appear as you zoom: countries and capitals always,
   states, provinces and their capitals below ~5,000 km, cities and rivers
   closer in.
+- **Zoom from orbit to 1 km** on satellite imagery — city-block detail,
+  streamed tiles.
 - **Weather over the whole planet.** Temperature and mean sea-level pressure
   are downloaded from NOAA GFS at 0.25°, rainfall from geostationary satellite
   fields and the model, wind from the model grid. Fields are converted on the
@@ -109,6 +111,10 @@ analytics and no telemetry.
 
 See [BUILD-PS5.md](BUILD-PS5.md) for the toolchain, or download the latest
 release from the releases page.
+
+## Release notes
+
+- 01.200.032 — minor performance and stability fixes.
 
 ## Licence
 
