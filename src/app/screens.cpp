@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 #include <cstdio>
+#include <unordered_set>
+#include <utility>
 
 #include "app/astro.hpp"
 #include "diag/trace.hpp"
@@ -1775,6 +1777,32 @@ void App::draw_city_labels() {
                         : camera_.height > 1.5e6 ? 400000 : 120000;
     const auto cities = hub_.places().label_cities(camera_.lat, camera_.lon, half_lat, half_lon,
                                                    wanted, min_pop);
+    // City zoom: every plate that survives free_space() still costs a rounded
+    // rect, a run of glyphs and a temperature bubble, and at 5 km the screen
+    // holds a handful of readable places among dozens of candidates.  Below
+    // 10 km only the ten nearest the screen centre keep their text; the rest
+    // keep their dot so the map still shows where they are.
+    const float centre_x = ui_.virtual_width() * 0.5f;
+    const float centre_y = ui_.virtual_height() * 0.5f;
+    const bool cap_plates = camera_.height < 10000.0;
+    std::unordered_set<const City *> plate_cities;
+    if (cap_plates) {
+        std::vector<std::pair<float, const City *>> by_centre;
+        by_centre.reserve(cities.size());
+        for (const City *city : cities) {
+            const Vec3 point =
+                latlon_to_unit(city->lat, city->lon) * static_cast<float>(kEarthRadius);
+            float px = 0, py = 0;
+            if (!camera_.visible(point) || !camera_.project(point, px, py)) continue;
+            by_centre.emplace_back(std::hypot(px - centre_x, py - centre_y), city);
+        }
+        const size_t keep = std::min<size_t>(10, by_centre.size());
+        std::partial_sort(by_centre.begin(),
+                          by_centre.begin() + static_cast<std::ptrdiff_t>(keep), by_centre.end(),
+                          [](const std::pair<float, const City *> &a,
+                             const std::pair<float, const City *> &b) { return a.first < b.first; });
+        for (size_t i = 0; i < keep; ++i) plate_cities.insert(by_centre[i].second);
+    }
     for (const City *city : cities) {
         const Vec3 point = latlon_to_unit(city->lat, city->lon) * static_cast<float>(kEarthRadius);
         float sx = 0, sy = 0;
@@ -1782,6 +1810,10 @@ void App::draw_city_labels() {
         if (sx < 44 || sy < 140 || sx > ui_.virtual_width() - 44 ||
             sy > ui_.virtual_height() - 96)
             continue;
+        if (cap_plates && plate_cities.find(city) == plate_cities.end()) {
+            ui_.circle(sx, sy, 2.6f, with_alpha(kAccent, 0.95f));
+            continue;
+        }
         const float size = camera_.height > 4.0e6 ? 14.0f : 15.0f;
         const float width = ui_.text_width(ui_.font_semibold(), size, city->name);
         const Rect box(sx, sy - 30, width + 18, 26);

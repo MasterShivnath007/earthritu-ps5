@@ -137,6 +137,13 @@ private:
         int pool_index = -1;   // >= 0: owned by tile_pool_, never deleted here
         double last_used = 0;
     };
+    // Geographic extent of one Web Mercator tile.  Built once per node when the
+    // level is meshed and reused by every draw pass that paints it: the draw
+    // loop was calling inverse_mercator twice per tile per pass (~264 a frame
+    // at z15) for values that only change with the node.
+    struct TileBounds {
+        double lon0 = 0, lon1 = 0, merc0 = 0, merc1 = 0, lat0 = 0, lat1 = 0;
+    };
     struct TileNode {
         uint64_t key = 0;
         int layer = 0;
@@ -144,6 +151,7 @@ private:
         int x = 0;
         int y = 0;
         float priority = 0;
+        TileBounds bounds;
         // Distance from the camera to the tile centre, stamped once when the
         // node is built.  The request order is sorted on it; computing the
         // great-circle twice per comparison was the expensive part of a pan.
@@ -153,6 +161,20 @@ private:
         double started = 0;
         bool overlay = false;
     };
+    // Uniform handles for the tile shader, resolved once per linked program.
+    // The tile pass writes ten uniforms for each of ~130 nodes; going through
+    // Shader::set_*() costs two hashed lookups (~2,600 a frame at z15) on top
+    // of the driver call, so the hot loop holds the handles and calls
+    // glUniform*() itself.
+    struct TileUniforms {
+        GLuint program = 0;
+        GLint radius = -1;
+        GLint lon0 = -1, lon1 = -1, merc0 = -1, merc1 = -1;
+        GLint night_mix = -1, overlay_mode = -1;
+        GLint night_lights = -1, deep_color = -1, flat_map = -1;
+        GLint uv_origin = -1, uv_scale = -1;
+    };
+    TileUniforms tile_uniforms_;
 
     void draw_base(const Camera &camera, const SkyState &sky, double now);
     void draw_tiles(const Camera &camera, const SkyState &sky, double now);
@@ -167,6 +189,7 @@ private:
                             float a, std::vector<float> &out, int &count);
     std::string tile_url(int layer, int z, int x, int y) const;
     std::string tile_cache(int layer, int z, int x, int y) const;
+    static TileBounds tile_bounds(int z, int x, int y);
     static uint64_t tile_key(int layer, int z, int x, int y);
     bool tile_loaded(uint64_t key) const;
     bool key_useful(uint64_t key) const;

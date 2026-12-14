@@ -98,9 +98,22 @@ GLint Shader::uniform(const char *name) {
     return location;
 }
 
+GLint Shader::external(const char *name) {
+    const GLint loc = uniform(name);
+    // -1 marks the location as written outside the cache: every set_*() for it
+    // now goes to the driver, so a raw glUniform* can never be skipped later.
+    values_[loc].count = -1;
+    return loc;
+}
+
 void Shader::set_int(const char *name, int value) {
     const GLint loc = uniform(name);
     Cached &c = values_[loc];
+    if (c.count < 0) {   // externally owned: never skip a write
+        c.v[0] = static_cast<float>(value);
+        glUniform1i(loc, value);
+        return;
+    }
     if (c.count == 1 && c.v[0] == static_cast<float>(value)) return;
     c.count = 1;
     c.v[0] = static_cast<float>(value);
@@ -109,6 +122,11 @@ void Shader::set_int(const char *name, int value) {
 void Shader::set_float(const char *name, float value) {
     const GLint loc = uniform(name);
     Cached &c = values_[loc];
+    if (c.count < 0) {
+        c.v[0] = value;
+        glUniform1f(loc, value);
+        return;
+    }
     if (c.count == 1 && c.v[0] == value) return;
     c.count = 1;
     c.v[0] = value;
@@ -117,6 +135,12 @@ void Shader::set_float(const char *name, float value) {
 void Shader::set_vec2(const char *name, float x, float y) {
     const GLint loc = uniform(name);
     Cached &c = values_[loc];
+    if (c.count < 0) {
+        c.v[0] = x;
+        c.v[1] = y;
+        glUniform2f(loc, x, y);
+        return;
+    }
     if (c.count == 2 && c.v[0] == x && c.v[1] == y) return;
     c.count = 2;
     c.v[0] = x;
@@ -126,6 +150,13 @@ void Shader::set_vec2(const char *name, float x, float y) {
 void Shader::set_vec3(const char *name, float x, float y, float z) {
     const GLint loc = uniform(name);
     Cached &c = values_[loc];
+    if (c.count < 0) {
+        c.v[0] = x;
+        c.v[1] = y;
+        c.v[2] = z;
+        glUniform3f(loc, x, y, z);
+        return;
+    }
     if (c.count == 3 && c.v[0] == x && c.v[1] == y && c.v[2] == z) return;
     c.count = 3;
     c.v[0] = x;
@@ -136,6 +167,14 @@ void Shader::set_vec3(const char *name, float x, float y, float z) {
 void Shader::set_vec4(const char *name, float x, float y, float z, float w) {
     const GLint loc = uniform(name);
     Cached &c = values_[loc];
+    if (c.count < 0) {
+        c.v[0] = x;
+        c.v[1] = y;
+        c.v[2] = z;
+        c.v[3] = w;
+        glUniform4f(loc, x, y, z, w);
+        return;
+    }
     if (c.count == 4 && c.v[0] == x && c.v[1] == y && c.v[2] == z && c.v[3] == w) return;
     c.count = 4;
     c.v[0] = x;

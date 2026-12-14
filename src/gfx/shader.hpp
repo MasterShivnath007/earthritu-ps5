@@ -20,6 +20,12 @@ public:
                           const std::string &fragment_path);
     void use() const;
     GLint uniform(const char *name);
+    // Resolve a location once and opt out of the value cache for it, so a hot
+    // per-draw loop can call glUniform*() straight through the handle.  The
+    // name->location and location->value map lookups are ~2 hashed probes per
+    // write; the tile pass writes 9 uniforms per tile, which at 132 tiles was
+    // ~2,400 lookups a frame.
+    GLint external(const char *name);
     void set_int(const char *name, int value);
     void set_float(const char *name, float value);
     void set_vec2(const char *name, float x, float y);

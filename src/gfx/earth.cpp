@@ -111,22 +111,6 @@ double inverse_mercator(double y) {
     return std::atan(std::sinh(y)) / kDeg;
 }
 
-struct TileBounds {
-    double lon0 = 0, lon1 = 0, merc0 = 0, merc1 = 0, lat0 = 0, lat1 = 0;
-};
-
-TileBounds tile_bounds(int z, int x, int y) {
-    const int n = 1 << z;
-    TileBounds b;
-    b.lon0 = static_cast<double>(x) / n * 360.0 - 180.0;
-    b.lon1 = static_cast<double>(x + 1) / n * 360.0 - 180.0;
-    b.merc0 = kPi * (1.0 - 2.0 * y / n);
-    b.merc1 = kPi * (1.0 - 2.0 * (y + 1) / n);
-    b.lat0 = inverse_mercator(b.merc0);
-    b.lat1 = inverse_mercator(b.merc1);
-    return b;
-}
-
 struct GroundBox {
     double lat_n = 85;
     double lat_s = -85;
@@ -211,6 +195,20 @@ Texture2D load_r8(const std::string &path) {
 }
 
 }  // namespace
+
+// Geographic extent of one Web Mercator tile, built once when the node is
+// meshed (see TileNode::bounds).  Kept a member so TileBounds can stay private.
+EarthRenderer::TileBounds EarthRenderer::tile_bounds(int z, int x, int y) {
+    const int n = 1 << z;
+    TileBounds b;
+    b.lon0 = static_cast<double>(x) / n * 360.0 - 180.0;
+    b.lon1 = static_cast<double>(x + 1) / n * 360.0 - 180.0;
+    b.merc0 = kPi * (1.0 - 2.0 * y / n);
+    b.merc1 = kPi * (1.0 - 2.0 * (y + 1) / n);
+    b.lat0 = inverse_mercator(b.merc0);
+    b.lat1 = inverse_mercator(b.merc1);
+    return b;
+}
 
 uint64_t EarthRenderer::tile_key(int layer, int z, int x, int y) {
     return (static_cast<uint64_t>(layer & 0xF) << 60) |
@@ -1475,6 +1473,10 @@ std::vector<TileRequest> EarthRenderer::prepare_tiles(const Camera &camera, bool
             node.y = y;
             node.key = tile_key(base, z, wrapped, y);
             node.priority = z * 1000.0f;
+            // The tile's geographic extent only depends on z/x/y, so it is
+            // built once here and reused by every draw pass that paints the
+            // node (main pass, ancestor fill and the held level).
+            node.bounds = tile_bounds(z, wrapped, y);
             // Same distance the comparator used to compute per comparison, in
             // the same units and with the same arguments, but once per node.
             {
@@ -2139,6 +2141,34 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     tile_shader_.set_vec2("uUVScale", 1.0f, 1.0f);
     tile_shader_.set_float("uPoleMode", 0.0f);
 
+    // Resolve the per-tile uniform handles once per linked program and write
+    // the values that do not change between tiles (night lights, the deep
+    // ocean reference and the flat-map flag) a single time per frame.
+    TileUniforms &tu = tile_uniforms_;
+    if (tu.program != tile_shader_.id()) {
+        tu.program = tile_shader_.id();
+        tu.radius = tile_shader_.external("uRadius");
+        tu.lon0 = tile_shader_.external("uLon0");
+        tu.lon1 = tile_shader_.external("uLon1");
+        tu.merc0 = tile_shader_.external("uMerc0");
+        tu.merc1 = tile_shader_.external("uMerc1");
+        tu.night_mix = tile_shader_.external("uNightMix");
+        tu.overlay_mode = tile_shader_.external("uOverlayMode");
+        tu.night_lights = tile_shader_.external("uNightLights");
+        tu.deep_color = tile_shader_.external("uDeepColor");
+        tu.flat_map = tile_shader_.external("uFlatMap");
+        tu.uv_origin = tile_shader_.external("uUVOrigin");
+        tu.uv_scale = tile_shader_.external("uUVScale");
+    }
+    glUniform1f(tu.night_lights, 0.0f);
+    // One deep-ocean reference for every imagery tile.  Applied only to dark
+    // water pixels, so the coast keeps its sediment and shelf detail.
+    glUniform3f(tu.deep_color, 0.05f, 0.16f, 0.30f);
+    glUniform1f(tu.flat_map, basemap_ == 1 ? 1.0f : 0.0f);
+    float overlay_mode = 0.0f;
+    glUniform1f(tu.overlay_mode, overlay_mode);
+    GLuint last_tex = 0;
+
     // A tile that has not arrived yet is drawn from its nearest loaded
     // ancestor: the map keeps showing the previous level's imagery while the
     // next level streams in, instead of flashing to the bare globe.
@@ -2179,29 +2209,28 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         const double tile_span = 2.0 * kPi / (double)(1 << quad_z);
         const double sag = kEarthRadius * (1.0 - std::cos(tile_span * 0.5 / 16.0));
         const double offset = std::max(base_offset, sag * 1.35 + 60.0) + lift;
-        tile_shader_.set_float("uRadius",
-                               static_cast<float>(kEarthRadius + offset + (overlay ? 1.2 : 0.0)));
-        tile_shader_.set_float("uLon0", static_cast<float>(b.lon0));
-        tile_shader_.set_float("uLon1", static_cast<float>(b.lon1));
-        tile_shader_.set_float("uMerc0", static_cast<float>(b.merc0));
-        tile_shader_.set_float("uMerc1", static_cast<float>(b.merc1));
-        tile_shader_.set_float("uNightMix", night);
-        tile_shader_.set_float("uNightLights", 0.0f);
-        tile_shader_.set_float("uOverlayMode", overlay ? 1.0f : 0.0f);
-        tile_shader_.set_vec2("uUVOrigin", u0, v0);
-        tile_shader_.set_vec2("uUVScale", du, du);
-        // One deep-ocean reference for every imagery tile.  Applied only to
-        // dark water pixels, so the coast keeps its sediment and shelf detail.
-        tile_shader_.set_vec3("uDeepColor", 0.05f, 0.16f, 0.30f);
-        tile_shader_.set_float("uFlatMap", basemap_ == 1 ? 1.0f : 0.0f);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, found->second.tex_id);
-        if (overlay) {
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glUniform1f(tu.radius,
+                    static_cast<float>(kEarthRadius + offset + (overlay ? 1.2 : 0.0)));
+        glUniform1f(tu.lon0, static_cast<float>(b.lon0));
+        glUniform1f(tu.lon1, static_cast<float>(b.lon1));
+        glUniform1f(tu.merc0, static_cast<float>(b.merc0));
+        glUniform1f(tu.merc1, static_cast<float>(b.merc1));
+        glUniform1f(tu.night_mix, night);
+        if (overlay != (overlay_mode > 0.5f)) {
+            overlay_mode = overlay ? 1.0f : 0.0f;
+            glUniform1f(tu.overlay_mode, overlay_mode);
         }
+        glUniform2f(tu.uv_origin, u0, v0);
+        glUniform2f(tu.uv_scale, du, du);
+        if (found->second.tex_id != last_tex) {
+            last_tex = found->second.tex_id;
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, last_tex);
+        }
+        // Blend is already on for the whole pass (see draw_tiles): the overlay
+        // tiles are the same source-over blend, so re-enabling it per tile and
+        // disabling it afterwards only cost state changes.
         tile_grid_.draw();
-        if (overlay) glDisable(GL_BLEND);
         (void)layer;
     };
 
@@ -2221,12 +2250,11 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
     for (const TileNode &node : prev_nodes_) {
         if (tiles_.find(node.key) != tiles_.end()) {
             prev_drawn_keys_.insert(node.key);
-            draw_one(node.key, node.z, tile_bounds(node.z, node.x, node.y), false, 0.0f, 0.0f,
-                     1.0f, -2.0);
+            draw_one(node.key, node.z, node.bounds, false, 0.0f, 0.0f, 1.0f, -2.0);
         }
     }
     for (const TileNode &node : visible_nodes_) {
-        const TileBounds nb = tile_bounds(node.z, node.x, node.y);
+        const TileBounds &nb = node.bounds;
         if (tiles_.find(node.key) != tiles_.end()) {
             draw_one(node.key, node.z, nb, false, 0.0f, 0.0f, 1.0f, 0.0);
         } else {
@@ -2259,8 +2287,8 @@ void EarthRenderer::draw_tiles(const Camera &camera, const SkyState &sky, double
         if (node.z < 10) continue;
         const int layer = overlay_layer(style_, node.z);
         if (layer < 0) continue;
-        draw_one(tile_key(layer, node.z, node.x, node.y), node.z,
-                 tile_bounds(node.z, node.x, node.y), true, 0.0f, 0.0f, 1.0f, 1.2);
+        draw_one(tile_key(layer, node.z, node.x, node.y), node.z, node.bounds, true, 0.0f, 0.0f,
+                 1.0f, 1.2);
     }
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
