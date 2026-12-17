@@ -6,8 +6,6 @@ EarthRitu renders the planet itself — real satellite imagery and real forecast
 fields — and lets you read the weather on it instead of in a list. Every screen is built for a television and a DualSense:
 one globe, one reticle, and the weather under it.
 
-![Temperature over New Delhi](docs/screenshots/temperature.png)
-
 ## What it does
 
 - **A real globe, not a map tile.** The Earth is drawn as a sphere with a
