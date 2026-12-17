@@ -120,3 +120,7 @@ release from the releases page.
 
 GPL-3.0-or-later. EarthRitu is designed, engineered and tested by
 MasterShivnath007.
+
+## Sponsor
+
+If this project helps you, consider sponsoring: https://github.com/sponsors/MasterShivnath007
